@@ -321,22 +321,23 @@ static void
 on_document_update(Document *doc G_GNUC_UNUSED, size_t start_line, int line_delta, gpointer user_data)
 {
     EditorWidget *self = EDITOR_WIDGET(user_data);
-    if (!self->syntax_ctx) return;
 
-    /* Efficiently shift the syntax cache and invalidate states from start_line onwards.
-       This resets valid_up_to to start_line. */
-    syntax_context_apply_edit(self->syntax_ctx, start_line, line_delta);
-    
-    /* LAZY UPDATE: 
-       We do NOT scan the whole file here. It's O(N) and causes freezing on large files.
-       Instead, we rely on 'editor_widget_ensure_syntax_state_up_to' in the renderer 
-       to catch up the state for the visible area. 
-    */
+    if (self->syntax_ctx) {
+        /* Efficiently shift the syntax cache and invalidate states from start_line onwards.
+           This resets valid_up_to to start_line. */
+        syntax_context_apply_edit(self->syntax_ctx, start_line, line_delta);
+        
+        /* LAZY UPDATE: 
+           We do NOT scan the whole file here. It's O(N) and causes freezing on large files.
+           Instead, we rely on 'editor_widget_ensure_syntax_state_up_to' in the renderer 
+           to catch up the state for the visible area. 
+        */
 
-    /* Remove idle scanner if it was running (optional, but cleaner to let renderer drive) */
-    if (self->syntax_scan_idle_id) {
-        g_source_remove(self->syntax_scan_idle_id);
-        self->syntax_scan_idle_id = 0;
+        /* Remove idle scanner if it was running (optional, but cleaner to let renderer drive) */
+        if (self->syntax_scan_idle_id) {
+            g_source_remove(self->syntax_scan_idle_id);
+            self->syntax_scan_idle_id = 0;
+        }
     }
 
     if (line_delta != 0) {
@@ -997,14 +998,22 @@ static void
 on_doc_content_changed(Document *doc G_GNUC_UNUSED, void *user_data)
 {
     EditorWidget *self = EDITOR_WIDGET(user_data);
-    /* Content changed externally or file loading finished. Queue redraw & update adjustments */
-    editor_widget_update_adjustments(self, -1, -1);
+    /* Content changed externally or file loading finished. Queue redraw & debounced update adjustments */
+    if (self->idle_resize_id) {
+        g_source_remove(self->idle_resize_id);
+    }
+    self->idle_resize_id = g_timeout_add(150, editor_resize_idle_cb, self);
     gtk_widget_queue_draw(GTK_WIDGET(self));
 }
 
 void
 editor_widget_set_document(EditorWidget *self, Document *doc)
 {
+    if (self->idle_resize_id) {
+        g_source_remove(self->idle_resize_id);
+        self->idle_resize_id = 0;
+    }
+
     if (self->syntax_scan_idle_id) {
         g_source_remove(self->syntax_scan_idle_id);
         self->syntax_scan_idle_id = 0;

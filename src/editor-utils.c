@@ -1486,13 +1486,18 @@ editor_widget_get_cursor_position(EditorWidget *self, size_t *line, size_t *col)
             size_t line_len = document_get_line_length(self->doc, line_idx);
             if (offset_in_line > line_len) offset_in_line = line_len;
             
-            char *line_text = document_get_text_range(self->doc, line_start, offset_in_line);
-            if (line_text) {
-                long char_count = g_utf8_pointer_to_offset(line_text, line_text + offset_in_line);
-                *col = (char_count >= 0) ? (size_t)char_count : 0;
-                g_free(line_text);
+            if (offset_in_line > 4096) {
+                /* For huge/virtualized lines: avoid multi-megabyte heap allocation & UTF-8 scan on every keystroke */
+                *col = offset_in_line;
             } else {
-                *col = 0;
+                char *line_text = document_get_text_range(self->doc, line_start, offset_in_line);
+                if (line_text) {
+                    long char_count = g_utf8_pointer_to_offset(line_text, line_text + offset_in_line);
+                    *col = (char_count >= 0) ? (size_t)char_count : 0;
+                    g_free(line_text);
+                } else {
+                    *col = 0;
+                }
             }
         }
     }

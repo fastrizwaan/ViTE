@@ -1629,15 +1629,24 @@ ensure_split_at(PieceTable *pt, size_t offset)
     Piece right_piece = node->piece;
     right_piece.start += local_off;
     right_piece.length -= local_off;
-    /* Calculate and cache LF for right piece */
-    const char *src_data = get_piece_data(pt, &right_piece);
-    right_piece.cached_lf = count_newlines(src_data + right_piece.start, right_piece.length);
-    PieceNode *right_node = node_new(right_piece);
     
-    /* Update Left (node) - use subtraction optimization */
     size_t old_total_lf = node->piece.cached_lf;
     node->piece.length = local_off;
-    node->piece.cached_lf = old_total_lf - right_piece.cached_lf;
+    
+    if (old_total_lf == 0) {
+        right_piece.cached_lf = 0;
+        node->piece.cached_lf = 0;
+    } else if (local_off <= right_piece.length) {
+        const char *src_data = get_piece_data(pt, &node->piece);
+        node->piece.cached_lf = count_newlines(src_data + node->piece.start, local_off);
+        right_piece.cached_lf = (old_total_lf >= node->piece.cached_lf) ? (old_total_lf - node->piece.cached_lf) : 0;
+    } else {
+        const char *src_data = get_piece_data(pt, &right_piece);
+        right_piece.cached_lf = count_newlines(src_data + right_piece.start, right_piece.length);
+        node->piece.cached_lf = (old_total_lf >= right_piece.cached_lf) ? (old_total_lf - right_piece.cached_lf) : 0;
+    }
+    
+    PieceNode *right_node = node_new(right_piece);
     node->size_subtree = local_off; // Temp
     
     /* Insert B right of A */
@@ -2137,8 +2146,15 @@ piece_table_get_line_of_offset(PieceTable *pt, size_t offset)
     
     /* Count newlines in node up to (offset - node_start) */
     size_t local_off = offset - node_start;
-    const char *data = get_piece_data(pt, &node->piece);
-    size_t local_lf = count_newlines(data + node->piece.start, local_off);
+    size_t local_lf = 0;
+    if (node->piece.cached_lf > 0 && local_off > 0) {
+        if (local_off == node->piece.length) {
+            local_lf = node->piece.cached_lf;
+        } else {
+            const char *data = get_piece_data(pt, &node->piece);
+            local_lf = count_newlines(data + node->piece.start, local_off);
+        }
+    }
     
     return lines_before + local_lf;
 }
@@ -3192,10 +3208,20 @@ insert_piece_at_offset(PieceTable *pt, size_t offset, Piece new_piece)
         Piece right_p = at_node->piece;
         right_p.start += split_point;
         right_p.length -= split_point;
-        right_p.cached_lf = count_newlines(get_piece_data(pt, &at_node->piece) + right_p.start, right_p.length);
         
+        size_t old_total_lf = at_node->piece.cached_lf;
         at_node->piece.length = split_point;
-        at_node->piece.cached_lf = count_newlines(get_piece_data(pt, &at_node->piece) + at_node->piece.start, split_point);
+        
+        if (old_total_lf == 0) {
+            right_p.cached_lf = 0;
+            at_node->piece.cached_lf = 0;
+        } else if (split_point <= right_p.length) {
+            at_node->piece.cached_lf = count_newlines(get_piece_data(pt, &at_node->piece) + at_node->piece.start, split_point);
+            right_p.cached_lf = (old_total_lf >= at_node->piece.cached_lf) ? (old_total_lf - at_node->piece.cached_lf) : 0;
+        } else {
+            right_p.cached_lf = count_newlines(get_piece_data(pt, &at_node->piece) + right_p.start, right_p.length);
+            at_node->piece.cached_lf = (old_total_lf >= right_p.cached_lf) ? (old_total_lf - right_p.cached_lf) : 0;
+        }
         
         PieceNode *right_node = node_new(right_p);
         

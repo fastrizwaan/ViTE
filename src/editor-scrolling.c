@@ -49,7 +49,8 @@ calculate_total_content_height(EditorWidget *self, int widget_width, int widget_
         if (wrap_width < 50.0) wrap_width = 50.0;
         
         /* Estimate chars per line using cached char width */
-        int chars_per_line = (int)(wrap_width / self->cached_char_width);
+        double cw = (self->cached_char_width > 1.0) ? self->cached_char_width : 8.0;
+        int chars_per_line = (int)(wrap_width / cw);
         if (chars_per_line < 1) chars_per_line = 1;
 
         g_array_set_size(self->line_y_offsets, 0);
@@ -119,6 +120,20 @@ calculate_total_content_height(EditorWidget *self, int widget_width, int widget_
                         while (fetched_len > 0 && (text[fetched_len-1] == '\n' || text[fetched_len-1] == '\r'))
                             fetched_len--;
                         
+                        /* Fast path 2: calculate visual column upper bound with tabs.
+                         * If it fits within chars_per_line, it cannot wrap; skip Pango measurement. */
+                        size_t max_visual_cols = fetched_len;
+                        if (tab_w > 1) {
+                            for (size_t k = 0; k < fetched_len; k++) {
+                                if (text[k] == '\t') max_visual_cols += (size_t)(tab_w - 1);
+                            }
+                        }
+                        if (chars_per_line > 0 && max_visual_cols <= (size_t)chars_per_line) {
+                            current_y += self->line_height;
+                            g_free(text);
+                            continue;
+                        }
+
                         pango_layout_set_text(measure_layout, text, (int)fetched_len);
                         
                         PangoRectangle logical;
@@ -255,7 +270,8 @@ editor_widget_update_adjustments(EditorWidget *self, int widget_width, int widge
     /* Dynamic Margin Pass: If content height without wrapping already exceeds widget_height,
      * scrollbar is guaranteed to be needed. Start with active_right_padding = 20 directly
      * to avoid an expensive redundant Pass 1! */
-    if ((double)total_lines * self->line_height > (double)widget_height) {
+    if ((double)total_lines * self->line_height > (double)widget_height ||
+        (self->wrap_lines && (self->active_right_padding == 20 || (self->vadjustment && gtk_adjustment_get_upper(self->vadjustment) > (double)widget_height)))) {
         self->active_right_padding = 20;
     } else {
         self->active_right_padding = 0;
@@ -365,6 +381,11 @@ scroll_to_cursor(EditorWidget *self)
             
             size_t bytes_per_line = (size_t)chars_per_line * bytes_per_char;
             size_t row = offset_in_line / bytes_per_line;
+            size_t line_len = document_get_line_length(self->doc, phys_line_idx);
+            size_t full_rows = (line_len + bytes_per_line - 1) / bytes_per_line;
+            if (full_rows > 0 && row >= full_rows) {
+                row = full_rows - 1;
+            }
             y += (double)row * self->line_height;
         }
     }
@@ -372,13 +393,19 @@ scroll_to_cursor(EditorWidget *self)
     double page_size = gtk_adjustment_get_page_size(self->vadjustment);
     double value = gtk_adjustment_get_value(self->vadjustment);
     
-    /* Add extra padding at bottom for overlaid find bar (~80px = ~3-4 lines) */
-    double bottom_padding = self->line_height * 4;
+    double cursor_top = y + (double)self->padding_top;
+    double cursor_bottom = cursor_top + self->line_height;
     
-    if (y < value) {
-        gtk_adjustment_set_value(self->vadjustment, y);
-    } else if (y + self->line_height + bottom_padding > value + page_size) {
-        gtk_adjustment_set_value(self->vadjustment, y + self->line_height + bottom_padding - page_size);
+    if (cursor_top + 0.5 < value) {
+        double new_val = (cursor_top <= (double)self->padding_top) ? 0 : cursor_top;
+        gtk_adjustment_set_value(self->vadjustment, new_val);
+    } else if (cursor_bottom > value + page_size + 0.5) {
+        double upper = gtk_adjustment_get_upper(self->vadjustment);
+        double max_val = upper - page_size;
+        if (max_val < 0) max_val = 0;
+        double new_val = cursor_bottom - page_size;
+        if (new_val > max_val) new_val = max_val;
+        gtk_adjustment_set_value(self->vadjustment, new_val);
     }
     /* Else visible */
 }
@@ -433,13 +460,18 @@ scroll_to_cursor_centered(EditorWidget *self)
             
             size_t bytes_per_line = (size_t)chars_per_line * bytes_per_char;
             size_t row = offset_in_line / bytes_per_line;
+            size_t line_len = document_get_line_length(self->doc, phys_line_idx);
+            size_t full_rows = (line_len + bytes_per_line - 1) / bytes_per_line;
+            if (full_rows > 0 && row >= full_rows) {
+                row = full_rows - 1;
+            }
             y += (double)row * self->line_height;
         }
     }
     
     double page_size = gtk_adjustment_get_page_size(self->vadjustment);
     
-    double centered_y = y - (page_size / 2.0) + (self->line_height / 2.0);
+    double centered_y = y + (double)self->padding_top - (page_size / 2.0) + (self->line_height / 2.0);
     double upper = gtk_adjustment_get_upper(self->vadjustment) - page_size;
     if (upper < 0) upper = 0;
     
