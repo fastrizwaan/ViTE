@@ -652,7 +652,7 @@ editor_widget_unindent_selection(EditorWidget *self)
         size_t line_off = document_get_offset_of_line(self->doc, line_idx);
         
         size_t len;
-        char *line_text = document_get_line(self->doc, line_idx, &len);
+        char *line_text = document_get_line_truncated(self->doc, line_idx, &len, 64, NULL);
         
         gboolean can_unindent = FALSE;
         size_t delete_len = 0;
@@ -785,7 +785,6 @@ editor_widget_backspace(EditorWidget *self)
     document_end_undo_group(self->doc);
     
     editor_widget_reset_cursor_blink(self);
-    editor_widget_update_adjustments(self, -1, -1);
     scroll_to_cursor(self);
     gtk_widget_queue_draw(GTK_WIDGET(self));
 }
@@ -871,7 +870,6 @@ editor_widget_delete(EditorWidget *self)
     document_end_undo_group(self->doc);
     
     editor_widget_reset_cursor_blink(self);
-    editor_widget_update_adjustments(self, -1, -1);
     scroll_to_cursor(self);
     gtk_widget_queue_draw(GTK_WIDGET(self));
 }

@@ -155,7 +155,6 @@ render_context_calculate_visible_range(SnapshotRenderContext *ctx)
         if (multiplier < 1.0) multiplier = 1.0;
         start_line = (size_t)(ctx->scroll_y / (ctx->self->line_height * multiplier));
         partial_y = fmod(ctx->scroll_y, ctx->self->line_height * multiplier);
-        if (partial_y > ctx->self->line_height * 20) partial_y = 0;
     }
     
     ctx->start_line = start_line;
@@ -231,14 +230,13 @@ render_single_line(SnapshotRenderContext *ctx, size_t phys_line, double current_
     double virtual_full_height = 0;
 
     size_t fetched_len = 0;
-    size_t full_len = 0;
-    char *pre_fetched_text = document_get_line_truncated(self->doc, phys_line, &fetched_len, 1048576, &full_len);
+    size_t full_len = document_get_line_length(self->doc, phys_line);
     
     if (full_len <= 1048576) {
+        char *pre_fetched_text = document_get_line_truncated(self->doc, phys_line, &fetched_len, 1048576, NULL);
         text = pre_fetched_text;
         len = fetched_len;
     } else {
-        g_free(pre_fetched_text);
         is_virtualized = TRUE;
         double cw = self->cached_char_width > 1.0 ? self->cached_char_width : 8.0; 
         

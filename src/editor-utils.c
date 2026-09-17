@@ -17,8 +17,8 @@ editor_widget_get_fold_gutter_width(EditorWidget *self)
     return 20.0;
 }
 
-static inline gboolean is_open_bracket(char c) { return c == '(' || c == '[' || c == '{' || c == '<'; }
-static inline gboolean is_close_bracket(char c) { return c == ')' || c == ']' || c == '}' || c == '>'; }
+static inline gboolean is_open_bracket(char c) { return c == '(' || c == '[' || c == '{'; }
+static inline gboolean is_close_bracket(char c) { return c == ')' || c == ']' || c == '}'; }
 static inline char get_matching_bracket(char c) {
     if (c == '(') return ')';
     if (c == ')') return '(';
@@ -26,8 +26,6 @@ static inline char get_matching_bracket(char c) {
     if (c == ']') return '[';
     if (c == '{') return '}';
     if (c == '}') return '{';
-    if (c == '<') return '>';
-    if (c == '>') return '<';
     if (c == '"') return '"';
     if (c == '\'') return '\'';
     return 0;
@@ -48,15 +46,28 @@ editor_widget_update_bracket_match(EditorWidget *self)
     
     size_t off = primary->cursor_offset;
     size_t total = document_get_length(self->doc);
+    if (total == 0) return;
     
     char c = 0, c_prev = 0;
-    if (off < total) {
-        char *text = document_get_text_range(self->doc, off, 1);
-        if (text) { c = text[0]; g_free(text); }
+    size_t fetch_start = (off > 0) ? (off - 1) : off;
+    size_t fetch_len = (off < total) ? ((off > 0) ? 2 : 1) : ((off > 0) ? 1 : 0);
+    if (fetch_len > 0) {
+        char *text = document_get_text_range(self->doc, fetch_start, fetch_len);
+        if (text) {
+            if (off > 0) {
+                c_prev = text[0];
+                if (off < total && fetch_len > 1) c = text[1];
+            } else {
+                c = text[0];
+            }
+            g_free(text);
+        }
     }
-    if (off > 0) {
-        char *text = document_get_text_range(self->doc, off - 1, 1);
-        if (text) { c_prev = text[0]; g_free(text); }
+
+    /* Fast early exit if neither character is a bracket or quote */
+    if (!is_open_bracket(c) && !is_close_bracket(c) && c != '"' && c != '\'' &&
+        !is_open_bracket(c_prev) && !is_close_bracket(c_prev) && c_prev != '"' && c_prev != '\'') {
+        return;
     }
 
     size_t start_off = total;
@@ -80,87 +91,94 @@ editor_widget_update_bracket_match(EditorWidget *self)
     if (is_open_bracket(target)) search_forward = TRUE;
     else if (is_close_bracket(target)) search_forward = FALSE;
     else {
-        /* Quote: parse line to find pairs */
+        /* Quote: parse current line within a bounded local window */
         size_t line_start, line_end;
         find_line_at_offset(self->doc, start_off, &line_start, &line_end);
-        
-        size_t open_pos = (size_t)-1;
-        
-        for (size_t i = line_start; i < line_end; i++) {
-            char *ct = document_get_text_range(self->doc, i, 1);
-            if (ct) {
-                if (ct[0] == target) {
-                    gboolean escaped = FALSE;
-                    if (i > line_start) {
-                        char *prev = document_get_text_range(self->doc, i - 1, 1);
-                        if (prev && prev[0] == '\\') escaped = TRUE;
-                        g_free(prev);
-                    }
-                    if (!escaped) {
-                        if (open_pos == (size_t)-1) {
-                            open_pos = i;
-                        } else {
-                            /* We found a pair: (open_pos, i) */
-                            if (open_pos == start_off || i == start_off) {
-                                self->has_bracket_match = TRUE;
-                                self->bracket_match_start = open_pos;
-                                self->bracket_match_end = i;
-                                g_free(ct);
-                                return;
+        if (line_end > line_start) {
+            size_t window_radius = 4096;
+            size_t scan_start = (start_off > window_radius && start_off - window_radius > line_start)
+                                ? (start_off - window_radius) : line_start;
+            size_t scan_end = (start_off + window_radius < line_end)
+                              ? (start_off + window_radius) : line_end;
+            size_t scan_len = scan_end - scan_start;
+            char *line_text = document_get_text_range(self->doc, scan_start, scan_len);
+            if (line_text) {
+                size_t open_pos = (size_t)-1;
+                for (size_t idx = 0; idx < scan_len; idx++) {
+                    if (line_text[idx] == target) {
+                        gboolean escaped = (idx > 0 && line_text[idx - 1] == '\\');
+                        if (!escaped) {
+                            if (open_pos == (size_t)-1) {
+                                open_pos = scan_start + idx;
+                            } else {
+                                size_t close_pos = scan_start + idx;
+                                if (open_pos == start_off || close_pos == start_off) {
+                                    self->has_bracket_match = TRUE;
+                                    self->bracket_match_start = open_pos;
+                                    self->bracket_match_end = close_pos;
+                                    g_free(line_text);
+                                    return;
+                                }
+                                open_pos = (size_t)-1;
                             }
-                            open_pos = (size_t)-1;
                         }
                     }
                 }
-                g_free(ct);
+                g_free(line_text);
             }
         }
         return; /* Quote matching done */
     }
 
-    /* Bracket matching */
-    int depth = 1;
-    size_t limit = 50000; /* Prevent scanning huge files forever */
-    
+    /* Fast chunked bracket matching: fetch up to 8KB in one piece-table call */
+    #define BRACKET_SCAN_LIMIT 8192
     if (search_forward) {
-        size_t i = start_off + 1;
-        while (i < total && limit > 0) {
-            char *ct = document_get_text_range(self->doc, i, 1);
-            if (ct) {
-                if (ct[0] == target) depth++;
-                else if (ct[0] == match) depth--;
-                
-                if (depth == 0) {
-                    self->has_bracket_match = TRUE;
-                    self->bracket_match_start = start_off;
-                    self->bracket_match_end = i;
-                    g_free(ct);
-                    return;
+        size_t chunk_len = MIN(total - (start_off + 1), (size_t)BRACKET_SCAN_LIMIT);
+        if (chunk_len > 0) {
+            char *chunk = document_get_text_range(self->doc, start_off + 1, chunk_len);
+            if (chunk) {
+                int depth = 1;
+                for (size_t idx = 0; idx < chunk_len; idx++) {
+                    char ch = chunk[idx];
+                    if (ch == target) depth++;
+                    else if (ch == match) depth--;
+                    
+                    if (depth == 0) {
+                        self->has_bracket_match = TRUE;
+                        self->bracket_match_start = start_off;
+                        self->bracket_match_end = start_off + 1 + idx;
+                        g_free(chunk);
+                        return;
+                    }
                 }
-                g_free(ct);
+                g_free(chunk);
             }
-            i++; limit--;
         }
     } else {
-        size_t i = start_off;
-        while (i > 0 && limit > 0) {
-            i--; limit--;
-            char *ct = document_get_text_range(self->doc, i, 1);
-            if (ct) {
-                if (ct[0] == target) depth++;
-                else if (ct[0] == match) depth--;
-                
-                if (depth == 0) {
-                    self->has_bracket_match = TRUE;
-                    self->bracket_match_start = i;
-                    self->bracket_match_end = start_off;
-                    g_free(ct);
-                    return;
+        size_t chunk_len = MIN(start_off, (size_t)BRACKET_SCAN_LIMIT);
+        if (chunk_len > 0) {
+            size_t chunk_start = start_off - chunk_len;
+            char *chunk = document_get_text_range(self->doc, chunk_start, chunk_len);
+            if (chunk) {
+                int depth = 1;
+                for (size_t idx = chunk_len; idx > 0; idx--) {
+                    char ch = chunk[idx - 1];
+                    if (ch == target) depth++;
+                    else if (ch == match) depth--;
+                    
+                    if (depth == 0) {
+                        self->has_bracket_match = TRUE;
+                        self->bracket_match_start = chunk_start + (idx - 1);
+                        self->bracket_match_end = start_off;
+                        g_free(chunk);
+                        return;
+                    }
                 }
-                g_free(ct);
+                g_free(chunk);
             }
         }
     }
+    #undef BRACKET_SCAN_LIMIT
 }
 
 /* Helper to get gutter width based on settings */
@@ -212,46 +230,35 @@ editor_widget_get_grapheme_boundary(EditorWidget *self, size_t offset, gboolean 
     if (next && offset >= total) return total;
     if (!next && offset == 0) return 0;
 
-    size_t line_idx = document_get_line_of_offset(self->doc, offset);
-    size_t line_start = document_get_offset_of_line(self->doc, line_idx);
-    size_t byte_index = offset - line_start;
-
-    size_t line_len;
-    char *text = document_get_line(self->doc, line_idx, &line_len);
-    if (!text) return next ? MIN(offset + 1, total) : (offset > 0 ? offset - 1 : 0);
-
-    /* Clamp index to line bounds */
-    if (byte_index > line_len) byte_index = line_len;
-
-    size_t result_offset = offset;
     if (next) {
-        if (byte_index < line_len) {
-            /* Move to next code point */
-            const char *p = text + byte_index;
-            const char *next_p = g_utf8_next_char(p);
-            result_offset = line_start + (next_p - text);
-        } else {
-            /* We are at the end of the line, move to next byte (newline or next line) */
-            result_offset = MIN(offset + 1, total);
-        }
-    } else {
-        if (byte_index > 0) {
-            /* Move to previous code point */
-            const char *p = text + byte_index;
-            const char *prev_p = g_utf8_find_prev_char(text, p);
-            if (prev_p) {
-                result_offset = line_start + (prev_p - text);
-            } else {
-                result_offset = offset - 1; /* Should not happen if start of line is handled */
-            }
-        } else {
-            /* We are at the start of the line, move to previous byte */
-            result_offset = offset - 1;
-        }
-    }
+        size_t fetch_len = MIN(total - offset, (size_t)32);
+        char *buf = document_get_text_range(self->doc, offset, fetch_len);
+        if (!buf) return MIN(offset + 1, total);
 
-    g_free(text);
-    return result_offset;
+        if (buf[0] == '\r' && fetch_len > 1 && buf[1] == '\n') {
+            g_free(buf);
+            return offset + 2;
+        }
+        const char *next_p = g_utf8_next_char(buf);
+        size_t delta = (next_p && next_p > buf) ? (size_t)(next_p - buf) : 1;
+        g_free(buf);
+        return MIN(offset + delta, total);
+    } else {
+        size_t fetch_len = MIN(offset, (size_t)32);
+        size_t start = offset - fetch_len;
+        char *buf = document_get_text_range(self->doc, start, fetch_len);
+        if (!buf) return (offset > 0 ? offset - 1 : 0);
+
+        if (fetch_len >= 2 && buf[fetch_len - 2] == '\r' && buf[fetch_len - 1] == '\n') {
+            g_free(buf);
+            return (offset >= 2 ? offset - 2 : 0);
+        }
+        const char *p = buf + fetch_len;
+        const char *prev_p = g_utf8_find_prev_char(buf, p);
+        size_t delta = (prev_p && prev_p < p) ? (size_t)(p - prev_p) : 1;
+        g_free(buf);
+        return (offset >= delta ? offset - delta : 0);
+    }
 }
 
 size_t
@@ -347,17 +354,19 @@ find_line_at_offset(Document *doc, size_t offset, size_t *line_start, size_t *li
     size_t line_idx = document_get_line_of_offset(doc, offset);
     *line_start = document_get_offset_of_line(doc, line_idx);
     
-    /* Get line length */
-    size_t len;
-    char *text = document_get_line(doc, line_idx, &len);
-    
-    /* Exclude trailing newline from selection */
-    if (len > 0 && text[len - 1] == '\n') {
-        len--;
+    size_t len = document_get_line_length(doc, line_idx);
+    if (len > 0) {
+        size_t fetch_len = len >= 2 ? 2 : 1;
+        char *last_chars = document_get_text_range(doc, *line_start + len - fetch_len, fetch_len);
+        if (last_chars) {
+            if (fetch_len == 2 && last_chars[0] == '\r' && last_chars[1] == '\n') {
+                len -= 2;
+            } else if (last_chars[fetch_len - 1] == '\n' || last_chars[fetch_len - 1] == '\r') {
+                len -= 1;
+            }
+            g_free(last_chars);
+        }
     }
-    
-    g_free(text);
-    
     *line_end = *line_start + len;
 }
 
@@ -1108,6 +1117,14 @@ editor_widget_rebuild_folding(EditorWidget *self)
 {
     if (!self->doc) return;
 
+    /* Disable when folding is disabled in settings */
+    if (!self->enable_folding) {
+        if (self->fold_ranges) g_array_set_size(self->fold_ranges, 0);
+        if (self->fold_collapsed) g_array_set_size(self->fold_collapsed, 0);
+        editor_widget_rebuild_visible_lines(self);
+        return;
+    }
+
     /* Disable for non-code files */
     if (self->syntax_ctx && syntax_context_get_language(self->syntax_ctx) == LANG_NONE) {
         /* Clear any existing folds */
@@ -1463,14 +1480,20 @@ editor_widget_get_cursor_position(EditorWidget *self, size_t *line, size_t *col)
         size_t line_start = document_get_offset_of_line(self->doc, line_idx);
         size_t offset_in_line = c->cursor_offset - line_start;
         
-        size_t len;
-        char *line_text = document_get_line(self->doc, line_idx, &len);
-        if (line_text) {
-             long char_count = g_utf8_pointer_to_offset(line_text, line_text + MIN(offset_in_line, len));
-             *col = (char_count >= 0) ? (size_t)char_count : 0;
-             g_free(line_text);
+        if (offset_in_line == 0) {
+            *col = 0;
         } else {
-             *col = 0;
+            size_t line_len = document_get_line_length(self->doc, line_idx);
+            if (offset_in_line > line_len) offset_in_line = line_len;
+            
+            char *line_text = document_get_text_range(self->doc, line_start, offset_in_line);
+            if (line_text) {
+                long char_count = g_utf8_pointer_to_offset(line_text, line_text + offset_in_line);
+                *col = (char_count >= 0) ? (size_t)char_count : 0;
+                g_free(line_text);
+            } else {
+                *col = 0;
+            }
         }
     }
 }

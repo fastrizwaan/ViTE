@@ -727,6 +727,30 @@ count_newlines(const char *data, size_t len)
     return count;
 }
 
+static inline size_t
+adjust_chunk_boundary(const char *data, size_t remaining)
+{
+    size_t chunk = 64 * 1024;
+    if (chunk >= remaining) return remaining;
+    
+    /* Avoid splitting \r\n across chunks */
+    if (data[chunk - 1] == '\r' && data[chunk] == '\n') {
+        chunk++;
+    }
+    
+    /* Avoid splitting multi-byte UTF-8 code units across chunks */
+    while (chunk < remaining && ((unsigned char)data[chunk] & 0xC0) == 0x80) {
+        chunk++;
+    }
+    
+    /* Re-check CRLF if UTF-8 continuation byte advancement stopped at \n */
+    if (chunk < remaining && data[chunk - 1] == '\r' && data[chunk] == '\n') {
+        chunk++;
+    }
+    
+    return (chunk <= remaining) ? chunk : remaining;
+}
+
 
 
 /* -- Node logic -- */
@@ -931,10 +955,11 @@ find_node_for_line(PieceTable *pt, size_t line_index, size_t *out_node_start_lf,
                  const char *ptr = data + curr->piece.start;
                  const char *end = ptr + curr->piece.length;
                  const char *p_ptr = ptr;
-                 int nl_len;
+                 int nl_len = 0;
                  
                  while (ptr < end && found < internal_idx) {
                      ptr = find_next_newline(ptr, end, &nl_len);
+                     if (!ptr) break;
                      ptr += nl_len;
                      found++;
                  }
@@ -1042,6 +1067,13 @@ piece_table_new(const char *filename)
             }
             g_free(temp_template);
             
+            /* For stateful/multibyte encodings, prefer one-shot fallback conversion
+               to avoid split-sequence artifacts in chunked conversion. */
+            if (!file_encoding_is_stream_safe(pt->encoding)) {
+                close(temp_fd);
+                goto ram_fallback;
+            }
+            
             /* Stream-convert chunks from UTF-16 to UTF-8 */
             const char *src = pt->orig_data + bom_len;
             size_t src_remaining = pt->orig_size - bom_len;
@@ -1058,6 +1090,21 @@ piece_table_new(const char *filename)
                     /* Keep UTF-16 code units aligned. */
                     if (to_convert < src_remaining && (to_convert % 2) != 0) {
                         to_convert--;
+                    }
+                    /* Check for split surrogate pair at end of chunk */
+                    if (to_convert < src_remaining && to_convert >= 2) {
+                        guint16 last_unit;
+                        memcpy(&last_unit, src + to_convert - 2, 2);
+                        if (pt->encoding == ENCODING_UTF16BE) {
+                            last_unit = GUINT16_FROM_BE(last_unit);
+                        } else {
+                            last_unit = GUINT16_FROM_LE(last_unit);
+                        }
+                        
+                        /* High surrogate range: 0xD800 - 0xDBFF */
+                        if (last_unit >= 0xD800 && last_unit <= 0xDBFF) {
+                            to_convert -= 2;
+                        }
                     }
                 } else if (file_encoding_is_utf32(pt->encoding)) {
                     /* Keep UTF-32 code units aligned. */
@@ -1182,17 +1229,17 @@ build_tree:
         size_t count = (pt->orig_size + chunk_size - 1) / chunk_size;
         
         PieceNode **nodes = malloc(count * sizeof(PieceNode*));
+        size_t actual_count = 0;
+        size_t start = 0;
         
-        for (size_t i = 0; i < count; i++) {
-            size_t start = i * chunk_size;
-            size_t len = chunk_size;
-            if (start + len > pt->orig_size) len = pt->orig_size - start;
-            
+        while (start < pt->orig_size) {
+            size_t len = adjust_chunk_boundary(pt->orig_data + start, pt->orig_size - start);
             Piece p = { SOURCE_ORIGINAL, start, len, count_newlines(pt->orig_data + start, len) };
-            nodes[i] = node_new(p);
+            nodes[actual_count++] = node_new(p);
+            start += len;
         }
         
-        pt->root = build_balanced_tree_recursive(nodes, 0, (int)count - 1, pt);
+        pt->root = build_balanced_tree_recursive(nodes, 0, (int)actual_count - 1, pt);
         g_free(nodes);
     } else {
         pt->root = NULL;
@@ -1291,20 +1338,16 @@ piece_table_insert(PieceTable *pt, size_t offset, const char *text, size_t len)
     disk_buffer_append(pt->add_buffer, text, len);
     
     /* Chunking strategy for large insertions to preserve O(1) scanning bound */
-    size_t chunk_size = 64 * 1024;
-    size_t count = (len + chunk_size - 1) / chunk_size;
-    
     size_t current_offset = offset;
-    for (size_t i = 0; i < count; i++) {
-        size_t chunk_start = i * chunk_size;
-        size_t chunk_len = chunk_size;
-        if (chunk_start + chunk_len > len) chunk_len = len - chunk_start;
-        
+    size_t chunk_start = 0;
+    while (chunk_start < len) {
+        size_t chunk_len = adjust_chunk_boundary(text + chunk_start, len - chunk_start);
         size_t lf_count = count_newlines(text + chunk_start, chunk_len);
         Piece new_piece = { SOURCE_ADD, start_in_add + chunk_start, chunk_len, lf_count };
         insert_piece_at_offset(pt, current_offset, new_piece);
         
         current_offset += chunk_len;
+        chunk_start += chunk_len;
     }
 }
 
@@ -1336,18 +1379,18 @@ piece_table_replace_all(PieceTable *pt, const char *new_content, size_t len, siz
     size_t count = (len + chunk_size - 1) / chunk_size;
     
     PieceNode **nodes = malloc(count * sizeof(PieceNode*));
+    size_t actual_count = 0;
+    size_t chunk_start = 0;
     
-    for (size_t i = 0; i < count; i++) {
-        size_t chunk_start = i * chunk_size;
-        size_t chunk_len = chunk_size;
-        if (chunk_start + chunk_len > len) chunk_len = len - chunk_start;
-        
+    while (chunk_start < len) {
+        size_t chunk_len = adjust_chunk_boundary(new_content + chunk_start, len - chunk_start);
         size_t chunk_lf = count_newlines(new_content + chunk_start, chunk_len);
         Piece p = { SOURCE_ADD, start_in_add + chunk_start, chunk_len, chunk_lf };
-        nodes[i] = node_new(p);
+        nodes[actual_count++] = node_new(p);
+        chunk_start += chunk_len;
     }
     
-    pt->root = build_balanced_tree_recursive(nodes, 0, (int)count - 1, pt);
+    pt->root = build_balanced_tree_recursive(nodes, 0, (int)actual_count - 1, pt);
     g_free(nodes);
 }
 
@@ -1405,18 +1448,18 @@ piece_table_replace_from_fd(PieceTable *pt, int fd, size_t len, size_t lf_count)
     size_t count = (len + chunk_size - 1) / chunk_size;
     
     PieceNode **nodes = malloc(count * sizeof(PieceNode*));
+    size_t actual_count = 0;
+    size_t chunk_start = 0;
     
-    for (size_t i = 0; i < count; i++) {
-        size_t chunk_start = i * chunk_size;
-        size_t chunk_len = chunk_size;
-        if (chunk_start + chunk_len > len) chunk_len = len - chunk_start;
-        
+    while (chunk_start < len) {
+        size_t chunk_len = adjust_chunk_boundary(pt->orig_data + chunk_start, len - chunk_start);
         size_t chunk_lf = count_newlines(pt->orig_data + chunk_start, chunk_len);
         Piece p = { SOURCE_ORIGINAL, chunk_start, chunk_len, chunk_lf };
-        nodes[i] = node_new(p);
+        nodes[actual_count++] = node_new(p);
+        chunk_start += chunk_len;
     }
     
-    pt->root = build_balanced_tree_recursive(nodes, 0, (int)count - 1, pt);
+    pt->root = build_balanced_tree_recursive(nodes, 0, (int)actual_count - 1, pt);
     g_free(nodes);
 }
 
@@ -1477,11 +1520,7 @@ piece_table_replace_async_step(PieceTableReplaceTask *task, gint64 budget_us, do
         if (chunk_start + chunk_len > task->len) chunk_len = task->len - chunk_start;
         
         /* Count newlines in this chunk */
-        size_t chunk_lf = 0;
-        const char *chunk_data = task->map + chunk_start;
-        for (size_t j = 0; j < chunk_len; j++) {
-            if (chunk_data[j] == '\n') chunk_lf++;
-        }
+        size_t chunk_lf = count_newlines(task->map + chunk_start, chunk_len);
         
         Piece p = { SOURCE_ORIGINAL, chunk_start, chunk_len, chunk_lf };
         task->nodes[i] = node_new(p);
@@ -2546,9 +2585,63 @@ piece_table_get_line_truncated(PieceTable *pt, size_t line_index, size_t *out_le
             } else if (!out_full_len) {
                 /* Buffer full and no need to calculate full length */
                 break;
+            } else {
+                /* Buffer is full (total_scanned_len already > max_len) and the caller
+                   needs out_full_len. Instead of scanning the remaining bytes character
+                   by character looking for a newline (O(file_size) per render frame for
+                   massive no-newline files), walk remaining nodes summing piece.length
+                   values — only calling find_next_newline when a node might contain EOL. */
+                
+                /* Advance to next node first */
+                if (curr->right) {
+                    curr = curr->right;
+                    while (curr->left) curr = curr->left;
+                } else {
+                    while (curr->parent && curr == curr->parent->right) {
+                        curr = curr->parent;
+                    }
+                    curr = curr->parent;
+                }
+                
+                /* Fast-accumulate remaining node sizes, only byte-scanning nodes
+                   that might contain a newline (i.e. have lf_count > 0). */
+                while (curr) {
+                    const char *cdata = get_piece_data(pt, &curr->piece);
+                    cdata += curr->piece.start;
+                    size_t clen = curr->piece.length;
+
+                    if (curr->piece.cached_lf > 0) {
+                        /* This piece contains at least one newline — scan it */
+                        const char *cend = cdata + clen;
+                        int nl_len_inner;
+                        const char *ceol = find_next_newline(cdata, cend, &nl_len_inner);
+                        if (ceol) {
+                            total_scanned_len += (size_t)(ceol - cdata) + nl_len_inner;
+                            curr = NULL; /* Done */
+                            break;
+                        }
+                        /* Newline might be in another piece (shouldn't happen if lf_count
+                           is accurate, but fall through to accumulate and continue). */
+                    }
+                    
+                    /* No newline in this piece: just add its size */
+                    total_scanned_len += clen;
+                    
+                    /* Advance to next node in-order */
+                    if (curr->right) {
+                        curr = curr->right;
+                        while (curr->left) curr = curr->left;
+                    } else {
+                        while (curr->parent && curr == curr->parent->right) {
+                            curr = curr->parent;
+                        }
+                        curr = curr->parent;
+                    }
+                }
+                break; /* Exit outer while loop */
             }
             
-            /* Advance to next node */
+            /* Normal advance (buffer not yet full) */
             if (curr->right) {
                 curr = curr->right;
                 while (curr->left) curr = curr->left;
@@ -2659,7 +2752,10 @@ queue_load_progress(PieceTableLoadData *data, double progress, FileEncoding enco
     info->progress = progress;
     info->encoding = encoding;
     info->newline = newline;
-    g_idle_add_full(G_PRIORITY_HIGH_IDLE, dispatch_progress_idle, info, g_free);
+    /* Use G_PRIORITY_HIGH (-100) so progress updates run BEFORE the GTask completion
+       callback (which fires at G_PRIORITY_DEFAULT = 0). This ensures the progress bar
+       is visible for the duration of the load, not just cleared before it appears. */
+    g_idle_add_full(G_PRIORITY_HIGH, dispatch_progress_idle, info, g_free);
 }
 
 /* Thread worker */
@@ -2668,10 +2764,6 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
 {
     PieceTableLoadData *data = task_data;
     const char *filename = data->filename;
-    
-    /* DEBUG: Timing start */
-    GTimer *timer = g_timer_new();
-    g_print("[LOAD DEBUG] Starting load: %s\n", filename);
     
     int fd = open(filename, O_RDONLY);
     if (fd == -1) {
@@ -2721,15 +2813,10 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
         /* 0. Send immediate progress to update Status Bar with Encoding info */
         queue_load_progress(data, 0.0, res->encoding, res->newline_style);
         
-        /* DEBUG: After encoding detection */
-        const char *enc_name = file_encoding_to_display_name(res->encoding);
-        g_print("[LOAD DEBUG] %.3fs - Detected encoding: %s, Size: %.2f MB\n", 
-                g_timer_elapsed(timer, NULL), enc_name, (double)res->size / (1024*1024));
-        
+
         if (g_cancellable_is_cancelled(cancellable)) {
             load_result_free(res);
             g_task_return_error_if_cancelled(task);
-            g_timer_destroy(timer);
             return;
         }
 
@@ -2930,27 +3017,28 @@ conversion_done:
 #endif
         
         /* 1. Create nodes */
-        for (size_t i = 0; i < count; i++) {
+        size_t actual_count = 0;
+        size_t start = 0;
+        while (start < res->size) {
              if (g_cancellable_is_cancelled(cancellable)) {
                  load_result_free(res);
                  g_task_return_error_if_cancelled(task);
                  return;
              }
              
-             if ((i % 16) == 0 && data->progress_cb) {
-                 double p = (double)i / count;
+             if ((actual_count % 4) == 0 && data->progress_cb) {
+                 double p = (double)actual_count / count;
                  double base = did_conversion ? conversion_share : 0.0;
                  double scale = did_conversion ? (1.0 - conversion_share) : 1.0;
                  queue_load_progress(data, base + (scale * p), res->encoding, res->newline_style);
              }
 
-            size_t start = i * chunk_size;
-            size_t len = chunk_size;
-            if (start + len > res->size) len = res->size - start;
-            
+            size_t len = adjust_chunk_boundary(res->data + start, res->size - start);
             size_t lf = count_newlines(res->data + start, len);
             Piece p = { SOURCE_ORIGINAL, start, len, lf };
-            res->temp_nodes[i] = node_new(p);
+            res->temp_nodes[actual_count++] = node_new(p);
+            res->node_count = actual_count;
+            start += len;
         }
 
 #ifdef MADV_NORMAL
@@ -2959,14 +3047,15 @@ conversion_done:
 #endif
          
         /* 2. Build Tree */
-        res->root = build_balanced_tree_recursive(res->temp_nodes, 0, (int)count - 1, NULL);
+        res->root = build_balanced_tree_recursive(res->temp_nodes, 0, (int)actual_count - 1, NULL);
+        if (data->progress_cb) {
+            queue_load_progress(data, 1.0, res->encoding, res->newline_style);
+        }
         
         free(res->temp_nodes);
         res->temp_nodes = NULL;
         res->node_count = 0;
     }
-    
-    g_timer_destroy(timer);
     
     g_task_return_pointer(task, res, (GDestroyNotify)load_result_free);
 }
@@ -3169,14 +3258,10 @@ void piece_table_insert_from_fd_range(PieceTable *pt, size_t offset, int fd, siz
     guint source_id = SOURCE_EXTERNAL_START + (pt->external_sources->len - 1);
     
     /* Chunk Insertion to avoid O(N) line traversal on huge pieces */
-    size_t chunk_size = 64 * 1024; /* 64KB pieces */
     size_t current_processed = 0;
     size_t current_doc_off = offset;
     
     while (current_processed < len) {
-        size_t chunk = chunk_size;
-        if (current_processed + chunk > len) chunk = len - current_processed;
-        
         /* Calculate pointer to this chunk's data */
         /* map points to aligned_offset. 
            Data starts at aligned_offset + alignment_diff.
@@ -3187,6 +3272,7 @@ void piece_table_insert_from_fd_range(PieceTable *pt, size_t offset, int fd, siz
         size_t offset_in_map = alignment_diff + current_processed;
         char *chunk_ptr = (char *)map + offset_in_map;
 
+        size_t chunk = adjust_chunk_boundary(chunk_ptr, len - current_processed);
         size_t chunk_lf = count_newlines(chunk_ptr, chunk);
         
         /* Piece offset is relative to the source's mmap_base */
@@ -3228,14 +3314,11 @@ piece_table_insert_from_fd(PieceTable *pt, size_t offset, int fd, size_t len, si
     guint source_id = SOURCE_EXTERNAL_START + (pt->external_sources->len - 1);
     
     /* Chunk Insertion to avoid O(N) line traversal on huge pieces */
-    size_t chunk_size = 64 * 1024; /* 64KB pieces */
     size_t current_file_off = 0;
     size_t current_doc_off = offset;
     
     while (current_file_off < len) {
-        size_t chunk = chunk_size;
-        if (current_file_off + chunk > len) chunk = len - current_file_off;
-        
+        size_t chunk = adjust_chunk_boundary(map + current_file_off, len - current_file_off);
         size_t chunk_lf = count_newlines(map + current_file_off, chunk);
         Piece p = { (PieceSource)source_id, current_file_off, chunk, chunk_lf };
         
@@ -3705,21 +3788,27 @@ piece_table_save_async_step(PieceTableSaveTask *task, gint64 budget_us, double *
 
     /* Write BOM if needed */
     if (!task->bom_written) {
+        gboolean bom_err = FALSE;
         if (task->pt->encoding == ENCODING_UTF8 && task->pt->has_bom) {
             const unsigned char bom[] = { 0xEF, 0xBB, 0xBF };
-            write(task->fd, bom, 3);
+            if (write(task->fd, bom, 3) != 3) bom_err = TRUE;
         } else if (task->pt->encoding == ENCODING_UTF16LE) {
             const unsigned char bom[] = { 0xFF, 0xFE };
-            write(task->fd, bom, 2);
+            if (write(task->fd, bom, 2) != 2) bom_err = TRUE;
         } else if (task->pt->encoding == ENCODING_UTF16BE) {
             const unsigned char bom[] = { 0xFE, 0xFF };
-            write(task->fd, bom, 2);
+            if (write(task->fd, bom, 2) != 2) bom_err = TRUE;
         } else if (task->pt->encoding == ENCODING_UTF32LE) {
             const unsigned char bom[] = { 0xFF, 0xFE, 0x00, 0x00 };
-            write(task->fd, bom, 4);
+            if (write(task->fd, bom, 4) != 4) bom_err = TRUE;
         } else if (task->pt->encoding == ENCODING_UTF32BE) {
             const unsigned char bom[] = { 0x00, 0x00, 0xFE, 0xFF };
-            write(task->fd, bom, 4);
+            if (write(task->fd, bom, 4) != 4) bom_err = TRUE;
+        }
+        if (bom_err) {
+            task->error = g_error_new(G_FILE_ERROR, g_file_error_from_errno(errno),
+                                      "Failed to write BOM: %s", strerror(errno));
+            task->cancelled = TRUE;
         }
         task->bom_written = TRUE;
     }
@@ -4008,7 +4097,9 @@ piece_table_save_async_finalize(PieceTableSaveTask *task)
                  const char *nl_str = "\n";
                  if (task->pt->newline_style == NEWLINE_CRLF) nl_str = "\r\n";
                  else if (task->pt->newline_style == NEWLINE_CR) nl_str = "\r";
-                 write(task->fd, nl_str, strlen(nl_str));
+                 if (write(task->fd, nl_str, strlen(nl_str)) < 0) {
+                     /* Ignore error on final flush */
+                 }
                  task->saved_cr = FALSE;
              }
              
@@ -4030,7 +4121,9 @@ piece_table_save_async_finalize(PieceTableSaveTask *task)
         const char *nl_str = "\n";
         if (task->pt->newline_style == NEWLINE_CRLF) nl_str = "\r\n";
         else if (task->pt->newline_style == NEWLINE_CR) nl_str = "\r";
-        write(task->fd, nl_str, strlen(nl_str));
+        if (write(task->fd, nl_str, strlen(nl_str)) < 0) {
+            /* Ignore error on final flush */
+        }
         task->saved_cr = FALSE;
     }
     

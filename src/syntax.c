@@ -392,8 +392,8 @@ syntax_context_apply_edit(SyntaxContext *ctx, size_t start_line, int line_delta)
         if (start_line < ctx->line_cache->len) {
              SyntaxCacheEntry *old = g_ptr_array_index(ctx->line_cache, start_line);
              if (old) {
-                 g_ptr_array_remove_index(ctx->line_cache, start_line);
-                 g_ptr_array_insert(ctx->line_cache, start_line, NULL);
+                 syntax_cache_entry_free(old);
+                 ctx->line_cache->pdata[start_line] = NULL;
              }
         }
     }

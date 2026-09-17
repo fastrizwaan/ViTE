@@ -1187,26 +1187,30 @@ editor_widget_update_im_cursor_location(EditorWidget *self)
     size_t line_start = document_get_offset_of_line(self->doc, cursor_line);
     size_t char_idx = primary->cursor_offset - line_start;
 
-    char *text; size_t len;
-    PangoLayout *layout = create_pango_layout_for_line(self, cursor_line, &text, &len);
-    if (!layout) return;
+    double cw = (self->cached_char_width > 1.0) ? self->cached_char_width : 8.0;
+    double cursor_h = (self->line_height > 1.0) ? self->line_height : 16.0;
+    double cursor_x = 0;
+    double cursor_y = 0;
 
-    PangoRectangle strong_pos;
-    /* CLAMP index to actual layout length (Pango may have truncated invalid UTF-8) */
-    size_t effective_len = strlen(pango_layout_get_text(layout));
-    size_t safe_idx = MIN(char_idx, effective_len);
-    
-    pango_layout_get_cursor_pos(layout, (int)safe_idx, &strong_pos, NULL);
+    if (!self->wrap_lines) {
+        cursor_x = (double)char_idx * cw;
+    } else {
+        int width = get_stable_width(self);
+        double gutter_w = get_effective_gutter_width(self);
+        double minimap_w = 0;
+        if (self->minimap_enabled) {
+            minimap_w = self->minimap_width;
+            if (minimap_w > (double)width / 2.0) minimap_w = (double)width / 2.0;
+        }
+        int available_w = (int)((double)width - gutter_w - (double)self->padding_left - (double)self->active_right_padding - minimap_w);
+        int chars_per_line = (available_w > 0 && cw > 0) ? (int)((double)available_w / cw) : 80;
+        if (chars_per_line <= 0) chars_per_line = 80;
+        cursor_x = (double)(char_idx % chars_per_line) * cw;
+        cursor_y = (double)(char_idx / chars_per_line) * cursor_h;
+    }
 
-    double cursor_x = pango_units_to_double(strong_pos.x);
-    double cursor_y = pango_units_to_double(strong_pos.y);
-    double cursor_h = pango_units_to_double(strong_pos.height);
-    if (cursor_h < 1) cursor_h = self->line_height;
-
-    g_object_unref(layout); g_free(text);
-
-    double scroll_y = gtk_adjustment_get_value(self->vadjustment);
-    double scroll_x = gtk_adjustment_get_value(self->hadjustment);
+    double scroll_y = self->vadjustment ? gtk_adjustment_get_value(self->vadjustment) : 0;
+    double scroll_x = self->hadjustment ? gtk_adjustment_get_value(self->hadjustment) : 0;
 
     double gutter_w = get_effective_gutter_width(self);
     double text_start_x = gutter_w + self->padding_left;
@@ -1242,7 +1246,7 @@ on_key_pressed(GtkEventControllerKey *controller,
     /* Block all editing if undo/redo is in progress */
     if (self->undo_redo_task) {
         /* Allow Ctrl+Z and Ctrl+Y to be handled (they check the task themselves) */
-        if ((keyval == GDK_KEY_z || keyval == GDK_KEY_y) && (state & GDK_CONTROL_MASK)) {
+        if ((keyval == GDK_KEY_z || keyval == GDK_KEY_Z || keyval == GDK_KEY_y || keyval == GDK_KEY_Y) && (state & GDK_CONTROL_MASK)) {
             /* Let it through */
         } else {
             /* Block all other keys */
@@ -1383,18 +1387,9 @@ on_key_pressed(GtkEventControllerKey *controller,
                  if (state & GDK_CONTROL_MASK) {
                      cur->cursor_offset = document_get_length(self->doc);
                  } else {
-                     size_t line = document_get_line_of_offset(self->doc, cur->cursor_offset);
-                     size_t len;
-                     char *t = document_get_line(self->doc, line, &len);
-                     g_free(t);
-                     size_t start = document_get_offset_of_line(self->doc, line);
-                     size_t real_len = len;
-                     if (len > 0) {
-                          char *last = document_get_text_range(self->doc, start + len - 1, 1);
-                          if (last && last[0] == '\n') real_len--;
-                          g_free(last);
-                     }
-                     cur->cursor_offset = start + real_len;
+                     size_t line_start, line_end;
+                     find_line_at_offset(self->doc, cur->cursor_offset, &line_start, &line_end);
+                     cur->cursor_offset = line_end;
                  }
                  if (!(state & GDK_SHIFT_MASK)) cur->selection_anchor = cur->cursor_offset;
             }
@@ -1462,7 +1457,7 @@ on_key_pressed(GtkEventControllerKey *controller,
                  if (self->auto_indent) {
                      size_t line = document_get_line_of_offset(self->doc, start);
                      size_t line_len;
-                     char *text = document_get_line(self->doc, line, &line_len);
+                     char *text = document_get_line_truncated(self->doc, line, &line_len, 256, NULL);
                      if (text) {
                          size_t i = 0;
                          while (i < line_len && (text[i] == ' ' || text[i] == '\t')) i++;
@@ -1489,7 +1484,6 @@ on_key_pressed(GtkEventControllerKey *controller,
              }
              document_end_undo_group(self->doc);
              editor_widget_reset_cursor_blink(self);
-             editor_widget_update_adjustments(self, -1, -1);
              scroll_to_cursor(self);
              gtk_widget_queue_draw(GTK_WIDGET(self));
              break;
@@ -1544,7 +1538,6 @@ on_key_pressed(GtkEventControllerKey *controller,
             }
             
             editor_widget_reset_cursor_blink(self);
-            editor_widget_update_adjustments(self, -1, -1);
             scroll_to_cursor(self);
             gtk_widget_queue_draw(GTK_WIDGET(self));
             break;
@@ -1570,7 +1563,6 @@ on_key_pressed(GtkEventControllerKey *controller,
                      }
                  }
                  document_end_undo_group(self->doc);
-                 editor_widget_update_adjustments(self, -1, -1);
                  scroll_to_cursor(self);
              } else {
                  editor_widget_backspace(self);
@@ -1597,7 +1589,6 @@ on_key_pressed(GtkEventControllerKey *controller,
                      }
                  }
                  document_end_undo_group(self->doc);
-                 editor_widget_update_adjustments(self, -1, -1);
                  scroll_to_cursor(self);
              } else {
                  editor_widget_delete(self);
@@ -1619,6 +1610,7 @@ on_key_pressed(GtkEventControllerKey *controller,
             }
             break;
         case GDK_KEY_y:
+        case GDK_KEY_Y:
             if (state & GDK_CONTROL_MASK) {
                  editor_widget_redo(self);
             }
@@ -1813,7 +1805,19 @@ on_im_commit(GtkIMContext *context G_GNUC_UNUSED, const char *str, gpointer user
     
     editor_widget_update_im_cursor_location(self);
     editor_widget_reset_cursor_blink(self);
-    editor_widget_update_adjustments(self, -1, -1);
+    if (!self->wrap_lines && self->hadjustment) {
+        EditorCursor *primary = editor_widget_get_primary_cursor(self);
+        if (primary) {
+            size_t phys_line = document_get_line_of_offset(self->doc, primary->cursor_offset);
+            size_t line_len = document_get_line_length(self->doc, phys_line);
+            double gutter = get_effective_gutter_width(self);
+            double needed_w = (double)line_len * self->cached_char_width + gutter + self->padding_left * 2 + 50;
+            double cur_upper = gtk_adjustment_get_upper(self->hadjustment);
+            if (needed_w > cur_upper) {
+                gtk_adjustment_set_upper(self->hadjustment, needed_w);
+            }
+        }
+    }
     scroll_to_cursor(self);
     gtk_widget_queue_draw(GTK_WIDGET(self));
     

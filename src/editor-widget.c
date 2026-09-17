@@ -11,10 +11,7 @@
 #define MAX_PANGO_LINE_LEN 10485760 /* 10MB limit for single line rendering to avoid int overflow/crash */
 
 static void editor_widget_scrollable_init (GtkScrollableInterface *iface);
-
 static void on_doc_content_changed(Document *doc, void *user_data);
-
-/* Note: on_doc_content_changed defined later, used later */
 
 /* Helper to get gutter width based on settings */
 
@@ -342,19 +339,34 @@ on_document_update(Document *doc G_GNUC_UNUSED, size_t start_line, int line_delt
         self->syntax_scan_idle_id = 0;
     }
 
-    shift_collapsed_folds(self, start_line, line_delta);
-    
-    /* Synchronously update visible lines array length so renderer doesn't crash */
-    editor_widget_rebuild_visible_lines(self);
+    if (line_delta != 0) {
+        shift_collapsed_folds(self, start_line, line_delta);
+        
+        /* Synchronously update visible lines array length so renderer doesn't crash */
+        editor_widget_rebuild_visible_lines(self);
+    }
 
     if (self->fold_rebuild_idle_id) {
         g_source_remove(self->fold_rebuild_idle_id);
     }
-    /* Debounce folding rebuild to avoid freezing on rapid typing */
-    self->fold_rebuild_idle_id = g_timeout_add(250, on_fold_rebuild_timeout, self);
+    if (self->enable_folding) {
+        /* Debounce folding rebuild to avoid freezing on rapid typing */
+        self->fold_rebuild_idle_id = g_timeout_add(250, on_fold_rebuild_timeout, self);
+    }
 
-    if (self->line_y_offsets) g_array_set_size(self->line_y_offsets, 0);
-    editor_widget_update_adjustments(self, -1, -1);
+    if (line_delta != 0) {
+        if (self->idle_resize_id) {
+            g_source_remove(self->idle_resize_id);
+            self->idle_resize_id = 0;
+        }
+        if (self->line_y_offsets) g_array_set_size(self->line_y_offsets, 0);
+        editor_widget_update_adjustments(self, -1, -1);
+    } else {
+        if (self->idle_resize_id) {
+            g_source_remove(self->idle_resize_id);
+        }
+        self->idle_resize_id = g_timeout_add(150, editor_resize_idle_cb, self);
+    }
     gtk_widget_queue_draw(GTK_WIDGET(self));
 }
 
@@ -985,12 +997,9 @@ static void
 on_doc_content_changed(Document *doc G_GNUC_UNUSED, void *user_data)
 {
     EditorWidget *self = EDITOR_WIDGET(user_data);
-    /* Content changed externally (e.g. from another view). Queue redraw. */
-    /* Update adjustments (size might have changed) */
+    /* Content changed externally or file loading finished. Queue redraw & update adjustments */
     editor_widget_update_adjustments(self, -1, -1);
     gtk_widget_queue_draw(GTK_WIDGET(self));
-    
-    /* Syntax invalidation is handled by on_document_update now for efficiency */
 }
 
 void

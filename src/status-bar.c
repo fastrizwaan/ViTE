@@ -21,6 +21,8 @@ struct _ViteStatusBar {
     GSimpleActionGroup *line_ending_group;
     
     GtkWidget *cursor_label;
+    int last_cursor_line;
+    int last_cursor_col;
     GtkWidget *ins_label;
     
     GtkWidget *file_type_listbox;
@@ -556,6 +558,8 @@ vite_status_bar_init(ViteStatusBar *self)
     
     /* Cursor Position */
     self->cursor_label = gtk_label_new("1:1");
+    self->last_cursor_line = 0;
+    self->last_cursor_col = 0;
     gtk_widget_set_margin_start(self->cursor_label, 8);
     gtk_widget_set_margin_end(self->cursor_label, 8);
     gtk_box_append(GTK_BOX(self->box), self->cursor_label);
@@ -597,9 +601,13 @@ void
 vite_status_bar_set_cursor_position(ViteStatusBar *self, int line, int col)
 {
     g_return_if_fail(VITE_IS_STATUS_BAR(self));
-    char *text = g_strdup_printf("%d:%d", line + 1, col + 1);
-    gtk_label_set_text(GTK_LABEL(self->cursor_label), text);
-    g_free(text);
+    if (self->last_cursor_line == line && self->last_cursor_col == col) return;
+    self->last_cursor_line = line;
+    self->last_cursor_col = col;
+
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%d:%d", line + 1, col + 1);
+    gtk_label_set_text(GTK_LABEL(self->cursor_label), buf);
 }
 
 void

@@ -55,6 +55,7 @@ write_to_temp_file(const char *data, size_t len)
         /* Unlink immediately so file is deleted when fd closes */
         unlink(path);
         g_free(path);
+        path = NULL;
     }
     
     /* Check disk space */

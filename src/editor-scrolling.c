@@ -87,6 +87,14 @@ calculate_total_content_height(EditorWidget *self, int widget_width, int widget_
                 
                 size_t line_len_bytes = document_get_line_length(self->doc, phys_idx);
                 
+                /* Fast path: if the line byte length scaled by max tab expansion cannot exceed chars_per_line,
+                 * it is physically impossible for it to wrap. Skip Pango measurement completely! */
+                int tab_w = self->tab_width > 0 ? self->tab_width : 4;
+                if (chars_per_line > 0 && (size_t)line_len_bytes * (size_t)tab_w <= (size_t)chars_per_line) {
+                    current_y += self->line_height;
+                    continue;
+                }
+                
                 if (line_len_bytes > 1048576) {
                     size_t visual_lines = 1;
                     if (chars_per_line > 0) {
@@ -242,15 +250,21 @@ editor_widget_update_adjustments(EditorWidget *self, int widget_width, int widge
 
     editor_widget_ensure_metrics(self);
 
-    /* Dynamic Margin Pass 1: Assume 0 padding */
-    self->active_right_padding = 0;
+    size_t total_lines = get_visual_line_count(self);
+
+    /* Dynamic Margin Pass: If content height without wrapping already exceeds widget_height,
+     * scrollbar is guaranteed to be needed. Start with active_right_padding = 20 directly
+     * to avoid an expensive redundant Pass 1! */
+    if ((double)total_lines * self->line_height > (double)widget_height) {
+        self->active_right_padding = 20;
+    } else {
+        self->active_right_padding = 0;
+    }
     double content_height = calculate_total_content_height(self, widget_width, widget_height);
     
-    /* Check if scrollbar is needed */
-    if (content_height > (double)widget_height) {
-        /* Scrollbar needed! Switch to 20 padding */
+    /* Only if we assumed 0 padding and it turned out scrollbar is needed, re-calculate */
+    if (self->active_right_padding == 0 && content_height > (double)widget_height) {
         self->active_right_padding = 20;
-        /* Re-calculate height with new width constraint */
         content_height = calculate_total_content_height(self, widget_width, widget_height);
     }
     
@@ -330,33 +344,20 @@ scroll_to_cursor(EditorWidget *self)
 
     /* If wrapping, adjust y to the cursor's visual row within the line. */
     if (self->wrap_lines) {
-        size_t full_len = document_get_line_length(self->doc, phys_line_idx);
-        if (full_len <= 1048576) {
-            char *text = NULL; size_t len;
-            PangoLayout *layout = create_pango_layout_for_line(self, phys_line_idx, &text, &len);
-            if (layout) {
-                PangoRectangle strong_pos;
-                size_t effective_len = strlen(pango_layout_get_text(layout));
-                size_t safe_idx = MIN(offset_in_line, effective_len);
-                pango_layout_get_cursor_pos(layout, (int)safe_idx, &strong_pos, NULL);
-                y += pango_units_to_double(strong_pos.y);
-                g_object_unref(layout);
-                g_free(text);
-            }
-        } else {
-            int widget_width = get_stable_width(self);
-            double text_start_x = get_effective_gutter_width(self) + self->padding_left;
-            double minimap_w = 0;
-            if (self->minimap_enabled) {
-                minimap_w = self->minimap_width;
-                if (minimap_w > (double)widget_width / 2.0) minimap_w = (double)widget_width / 2.0;
-            }
-            double wrap_width = (double)widget_width - text_start_x - (double)self->active_right_padding - minimap_w;
-            if (wrap_width < 50.0) wrap_width = 50.0;
-            double cw = (self->cached_char_width > 1.0) ? self->cached_char_width : 8.0;
-            int chars_per_line = (int)(wrap_width / cw);
-            if (chars_per_line < 1) chars_per_line = 1;
-            
+        int widget_width = get_stable_width(self);
+        double text_start_x = get_effective_gutter_width(self) + self->padding_left;
+        double minimap_w = 0;
+        if (self->minimap_enabled) {
+            minimap_w = self->minimap_width;
+            if (minimap_w > (double)widget_width / 2.0) minimap_w = (double)widget_width / 2.0;
+        }
+        double wrap_width = (double)widget_width - text_start_x - (double)self->active_right_padding - minimap_w;
+        if (wrap_width < 50.0) wrap_width = 50.0;
+        double cw = (self->cached_char_width > 1.0) ? self->cached_char_width : 8.0;
+        int chars_per_line = (int)(wrap_width / cw);
+        if (chars_per_line < 1) chars_per_line = 1;
+        
+        if (offset_in_line >= (size_t)chars_per_line) {
             size_t bytes_per_char = 1;
             FileEncoding enc = document_get_encoding(self->doc);
             if (enc == ENCODING_UTF16LE || enc == ENCODING_UTF16BE) bytes_per_char = 2;
@@ -364,7 +365,6 @@ scroll_to_cursor(EditorWidget *self)
             
             size_t bytes_per_line = (size_t)chars_per_line * bytes_per_char;
             size_t row = offset_in_line / bytes_per_line;
-            
             y += (double)row * self->line_height;
         }
     }
@@ -412,33 +412,20 @@ scroll_to_cursor_centered(EditorWidget *self)
 
     /* If wrapping, adjust y to the cursor's visual row within the line. */
     if (self->wrap_lines) {
-        size_t full_len = document_get_line_length(self->doc, phys_line_idx);
-        if (full_len <= 1048576) {
-            char *text = NULL; size_t len;
-            PangoLayout *layout = create_pango_layout_for_line(self, phys_line_idx, &text, &len);
-            if (layout) {
-                PangoRectangle strong_pos;
-                size_t effective_len = strlen(pango_layout_get_text(layout));
-                size_t safe_idx = MIN(offset_in_line, effective_len);
-                pango_layout_get_cursor_pos(layout, (int)safe_idx, &strong_pos, NULL);
-                y += pango_units_to_double(strong_pos.y);
-                g_object_unref(layout);
-                g_free(text);
-            }
-        } else {
-            int widget_width = get_stable_width(self);
-            double text_start_x = get_effective_gutter_width(self) + self->padding_left;
-            double minimap_w = 0;
-            if (self->minimap_enabled) {
-                minimap_w = self->minimap_width;
-                if (minimap_w > (double)widget_width / 2.0) minimap_w = (double)widget_width / 2.0;
-            }
-            double wrap_width = (double)widget_width - text_start_x - (double)self->active_right_padding - minimap_w;
-            if (wrap_width < 50.0) wrap_width = 50.0;
-            double cw = (self->cached_char_width > 1.0) ? self->cached_char_width : 8.0;
-            int chars_per_line = (int)(wrap_width / cw);
-            if (chars_per_line < 1) chars_per_line = 1;
-            
+        int widget_width = get_stable_width(self);
+        double text_start_x = get_effective_gutter_width(self) + self->padding_left;
+        double minimap_w = 0;
+        if (self->minimap_enabled) {
+            minimap_w = self->minimap_width;
+            if (minimap_w > (double)widget_width / 2.0) minimap_w = (double)widget_width / 2.0;
+        }
+        double wrap_width = (double)widget_width - text_start_x - (double)self->active_right_padding - minimap_w;
+        if (wrap_width < 50.0) wrap_width = 50.0;
+        double cw = (self->cached_char_width > 1.0) ? self->cached_char_width : 8.0;
+        int chars_per_line = (int)(wrap_width / cw);
+        if (chars_per_line < 1) chars_per_line = 1;
+        
+        if (offset_in_line >= (size_t)chars_per_line) {
             size_t bytes_per_char = 1;
             FileEncoding enc = document_get_encoding(self->doc);
             if (enc == ENCODING_UTF16LE || enc == ENCODING_UTF16BE) bytes_per_char = 2;
@@ -446,7 +433,6 @@ scroll_to_cursor_centered(EditorWidget *self)
             
             size_t bytes_per_line = (size_t)chars_per_line * bytes_per_char;
             size_t row = offset_in_line / bytes_per_line;
-            
             y += (double)row * self->line_height;
         }
     }

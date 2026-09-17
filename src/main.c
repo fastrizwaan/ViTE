@@ -671,6 +671,18 @@ reload_tab_from_disk(ViteWindow *win, ViteTab *tab)
     win->loading_count++;
     update_header_spinner(win);
 
+    gboolean show_in_header = TRUE;
+    if (win->tab_bar) {
+        GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
+        guint n_tabs = g_list_length(tabs);
+        g_list_free(tabs);
+        show_in_header = (n_tabs <= 1);
+    }
+    if (show_in_header && win->header_progress) {
+        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(win->header_progress), 0.0);
+        gtk_widget_set_visible(win->header_progress, TRUE);
+    }
+
     ctx = g_new0(LoadContext, 1);
     ctx->tab = tab;
     ctx->tab_bar = win->tab_bar;
@@ -6013,6 +6025,29 @@ activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
 
 
 static gboolean
+hide_header_progress_timeout(gpointer user_data)
+{
+    GtkWidget *prog = user_data;
+    if (prog && GTK_IS_WIDGET(prog)) {
+        gtk_widget_set_visible(prog, FALSE);
+        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog), 0.0);
+    }
+    if (prog) g_object_unref(prog);
+    return G_SOURCE_REMOVE;
+}
+
+static gboolean
+clear_tab_loading_timeout(gpointer user_data)
+{
+    ViteTab *tab = user_data;
+    if (tab && VITE_IS_TAB(tab)) {
+        vite_tab_set_loading(tab, FALSE);
+    }
+    if (tab) g_object_unref(tab);
+    return G_SOURCE_REMOVE;
+}
+
+static gboolean
 free_load_context_idle(gpointer user_data)
 {
     g_free(user_data);
@@ -6022,6 +6057,7 @@ free_load_context_idle(gpointer user_data)
 static void
 on_load_progress(double progress, FileEncoding encoding, NewlineType newline, void *user_data)
 {
+
     LoadContext *ctx = user_data;
     
     /* Update Status Bar immediately if we have valid window context */
@@ -6045,7 +6081,7 @@ on_load_progress(double progress, FileEncoding encoding, NewlineType newline, vo
         document_set_newline_type(ctx->doc, newline);
     }
     /* Determine visibility based on tab count */
-    gboolean show_in_header = FALSE;
+    gboolean show_in_header = TRUE;
     if (ctx->tab_bar) {
         GList *tabs = vite_tab_bar_get_tabs(ctx->tab_bar);
         guint n_tabs = g_list_length(tabs);
@@ -6090,18 +6126,15 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
     Document *doc = (Document*)source;
     GError *err = NULL;
     
-    /* CRITICAL FIX: Clear the progress callback immediately. 
-       This prevents any pending progress idles (scheduled at G_PRIORITY_HIGH_IDLE) 
-       from running and accessing the 'ctx' pointer which we are about to free. 
-       G_PRIORITY_DEFAULT (where this callback runs) is HIGHER priority (0) 
-       than G_PRIORITY_HIGH_IDLE (100).
-    */
+    /* Clear the progress callback so no further idle progress updates run
+       after we're done with ctx. */
     document_set_progress_callback(doc, NULL, NULL);
 
     gboolean success = document_load_file_finish(doc, res, &err);
     
     if (ctx->tab) {
-        vite_tab_set_loading(ctx->tab, FALSE);
+        vite_tab_set_progress(ctx->tab, 1.0);
+        g_timeout_add(150, clear_tab_loading_timeout, g_object_ref(ctx->tab));
         vite_tab_close_active_dialog(ctx->tab);
         
         GtkWidget *page = g_object_get_data(G_OBJECT(ctx->tab), "page");
@@ -6111,8 +6144,8 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
             GtkWidget *ed = g_ptr_array_index(editors, i);
             gtk_widget_set_sensitive(ed, TRUE);
             if (success) {
-                /* Disable syntax highlighting for massive files (> 20,000 lines) for performance */
-                if (document_get_line_count(doc) > 20000) {
+                /* Disable syntax highlighting for massive files (> 20,000 lines or > 1MB) for performance */
+                if (document_get_line_count(doc) > 20000 || document_get_length(doc) > 1048576) {
                     editor_widget_set_language(EDITOR_WIDGET(ed), "plain");
                 }
 
@@ -6244,7 +6277,9 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
     }
     
     if (ctx->header_progress) {
-         gtk_widget_set_visible(ctx->header_progress, FALSE);
+         /* Show 100% briefly before hiding to give visual feedback that load completed */
+         gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(ctx->header_progress), 1.0);
+         g_timeout_add(150, hide_header_progress_timeout, g_object_ref(ctx->header_progress));
          g_object_remove_weak_pointer(G_OBJECT(ctx->header_progress), (gpointer *)&ctx->header_progress);
          ctx->header_progress = NULL;
     }
@@ -6255,18 +6290,22 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
          ctx->header_spinner = NULL;
     }
     
-    /* ctx->tab_bar is weak ref. */
+    /* Decrement loading count: check tab_bar's root window or fallback to ctx->window */
+    ViteWindow *win = NULL;
     if (ctx->tab_bar) {
         GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(ctx->tab_bar));
         if (root && GTK_IS_WIDGET(root)) {
-            ViteWindow *win = g_object_get_data(G_OBJECT(root), "vite-window");
-            if (win && win->loading_count > 0) {
-                win->loading_count--;
-                update_header_spinner(win);
-            }
+            win = g_object_get_data(G_OBJECT(root), "vite-window");
         }
     }
-    
+    if (!win && ctx->gtkw_ref && GTK_IS_WIDGET(ctx->gtkw_ref)) {
+        win = ctx->window;
+    }
+    if (win && win->loading_count > 0) {
+        win->loading_count--;
+        update_header_spinner(win);
+    }
+
     if (ctx->tab) {
         g_object_remove_weak_pointer(G_OBJECT(ctx->tab), (gpointer *)&ctx->tab);
         ctx->tab = NULL;
@@ -6519,17 +6558,25 @@ open_file(GtkApplication *app, ViteWindow *target_window, GFile *file, gboolean 
     target_window->loading_count++;
     update_header_spinner(target_window);
     
+    gboolean show_in_header = TRUE;
+    if (target_window->tab_bar) {
+        GList *tabs = vite_tab_bar_get_tabs(target_window->tab_bar);
+        guint n_tabs = g_list_length(tabs);
+        g_list_free(tabs);
+        show_in_header = (n_tabs <= 1);
+    }
+    if (show_in_header && target_window->header_progress) {
+        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(target_window->header_progress), 0.0);
+        gtk_widget_set_visible(target_window->header_progress, TRUE);
+    }
+
     /* Force title update now that loading state is active (prevent "Virtual Text Editor" override) */
     update_window_title_for_tab(tab_to_use);
     
     LoadContext *ctx = g_new0(LoadContext, 1);
     ctx->tab = tab_to_use;
     ctx->tab_bar = target_window->tab_bar;
-    /* We don't need header_progress weak ref anymore if we just use window logic, 
-       BUT on_load_progress uses it. Let's keep it for progress bar, 
-       but for Spinner we use window logic. */
     ctx->header_progress = target_window->header_progress;
-     ctx->header_progress = target_window->header_progress;
     ctx->header_spinner = target_window->header_spinner; /* Still keep weak ref for safety in callback? */
     ctx->filename = g_strdup(path);
     ctx->window = target_window;

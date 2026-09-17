@@ -78,6 +78,7 @@ struct _Document {
     /* Modification State */
     /* Modification State Listeners */
     void *saved_command; /* Pointer to the undo command representing the saved state */
+    gboolean is_modified;
     GList *mod_callbacks; /* List of struct { func, user_data } */
 
     /* Content Observation Listeners */
@@ -146,6 +147,9 @@ check_modification_state(Document *doc)
 
     void *current = undo_stack_peek(doc->undo_stack);
     gboolean modified = (current != doc->saved_command);
+    if (doc->is_modified == modified) return;
+    doc->is_modified = modified;
+
     for (GList *l = doc->mod_callbacks; l != NULL; l = l->next) {
         ModCallbackData *cb = l->data;
         cb->func(doc, modified, cb->user_data);

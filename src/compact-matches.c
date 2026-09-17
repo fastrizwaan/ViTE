@@ -32,7 +32,8 @@ CompactMatches *compact_matches_new(size_t match_length) {
     cm->filepath = NULL;
     
     /* Create temporary file */
-    char *path = g_strdup("/tmp/vite_matches_XXXXXX");
+    const char *cache_dir = resource_get_vite_cache_dir();
+    char *path = g_build_filename(cache_dir, "vite_matches_XXXXXX", NULL);
     cm->fd = mkstemp(path);
     if (cm->fd < 0) {
         g_warning("Failed to create temp file for matches: %s", strerror(errno));
@@ -49,7 +50,7 @@ CompactMatches *compact_matches_new(size_t match_length) {
     /* Pre-allocate file size */
     size_t file_size = cm->capacity * sizeof(size_t);
     
-    if (!resource_can_write_disk("/tmp", file_size)) {
+    if (!resource_can_write_disk(cache_dir, file_size)) {
         g_warning("compact_matches_new: Insufficient disk space for matches");
         close(cm->fd);
         g_free(cm);
@@ -109,7 +110,7 @@ static gboolean compact_matches_grow(CompactMatches *cm) {
     size_t new_size = new_capacity * sizeof(size_t);
     
     /* Check disk space before growing */
-    if (!resource_can_write_disk("/tmp", new_size - old_size)) {
+    if (!resource_can_write_disk(resource_get_vite_cache_dir(), new_size - old_size)) {
         g_warning("compact_matches_grow: Insufficient disk space");
         return FALSE;
     }
@@ -125,7 +126,9 @@ static gboolean compact_matches_grow(CompactMatches *cm) {
     if (new_map == MAP_FAILED) {
         g_warning("mmap failed after grow: %s", strerror(errno));
         /* Best-effort rollback to old size; keep old mapping intact */
-        ftruncate(cm->fd, old_size);
+        if (ftruncate(cm->fd, old_size) < 0) {
+            g_warning("ftruncate rollback failed: %s", strerror(errno));
+        }
         return FALSE;
     }
     

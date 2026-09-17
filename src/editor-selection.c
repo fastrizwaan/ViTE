@@ -47,8 +47,6 @@ editor_widget_get_offset_at_point(EditorWidget *self, double x, double y, size_t
         
         /* Calculate partial_y for statistical mode - must match snapshot logic */
         partial_y = fmod(scroll_y, self->line_height * multiplier);
-        /* Clamp partial_y to valid range */
-        if (partial_y > self->line_height * 20) partial_y = 0;
     }
 
     /* 2. Scan forward visually to find the line at 'y' */
@@ -90,6 +88,7 @@ editor_widget_get_offset_at_point(EditorWidget *self, double x, double y, size_t
                 *out_offset = document_get_offset_of_line(self->doc, phys_line);
             }
         }
+        if (tab_array) pango_tab_array_free(tab_array);
         return;
     }
     
@@ -100,20 +99,13 @@ editor_widget_get_offset_at_point(EditorWidget *self, double x, double y, size_t
             line_idx++;
             continue;
         }
-        size_t len;
-        char *text = document_get_line_truncated(self->doc, phys_line, &len, MAX_PANGO_LINE_LEN + 1024, NULL);
-        
-        if (!g_utf8_validate(text, len, NULL)) {
-             char *safe = g_utf8_make_valid(text, len);
-             g_free(text); text = safe; len = strlen(text);
-        }
-        
         size_t full_len = document_get_line_length(self->doc, phys_line);
         gboolean is_virtualized = FALSE;
         size_t chunk_padding = 0;
         double render_x_offset = 0;
-
-        char *orig_text = NULL; /* To keep track if we swapped text for virtualization */
+        char *text = NULL;
+        size_t len = 0;
+        char *orig_text = NULL;
 
         if (full_len > 1048576) {
              is_virtualized = TRUE;
@@ -130,22 +122,27 @@ editor_widget_get_offset_at_point(EditorWidget *self, double x, double y, size_t
                  size_t safe_len = visible_chars;
                  if (start_byte_approx + safe_len > full_len) safe_len = full_len - start_byte_approx;
                  
-                 char *chunk_text = document_get_text_range(self->doc, document_get_offset_of_line(self->doc, phys_line) + start_byte_approx, safe_len);
-                 
-                 /* Swap for layout */
-                 orig_text = text; /* Free original truncated fetch */
-                 text = chunk_text;
+                 text = document_get_text_range(self->doc, document_get_offset_of_line(self->doc, phys_line) + start_byte_approx, safe_len);
                  len = safe_len;
                  chunk_padding = start_byte_approx;
                  render_x_offset = start_byte_approx * cw;
                  
-                 /* UTF-8 Clean */
                  if (len > 0 && !g_utf8_validate(text, len, NULL)) {
                      char *safe_chunk = g_utf8_make_valid(text, len);
                      g_free(text);
                      text = safe_chunk;
                      len = strlen(text);
                  }
+             } else {
+                 /* Wrapped massive line: placeholder layout for line_h; actual hit test uses chunk_layout */
+                 text = g_strdup("");
+                 len = 0;
+             }
+        } else {
+             text = document_get_line_truncated(self->doc, phys_line, &len, MAX_PANGO_LINE_LEN + 1024, NULL);
+             if (!g_utf8_validate(text, len, NULL)) {
+                 char *safe = g_utf8_make_valid(text, len);
+                 g_free(text); text = safe; len = strlen(text);
              }
         }
 
@@ -390,10 +387,7 @@ editor_widget_get_offset_at_point(EditorWidget *self, double x, double y, size_t
     size_t phys_line = get_physical_line_index(self, line_idx);
     if (phys_line == (size_t)-1) phys_line = 0;
     *out_offset = document_get_offset_of_line(self->doc, phys_line);
-    size_t last_len;
-    char *ltext = document_get_line(self->doc, phys_line, &last_len);
-    g_free(ltext);
-    *out_offset += last_len;
+    *out_offset += document_get_line_length(self->doc, phys_line);
     if (tab_array) pango_tab_array_free(tab_array);
 }
 

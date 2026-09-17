@@ -95,6 +95,11 @@ resource_can_allocate(size_t size)
         return FALSE;
     }
     
+    /* Fast path for small allocations (< 1MB) - eliminate /proc/meminfo reads on hot path */
+    if (size <= 1024 * 1024) {
+        return TRUE;
+    }
+    
     /* Check against absolute maximum */
     
     /* Check against absolute maximum - DISABLED */
@@ -133,6 +138,11 @@ resource_can_write_disk(const char *path, size_t size)
 {
     if (!resource_size_valid(size)) {
         return FALSE;
+    }
+    
+    /* Fast path for small writes (< 64KB) - eliminate statvfs syscall on every keystroke */
+    if (size <= 65536) {
+        return TRUE;
     }
     
     size_t available = resource_get_available_disk(path);

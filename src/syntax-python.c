@@ -48,7 +48,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
         /* If continuation of multiline string, handle immediately */
         if (state == STATE_IN_TRIPLE_DQ_STRING) {
             while (cur + 2 < len) {
-                if (g_str_has_prefix(text + cur, "\"\"\"") && (cur == 0 || text[cur-1] != '\\')) {
+                if (text[cur] == '\\') {
+                    cur += 2;
+                    continue;
+                }
+                if (g_str_has_prefix(text + cur, "\"\"\"")) {
                     cur += 3;
                     state = STATE_ROOT;
                     break;
@@ -59,7 +63,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
         }
         else if (state == STATE_IN_TRIPLE_SQ_STRING) {
             while (cur + 2 < len) {
-                if (g_str_has_prefix(text + cur, "'''") && (cur == 0 || text[cur-1] != '\\')) {
+                if (text[cur] == '\\') {
+                    cur += 2;
+                    continue;
+                }
+                if (g_str_has_prefix(text + cur, "'''")) {
                     cur += 3;
                     state = STATE_ROOT;
                     break;
@@ -88,7 +96,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
                      cur += 3;
                      /* Scan for end immediately */
                      while (cur + 2 < len) {
-                        if (g_str_has_prefix(text + cur, "\"\"\"") && text[cur-1] != '\\') {
+                        if (text[cur] == '\\') {
+                            cur += 2;
+                            continue;
+                        }
+                        if (g_str_has_prefix(text + cur, "\"\"\"")) {
                             cur += 3;
                             state = STATE_ROOT;
                             break;
@@ -101,7 +113,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
                  /* Single string */
                  cur++;
                  while (cur < len) {
-                     if (text[cur] == '"' && text[cur-1] != '\\') {
+                     if (text[cur] == '\\') {
+                         cur += 2;
+                         continue;
+                     }
+                     if (text[cur] == '"') {
                          cur++;
                          break;
                      }
@@ -117,7 +133,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
                      cur += 3;
                      /* Scan for end immediately */
                      while (cur + 2 < len) {
-                        if (g_str_has_prefix(text + cur, "'''") && text[cur-1] != '\\') {
+                        if (text[cur] == '\\') {
+                            cur += 2;
+                            continue;
+                        }
+                        if (g_str_has_prefix(text + cur, "'''")) {
                             cur += 3;
                             state = STATE_ROOT;
                             break;
@@ -130,7 +150,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
                  /* Single string */
                  cur++;
                  while (cur < len) {
-                     if (text[cur] == '\'' && text[cur-1] != '\\') {
+                     if (text[cur] == '\\') {
+                         cur += 2;
+                         continue;
+                     }
+                     if (text[cur] == '\'') {
                          cur++;
                          break;
                      }
@@ -155,7 +179,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
     if (state == STATE_IN_TRIPLE_DQ_STRING) {
         size_t start_pos = cur;
         while (cur + 2 < len) {
-            if (g_str_has_prefix(text + cur, "\"\"\"") && (cur == 0 || text[cur-1] != '\\')) {
+            if (text[cur] == '\\') {
+                cur += 2;
+                continue;
+            }
+            if (g_str_has_prefix(text + cur, "\"\"\"")) {
                 cur += 3;
                 state = STATE_ROOT;
                 break;
@@ -168,7 +196,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
     else if (state == STATE_IN_TRIPLE_SQ_STRING) {
         size_t start_pos = cur;
         while (cur + 2 < len) {
-            if (g_str_has_prefix(text + cur, "'''") && (cur == 0 || text[cur-1] != '\\')) {
+            if (text[cur] == '\\') {
+                cur += 2;
+                continue;
+            }
+            if (g_str_has_prefix(text + cur, "'''")) {
                 cur += 3;
                 state = STATE_ROOT;
                 break;
@@ -188,7 +220,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
                 size_t start_pos = cur;
                 cur += 3;
                 while (cur + 2 < len) {
-                    if (g_str_has_prefix(text + cur, "\"\"\"") && text[cur-1] != '\\') {
+                    if (text[cur] == '\\') {
+                        cur += 2;
+                        continue;
+                    }
+                    if (g_str_has_prefix(text + cur, "\"\"\"")) {
                         cur += 3;
                         state = STATE_ROOT;
                         break;
@@ -204,7 +240,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
                 size_t start_pos = cur;
                 cur += 3;
                 while (cur + 2 < len) {
-                    if (g_str_has_prefix(text + cur, "'''") && text[cur-1] != '\\') {
+                    if (text[cur] == '\\') {
+                        cur += 2;
+                        continue;
+                    }
+                    if (g_str_has_prefix(text + cur, "'''")) {
                         cur += 3;
                         state = STATE_ROOT;
                         break;
@@ -220,7 +260,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
                 size_t start_pos = cur;
                 cur++;
                 while (cur < len) {
-                    if (text[cur] == '"' && text[cur-1] != '\\') {
+                    if (text[cur] == '\\') {
+                        cur += 2;
+                        continue;
+                    }
+                    if (text[cur] == '"') {
                         cur++;
                         break;
                     }
@@ -233,7 +277,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
                 size_t start_pos = cur;
                 cur++;
                 while (cur < len) {
-                    if (text[cur] == '\'' && text[cur-1] != '\\') {
+                    if (text[cur] == '\\') {
+                        cur += 2;
+                        continue;
+                    }
+                    if (text[cur] == '\'') {
                         cur++;
                         break;
                     }
@@ -492,7 +540,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
         else {
             if (state == STATE_IN_TRIPLE_DQ_STRING) {
                 while (cur + 2 < len) {
-                    if (g_str_has_prefix(text + cur, "\"\"\"") && text[cur-1] != '\\') {
+                    if (text[cur] == '\\') {
+                        cur += 2;
+                        continue;
+                    }
+                    if (g_str_has_prefix(text + cur, "\"\"\"")) {
                         cur += 3;
                         state = STATE_ROOT;
                         goto state_root_check; /* Jump back to root check? Or continue */
@@ -503,7 +555,11 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
             }
             else if (state == STATE_IN_TRIPLE_SQ_STRING) {
                  while (cur + 2 < len) {
-                    if (g_str_has_prefix(text + cur, "'''") && text[cur-1] != '\\') {
+                    if (text[cur] == '\\') {
+                        cur += 2;
+                        continue;
+                    }
+                    if (g_str_has_prefix(text + cur, "'''")) {
                         cur += 3;
                         state = STATE_ROOT;
                         goto state_root_check;

@@ -92,11 +92,14 @@ syntax_highlight_c(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, s
                 char quote = c;
                 cur++;
                 while (cur < len) {
-                    if (text[cur] == quote && text[cur-1] != '\\') {
+                    if (text[cur] == '\\') {
+                        cur += 2;
+                        continue;
+                    }
+                    if (text[cur] == quote) {
                         cur++;
                         break;
                     }
-                    if (text[cur] == '\\') cur++; /* Skip escaped char */
                     cur++;
                 }
                 continue;
@@ -275,10 +278,6 @@ syntax_highlight_c(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, s
                 size_t start_pos = cur;
                 cur++;
                 while (cur < len) {
-                     if (text[cur] == '"' && text[cur-1] != '\\') {
-                         cur++;
-                         break;
-                     }
                      /* Escape Sequences */
                      if (text[cur] == '\\') {
                          if (cur > start_pos) add_color_attr(ctx, attrs, start_pos, cur, COLOR_STRING);
@@ -300,6 +299,10 @@ syntax_highlight_c(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, s
                          add_color_attr(ctx, attrs, esc_start, cur, COLOR_BUILTIN); /* Cyan */
                          start_pos = cur;
                          continue;
+                     }
+                     if (text[cur] == '"') {
+                         cur++;
+                         break;
                      }
                      /* Format Specifiers: %... */
                      if (text[cur] == '%') {
@@ -351,10 +354,6 @@ syntax_highlight_c(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, s
                 size_t start_pos = cur;
                 cur++;
                 while (cur < len) {
-                     if (text[cur] == '\'' && text[cur-1] != '\\') {
-                         cur++;
-                         break;
-                     }
                      /* Escape Sequences */
                      if (text[cur] == '\\') {
                          if (cur > start_pos) add_color_attr(ctx, attrs, start_pos, cur, COLOR_STRING);
@@ -369,6 +368,10 @@ syntax_highlight_c(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, s
                          add_color_attr(ctx, attrs, esc_start, cur, COLOR_BUILTIN);
                          start_pos = cur;
                          continue;
+                     }
+                     if (text[cur] == '\'') {
+                         cur++;
+                         break;
                      }
                      cur++;
                 }
@@ -663,7 +666,28 @@ syntax_highlight_c(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, s
                 size_t start_pos = cur;
                 cur++;
                 while (cur < len) {
-                     if (text[cur] == '"' && text[cur-1] != '\\') {
+                     /* Escape Sequences */
+                     if (text[cur] == '\\') {
+                         if (cur > start_pos) add_color_attr(ctx, attrs, start_pos, cur, COLOR_STRING);
+                         size_t esc_start = cur;
+                         cur++;
+                         if (cur < len) {
+                             if (strchr("ntr0\\\"\'abfv?", text[cur])) {
+                                 cur++;
+                             } else if (text[cur] == 'x') {
+                                 cur++;
+                                 while (cur < len && g_ascii_isxdigit(text[cur])) cur++;
+                             } else if (g_ascii_isdigit(text[cur])) {
+                                 while (cur < len && g_ascii_isdigit(text[cur])) cur++;
+                             } else {
+                                 cur++;
+                             }
+                         }
+                         add_color_attr(ctx, attrs, esc_start, cur, COLOR_BUILTIN);
+                         start_pos = cur;
+                         continue;
+                     }
+                     if (text[cur] == '"') {
                          cur++;
                          break;
                      }
@@ -717,10 +741,6 @@ syntax_highlight_c(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, s
                 size_t start_pos = cur;
                 cur++;
                 while (cur < len) {
-                     if (text[cur] == '\'' && text[cur-1] != '\\') {
-                         cur++;
-                         break;
-                     }
                      /* Escape Sequences */
                      if (text[cur] == '\\') {
                          if (cur > start_pos) add_color_attr(ctx, attrs, start_pos, cur, COLOR_STRING);
@@ -735,6 +755,10 @@ syntax_highlight_c(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, s
                          add_color_attr(ctx, attrs, esc_start, cur, COLOR_BUILTIN);
                          start_pos = cur;
                          continue;
+                     }
+                     if (text[cur] == '\'') {
+                         cur++;
+                         break;
                      }
                      cur++;
                 }
@@ -988,10 +1012,6 @@ syntax_highlight_c(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, s
              state = STATE_ROOT;
              cur++;
         }
-        
-        /* IMPORTANT: Save the computed state! */
-        set_line_end_state_with_depth(ctx, line_index, state, bracket_depth);
-        return;
     }
     
     set_line_end_state_with_depth(ctx, line_index, state, bracket_depth);

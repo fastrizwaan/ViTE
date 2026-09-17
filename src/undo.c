@@ -21,6 +21,45 @@ undo_temp_dir(void)
     return resource_get_vite_cache_dir();
 }
 
+static gboolean
+undo_stack_open_log_file(UndoStack *s)
+{
+    if (s->log_file) {
+        fclose(s->log_file);
+        s->log_file = NULL;
+    }
+    if (s->log_file_path) {
+        g_free(s->log_file_path);
+        s->log_file_path = NULL;
+    }
+
+    const char *tmp_dir = undo_temp_dir();
+#ifdef O_TMPFILE
+    int fd = open(tmp_dir, O_TMPFILE | O_RDWR | O_EXCL, 0600);
+    if (fd != -1) {
+        s->log_file = fdopen(fd, "w+b");
+        if (!s->log_file) {
+            close(fd);
+        }
+    } else
+#endif
+    {
+        char *path = g_strdup_printf("%s/vite_undo_log_XXXXXX", tmp_dir);
+        int fd = mkstemp(path);
+        if (fd != -1) {
+            /* Unlink immediately so file is deleted when fd closes (crash safety) */
+            unlink(path);
+            s->log_file = fdopen(fd, "w+b");
+            if (!s->log_file) {
+                close(fd);
+            }
+        }
+        g_free(path);
+    }
+
+    return (s->log_file != NULL);
+}
+
 UndoStack *
 undo_stack_new(void)
 {
@@ -32,31 +71,8 @@ undo_stack_new(void)
     s->group_depth = 0;
     
     /* Create log file for text storage */
-    /* Create log file for text storage */
-    const char *tmp_dir = undo_temp_dir();
-#ifdef O_TMPFILE
-    int fd = open(tmp_dir, O_TMPFILE | O_RDWR | O_EXCL, 0600);
-    if (fd != -1) {
-        s->log_file = fdopen(fd, "w+");
-        s->log_file_path = NULL; /* No path needed for O_TMPFILE */
-    } else
-#endif
-    {
-        s->log_file_path = g_strdup_printf("%s/vite_undo_log_XXXXXX", tmp_dir);
-        int fd = mkstemp(s->log_file_path);
-        if (fd != -1) {
-            /* Unlink immediately so file is deleted when fd closes (crash safety) */
-            unlink(s->log_file_path);
-            s->log_file = fdopen(fd, "w+");
-        }
-    }
-
-    if (!s->log_file) {
+    if (!undo_stack_open_log_file(s)) {
         g_warning("Failed to open undo log file: %s", strerror(errno));
-        if (s->log_file_path) {
-             g_free(s->log_file_path);
-             s->log_file_path = NULL;
-        }
         g_free(s);
         return NULL;
     }
@@ -179,13 +195,8 @@ maybe_prune_undo_history(UndoStack *stack)
         g_list_free_full(stack->redo_stack, free_command);
         stack->redo_stack = NULL;
         
-        /* Truncate log file */
-        
-        /* Truncate log file by unlinking so we don't corrupt existing mmaps */
-        fclose(stack->log_file);
-        unlink(stack->log_file_path);
-        stack->log_file = fopen(stack->log_file_path, "w+b");
-        if (!stack->log_file) {
+        /* Truncate log file by unlinking/recreating so we don't corrupt existing mmaps */
+        if (!undo_stack_open_log_file(stack)) {
             g_warning("Failed to recreate undo log after truncation");
         }
         stack->log_written = 0;
@@ -240,7 +251,7 @@ undo_stack_push_insert(UndoStack *stack, size_t start, const char *text, size_t 
              cmd->length = 0;
         } else {
              size_t written = fwrite(text, 1, len, stack->log_file);
-             fflush(stack->log_file);
+             if (len >= 4096) fflush(stack->log_file);
              stack->log_written += written;
              if (written != len) {
                  g_warning("undo_stack_push_insert: Short write %zu < %zu", written, len);
@@ -441,7 +452,7 @@ undo_stack_push_delete(UndoStack *stack, size_t start, const char *deleted_text,
              cmd->length = 0;
         } else {
              size_t written = fwrite(deleted_text, 1, len, stack->log_file);
-             fflush(stack->log_file);
+             if (len >= 4096) fflush(stack->log_file);
              stack->log_written += written;
              if (written != len) {
                  g_warning("undo_stack_push_delete: Short write %zu < %zu", written, len);
@@ -577,6 +588,9 @@ undo_stack_end_group(UndoStack *stack)
         group->group_commands = g_list_reverse(group->group_commands);
         undo_stack_push_command(stack, group);
     }
+    if (stack->log_file) {
+        fflush(stack->log_file);
+    }
 }
 
 void
@@ -637,6 +651,9 @@ execute_command(UndoStack *stack, UndoCommand *cmd, PieceTable *pt, gboolean und
             size_t sz = st.st_size;
             lseek(fd, 0, SEEK_SET);
             piece_table_replace_from_fd(pt, fd, sz, 0);
+        } else if (!undo && cmd->undo_fd >= 0 && cmd->redo_fd == -1) {
+            /* Redo for whole-document deletion: clear the piece table */
+            piece_table_replace_all(pt, "", 0, 0);
         }
         
     } else if (cmd->type == UNDO_OP_GROUP) {

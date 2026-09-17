@@ -1155,6 +1155,7 @@ vite_tab_is_hovered (ViteTab *self)
 void
 vite_tab_set_modified(ViteTab *self, gboolean modified)
 {
+    if (self->is_modified == modified) return;
     self->is_modified = modified;
     
     /* Update label with bullet if modified */
