@@ -163,43 +163,28 @@ calculate_total_content_height(EditorWidget *self, int widget_width, int widget_
             pango_layout_set_width(measure_layout, (int)(wrap_width * PANGO_SCALE));
             pango_layout_set_wrap(measure_layout, PANGO_WRAP_WORD_CHAR);
             
+            /* Sample up to 100 lines evenly spread across the file */
+            int sample_target = 100;
+            if (sample_target > (int)total_lines) sample_target = (int)total_lines;
+            size_t step = (total_lines > (size_t)sample_target) ? (total_lines / (size_t)sample_target) : 1;
+            
             double total_sample_height = 0;
+            int actual_samples = 0;
             
-            /* Find up to 50 largest lines in the first 100 lines */
-            int scan_limit = (total_lines > 100) ? 100 : total_lines;
-            typedef struct { size_t idx; size_t len; } LineInfo;
-            LineInfo top_lines[50] = {0};
-            int num_top = 0;
-            
-            for (int i = 0; i < scan_limit; i++) {
-                size_t phys_idx = get_physical_line_index(self, i);
+            for (int i = 0; i < sample_target; i++) {
+                size_t phys_idx = (size_t)i * step + (size_t)(i % 7);
+                if (phys_idx >= total_lines) phys_idx = total_lines - 1;
+                phys_idx = get_physical_line_index(self, phys_idx);
                 if (phys_idx == (size_t)-1) continue;
+                
                 size_t line_len_bytes = document_get_line_length(self->doc, phys_idx);
                 
-                if (num_top < 50) {
-                    top_lines[num_top].idx = phys_idx;
-                    top_lines[num_top].len = line_len_bytes;
-                    num_top++;
-                    for (int j = num_top - 1; j > 0 && top_lines[j].len > top_lines[j-1].len; j--) {
-                        LineInfo tmp = top_lines[j];
-                        top_lines[j] = top_lines[j-1];
-                        top_lines[j-1] = tmp;
-                    }
-                } else if (line_len_bytes > top_lines[49].len) {
-                    top_lines[49].idx = phys_idx;
-                    top_lines[49].len = line_len_bytes;
-                    for (int j = 49; j > 0 && top_lines[j].len > top_lines[j-1].len; j--) {
-                        LineInfo tmp = top_lines[j];
-                        top_lines[j] = top_lines[j-1];
-                        top_lines[j-1] = tmp;
-                    }
+                /* Fast path 1: if line fits within chars_per_line, it cannot wrap */
+                if (chars_per_line > 0 && line_len_bytes <= (size_t)chars_per_line) {
+                    total_sample_height += self->line_height;
+                    actual_samples++;
+                    continue;
                 }
-            }
-            
-            int actual_samples = 0;
-            for (int i = 0; i < num_top; i++) {
-                size_t phys_idx = top_lines[i].idx;
-                size_t line_len_bytes = top_lines[i].len;
                 
                 if (line_len_bytes > 1048576) {
                     size_t visual_lines = 1;
@@ -215,7 +200,7 @@ calculate_total_content_height(EditorWidget *self, int widget_width, int widget_
                     actual_samples++;
                 } else {
                     size_t fetched_len = 0;
-                    char *text = document_get_line_truncated(self->doc, phys_idx, &fetched_len, 1048576, NULL);
+                    char *text = document_get_line_truncated(self->doc, phys_idx, &fetched_len, 65536, NULL);
                     if (text) {
                         if (fetched_len > 0 && !g_utf8_validate(text, fetched_len, NULL)) {
                             char *safe_text = g_utf8_make_valid(text, fetched_len);
@@ -225,6 +210,22 @@ calculate_total_content_height(EditorWidget *self, int widget_width, int widget_
                         }
                         while (fetched_len > 0 && (text[fetched_len-1] == '\n' || text[fetched_len-1] == '\r'))
                             fetched_len--;
+                        
+                        /* Fast path 2: visual column upper bound with tabs */
+                        int tab_w = self->tab_width > 0 ? self->tab_width : 4;
+                        size_t max_visual_cols = fetched_len;
+                        if (tab_w > 1) {
+                            for (size_t k = 0; k < fetched_len; k++) {
+                                if (text[k] == '\t') max_visual_cols += (size_t)(tab_w - 1);
+                            }
+                        }
+                        if (chars_per_line > 0 && max_visual_cols <= (size_t)chars_per_line) {
+                            total_sample_height += self->line_height;
+                            actual_samples++;
+                            g_free(text);
+                            continue;
+                        }
+                        
                         pango_layout_set_text(measure_layout, text, (int)fetched_len);
                         PangoRectangle logical;
                         pango_layout_get_extents(measure_layout, NULL, &logical);
@@ -241,13 +242,57 @@ calculate_total_content_height(EditorWidget *self, int widget_width, int widget_
             
             double avg_height = (actual_samples > 0) ? (total_sample_height / actual_samples) : self->line_height;
             self->avg_visual_lines = avg_height / self->line_height;
-            content_height = (double)total_lines * avg_height + self->padding_top * 2;
-            
-            /* Add some extra scrolling space at the bottom to ensure the last lines are reachable
-             * if our estimation slightly underestimated the final wrap size. */
-            double page = gtk_adjustment_get_page_size(self->vadjustment);
-            if (page <= 0) page = 600; 
-            content_height += page * 0.25; 
+
+            /* Compute bottom anchor to anchor end-of-file and prevent overscroll blank void */
+            double target_h = (double)widget_height - (double)self->padding_top * 2.0;
+            if (target_h < self->line_height) target_h = self->line_height;
+            double accum_h = 0;
+            size_t curr = total_lines - 1;
+            size_t b_start = 0;
+            double b_partial = 0.0;
+            gboolean found = FALSE;
+
+            while (curr > 0 && accum_h < target_h) {
+                size_t phys_line = get_physical_line_index(self, curr);
+                size_t line_len = (phys_line != (size_t)-1 && self->doc) ? document_get_line_length(self->doc, phys_line) : 0;
+                size_t rows = 1;
+                if (self->wrap_lines && line_len > (size_t)chars_per_line) {
+                    rows = (line_len + chars_per_line - 1) / chars_per_line;
+                }
+                double lh = (double)rows * self->line_height;
+                if (accum_h + lh >= target_h) {
+                    b_start = curr;
+                    b_partial = (accum_h + lh) - target_h;
+                    found = TRUE;
+                    break;
+                }
+                accum_h += lh;
+                curr--;
+            }
+            if (!found) {
+                b_start = 0;
+                b_partial = 0.0;
+            }
+            self->bottom_start_line = b_start;
+            self->bottom_partial_y = b_partial;
+
+            size_t b_rows = 1;
+            if (b_start < total_lines) {
+                size_t phys_line = get_physical_line_index(self, b_start);
+                if (phys_line != (size_t)-1 && self->doc) {
+                    size_t line_len = document_get_line_length(self->doc, phys_line);
+                    if (line_len > (size_t)chars_per_line) {
+                        b_rows = (line_len + chars_per_line - 1) / chars_per_line;
+                    }
+                }
+            }
+            double b_frac = (b_rows > 0) ? (b_partial / ((double)b_rows * self->line_height)) : 0.0;
+            if (b_frac > 0.999) b_frac = 0.999;
+            double effective_line_h = avg_height;
+            double bottom_virtual_y = ((double)b_start + b_frac) * effective_line_h;
+            self->bottom_virtual_y = bottom_virtual_y;
+
+            content_height = bottom_virtual_y + (double)widget_height;
         }
     }
     
@@ -687,6 +732,105 @@ editor_widget_scroll_to_line(EditorWidget *self, size_t line)
 }
 
 void
+editor_widget_calculate_visible_line_info(EditorWidget *self,
+                                          double scroll_y,
+                                          int widget_width,
+                                          int widget_height G_GNUC_UNUSED,
+                                          size_t *out_start_line,
+                                          double *out_partial_y)
+{
+    size_t max_lines = get_visual_line_count(self);
+    size_t start_line = 0;
+    double partial_y = 0.0;
+    
+    if (max_lines == 0) {
+        if (out_start_line) *out_start_line = 0;
+        if (out_partial_y) *out_partial_y = 0.0;
+        return;
+    }
+    
+    if (self->line_y_offsets && self->line_y_offsets->len > 0) {
+        double *offsets = (double*)self->line_y_offsets->data;
+        size_t low = 0;
+        size_t high = self->line_y_offsets->len - 1;
+        
+        while (low < high) {
+            size_t mid = low + (high - low + 1) / 2;
+            if (offsets[mid] <= scroll_y) {
+                low = mid;
+            } else {
+                high = mid - 1;
+            }
+        }
+        start_line = low;
+        if (start_line >= max_lines && max_lines > 0) start_line = max_lines - 1;
+        partial_y = scroll_y - offsets[start_line];
+    } else {
+        double max_scroll = 0;
+        if (self->vadjustment) {
+            double upper = gtk_adjustment_get_upper(self->vadjustment);
+            double page = gtk_adjustment_get_page_size(self->vadjustment);
+            max_scroll = upper - page;
+        }
+        
+        double effective_line_h = self->line_height;
+        if (self->wrap_lines && self->avg_visual_lines > 1.0) {
+            effective_line_h = self->line_height * self->avg_visual_lines;
+        }
+        if (effective_line_h < 1.0) effective_line_h = (self->line_height > 1.0) ? self->line_height : 20.0;
+        
+        /* If at or near the very bottom of the document, anchor the view to the end */
+        if (max_scroll > 0 && scroll_y >= max_scroll - 0.5 && self->bottom_start_line > 0) {
+            start_line = self->bottom_start_line;
+            partial_y = self->bottom_partial_y;
+        } else {
+            double line_pos = (scroll_y <= (double)self->padding_top) 
+                ? 0.0 
+                : (scroll_y - (double)self->padding_top) / effective_line_h;
+                
+            start_line = (size_t)line_pos;
+            if (start_line >= max_lines) start_line = max_lines - 1;
+            
+            double frac = line_pos - (double)start_line;
+            if (frac < 0.0) frac = 0.0;
+            else if (frac >= 1.0) frac = 0.999;
+            
+            /* Sub-line scrolling within start_line according to its actual rows */
+            size_t rows = 1;
+            if (self->wrap_lines && self->doc && start_line < max_lines) {
+                size_t phys_line = get_physical_line_index(self, start_line);
+                if (phys_line != (size_t)-1) {
+                    size_t line_len = document_get_line_length(self->doc, phys_line);
+                    int avail = widget_width - (int)(get_effective_gutter_width(self) + self->padding_left) - self->active_right_padding - (int)(self->minimap_enabled ? self->minimap_width : 0);
+                    double cw = (self->cached_char_width > 1.0) ? self->cached_char_width : 8.0;
+                    int chars_per_line = (avail > 50 && cw > 0) ? (int)((double)avail / cw) : 80;
+                    if (chars_per_line < 1) chars_per_line = 1;
+                    
+                    if (line_len > (size_t)chars_per_line) {
+                        rows = (line_len + chars_per_line - 1) / chars_per_line;
+                    }
+                }
+            }
+            size_t row_idx = (size_t)(frac * (double)rows);
+            if (row_idx >= rows) row_idx = rows - 1;
+            partial_y = (double)row_idx * self->line_height;
+
+            /* Safety clamp against scrolling past bottom anchor */
+            if (self->bottom_start_line > 0 && max_lines > 1) {
+                if (start_line > self->bottom_start_line ||
+                    (start_line == self->bottom_start_line && partial_y > self->bottom_partial_y)) {
+                    start_line = self->bottom_start_line;
+                    partial_y = self->bottom_partial_y;
+                }
+            }
+        }
+    }
+    
+    if (out_start_line) *out_start_line = start_line;
+    if (out_partial_y) *out_partial_y = partial_y;
+}
+
+void
 editor_widget_get_visible_line_range(EditorWidget *self, size_t *start, size_t *end)
 {
     g_return_if_fail(EDITOR_IS_WIDGET(self));
@@ -699,46 +843,16 @@ editor_widget_get_visible_line_range(EditorWidget *self, size_t *start, size_t *
     
     double val = gtk_adjustment_get_value(self->vadjustment);
     double page_size = gtk_adjustment_get_page_size(self->vadjustment);
+    int width = get_stable_width(self);
+    int height = gtk_widget_get_height(GTK_WIDGET(self));
     
     size_t s = 0;
+    double partial_y = 0;
+    editor_widget_calculate_visible_line_info(self, val, width, height, &s, &partial_y);
     
-    if (self->line_y_offsets && self->line_y_offsets->len > 0) {
-        double *offsets = (double*)self->line_y_offsets->data;
-        guint low = 0;
-        guint high = self->line_y_offsets->len - 1;
-        
-        while (low < high) {
-            guint mid = low + (high - low + 1) / 2;
-            if (offsets[mid] <= val) {
-                low = mid;
-            } else {
-                high = mid - 1;
-            }
-        }
-        s = low;
-    } else {
-        double effective_line_h = self->line_height;
-        if (self->wrap_lines) {
-            double avg = self->avg_visual_lines;
-            if (avg < 1.0) avg = 1.0;
-            effective_line_h = self->line_height * avg;
-        }
-        if (effective_line_h < 1.0) effective_line_h = self->line_height;
-        s = (size_t)(val / effective_line_h);
-    }
-
-    double effective_line_h = self->line_height;
-    if (self->wrap_lines) {
-        double avg = self->avg_visual_lines;
-        if (avg < 1.0) avg = 1.0;
-        effective_line_h = self->line_height * avg;
-    }
-    if (effective_line_h < 1.0) effective_line_h = self->line_height;
-    size_t lines_visible = (size_t)(page_size / effective_line_h) + 5; 
+    size_t lines_visible = (size_t)(page_size / self->line_height) + 15;
     size_t e = s + lines_visible;
-    
     size_t total = get_visual_line_count(self);
-    
     if (s > total) s = total;
     if (e > total) e = total;
     

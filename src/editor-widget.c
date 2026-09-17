@@ -986,6 +986,9 @@ editor_widget_init(EditorWidget *self)
     self->collapsed_ranges = NULL;
     self->visible_lines = NULL;
     self->avg_visual_lines = 1.0;
+    self->bottom_start_line = 0;
+    self->bottom_partial_y = 0.0;
+    self->bottom_virtual_y = 0.0;
 }
 
 GtkWidget *

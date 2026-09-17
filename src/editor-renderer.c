@@ -130,41 +130,21 @@ draw_editor_background(SnapshotRenderContext *ctx)
 static void
 render_context_calculate_visible_range(SnapshotRenderContext *ctx)
 {
-    size_t start_line = 0;
-    double partial_y = 0;
-    size_t max_lines = get_visual_line_count(ctx->self);
-    
-    if (ctx->self->line_y_offsets && ctx->self->line_y_offsets->len > 0) {
-        double *offsets = (double*)ctx->self->line_y_offsets->data;
-        size_t low = 0;
-        size_t high = ctx->self->line_y_offsets->len - 1;
-        
-        while (low < high) {
-            size_t mid = low + (high - low + 1) / 2;
-            if (offsets[mid] <= ctx->scroll_y) {
-                low = mid;
-            } else {
-                high = mid - 1;
-            }
-        }
-        start_line = low;
-        if (start_line >= max_lines && max_lines > 0) start_line = max_lines - 1;
-        partial_y = ctx->scroll_y - offsets[start_line];
-    } else {
-        double multiplier = (ctx->self->wrap_lines) ? ctx->self->avg_visual_lines : 1.0;
-        if (multiplier < 1.0) multiplier = 1.0;
-        start_line = (size_t)(ctx->scroll_y / (ctx->self->line_height * multiplier));
-        partial_y = fmod(ctx->scroll_y, ctx->self->line_height * multiplier);
-    }
-    
-    ctx->start_line = start_line;
-    ctx->partial_y = partial_y;
-    ctx->count_lines = (size_t)(ctx->height / ctx->self->line_height) + 2;
-    
+    editor_widget_calculate_visible_line_info(ctx->self,
+                                              ctx->scroll_y,
+                                              ctx->width,
+                                              ctx->height,
+                                              &ctx->start_line,
+                                              &ctx->partial_y);
+
+    ctx->count_lines = (size_t)((ctx->height + ctx->partial_y) / ctx->self->line_height) + 15;
+
     /* Ensure syntax state */
     size_t phys_total_lines = document_get_line_count(ctx->self->doc);
     size_t target_scan_line = ctx->start_line + ctx->count_lines;
-    if (target_scan_line >= phys_total_lines) target_scan_line = phys_total_lines > 0 ? phys_total_lines - 1 : 0;
+    if (target_scan_line >= phys_total_lines) {
+        target_scan_line = phys_total_lines > 0 ? phys_total_lines - 1 : 0;
+    }
     editor_widget_ensure_syntax_state_up_to(ctx->self, target_scan_line);
 }
 
@@ -773,17 +753,13 @@ editor_widget_snapshot(GtkWidget *widget, GtkSnapshot *snapshot)
     double current_y_pos = -ctx.partial_y;
     size_t max_lines = get_visual_line_count(self);
 
-    for (size_t i = 0; i < ctx.count_lines; ++i) {
-        size_t visual_line_idx = ctx.start_line + i;
-        if (visual_line_idx >= max_lines) break;
-
+    for (size_t visual_line_idx = ctx.start_line; visual_line_idx < max_lines && current_y_pos < ctx.height; ++visual_line_idx) {
         size_t phys_line = get_physical_line_index(self, visual_line_idx);
         if (phys_line == (size_t)-1) continue;
 
         double advance_h = 0;
         render_single_line(&ctx, phys_line, current_y_pos, &advance_h);
         current_y_pos += advance_h;
-        if (current_y_pos > ctx.height) break;
     }
 
     draw_overlays(&ctx);

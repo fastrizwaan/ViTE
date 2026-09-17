@@ -25,37 +25,15 @@ editor_widget_get_offset_at_point(EditorWidget *self, double x, double y, size_t
     /* 1. Calculate Start Line (Same as Snapshot) */
     size_t start_line = 0;
     double partial_y = 0;
-    size_t count = get_visual_line_count(self);
-    
-    if (self->line_y_offsets && self->line_y_offsets->len > 0) {
-        guint low = 0;
-        guint high = self->line_y_offsets->len - 1;
-        double *offsets = (double*)self->line_y_offsets->data;
-        while (low < high) {
-            guint mid = low + (high - low + 1) / 2;
-            if (offsets[mid] <= scroll_y) low = mid;
-            else high = mid - 1;
-        }
-        start_line = low;
-        if (count > 0 && start_line >= count) start_line = count - 1;
-        partial_y = scroll_y - offsets[start_line];
-    } else {
-        /* Fallback: Statistical */
-        double multiplier = (self->wrap_lines) ? self->avg_visual_lines : 1.0;
-        if (multiplier < 1.0) multiplier = 1.0;
-        start_line = (size_t)(scroll_y / (self->line_height * multiplier));
-        
-        /* Calculate partial_y for statistical mode - must match snapshot logic */
-        partial_y = fmod(scroll_y, self->line_height * multiplier);
-    }
+    int width = get_stable_width(self);
+    int height = gtk_widget_get_height(GTK_WIDGET(self));
+    editor_widget_calculate_visible_line_info(self, scroll_y, width, height, &start_line, &partial_y);
 
     /* 2. Scan forward visually to find the line at 'y' */
     double current_y = -partial_y; /* Start with calculated offset, matching snapshot logic */
     double click_y = y - self->padding_top; /* Adjust for padding in click space */
     size_t max_lines = get_visual_line_count(self);
     PangoContext *context = gtk_widget_get_pango_context(GTK_WIDGET(self));
-    int width = get_stable_width(self);
-    int height = gtk_widget_get_height(GTK_WIDGET(self));
     double text_start_x = get_effective_gutter_width(self) + self->padding_left;
 
     double scroll_x = 0;

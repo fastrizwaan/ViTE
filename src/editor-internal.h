@@ -68,6 +68,9 @@ struct _EditorWidget {
     double ascent;
     double cached_char_width;
     double avg_visual_lines;
+    size_t bottom_start_line;
+    double bottom_partial_y;
+    double bottom_virtual_y;
     
     int padding_left;
     int padding_top;
@@ -220,6 +223,12 @@ void start_autoscroll(EditorWidget *self, int direction, double speed);
 void stop_autoscroll(EditorWidget *self);
 gboolean editor_on_scroll(GtkEventControllerScroll *controller, double dx, double dy, gpointer user_data);
 gboolean editor_resize_idle_cb(gpointer user_data);
+void editor_widget_calculate_visible_line_info(EditorWidget *self,
+                                               double scroll_y,
+                                               int widget_width,
+                                               int widget_height,
+                                               size_t *out_start_line,
+                                               double *out_partial_y);
 
 /* Actions */
 void editor_widget_move_lines_vertically(EditorWidget *self, int direction);
