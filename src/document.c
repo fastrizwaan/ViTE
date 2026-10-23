@@ -466,8 +466,8 @@ document_insert(Document *doc, size_t offset, const char *text, size_t len)
     size_t start_line = piece_table_get_line_of_offset(doc->pt, offset);
     size_t old_lines = piece_table_get_line_count(doc->pt);
     
+    if (!piece_table_insert(doc->pt, offset, text, len)) return;
     undo_stack_push_insert(doc->undo_stack, offset, text, len);
-    piece_table_insert(doc->pt, offset, text, len);
     
     size_t new_lines = piece_table_get_line_count(doc->pt);
     int line_delta = (int)new_lines - (int)old_lines;
@@ -802,6 +802,12 @@ document_transfer_range(Document *dest, Document *src, size_t src_offset, size_t
 void
 document_delete(Document *doc, size_t offset, size_t len)
 {
+    if (!doc || len == 0 || !resource_size_valid(len)) return;
+
+    size_t total = document_get_length(doc);
+    /* Ignore out-of-range deletes and clamp at EOF without overflowing. */
+    if (offset >= total) return;
+    if (len > total - offset) len = total - offset;
     if (len == 0) return;
     
     /* 50MB threshold for streaming */
@@ -812,9 +818,6 @@ document_delete(Document *doc, size_t offset, size_t len)
         document_delete_streaming(doc, offset, len);
         return;
     }
-    
-    /* Validate len again to be sure (resource_can_allocate checks it, but explicit check implies intention) */
-    if (!resource_size_valid(len)) return;
 
     size_t start_line = piece_table_get_line_of_offset(doc->pt, offset);
     size_t old_lines = piece_table_get_line_count(doc->pt);

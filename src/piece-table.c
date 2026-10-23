@@ -110,21 +110,22 @@ disk_buffer_free(DiskBuffer *buf)
     g_free(buf);
 }
 
-static void
+static gboolean
 disk_buffer_append(DiskBuffer *buf, const char *data, size_t len)
 {
-    if (!buf || len == 0) return;
+    if (!buf) return FALSE;
+    if (len == 0) return TRUE;
     
     /* Overflow check: ensure addition won't wrap around */
     if (len > SIZE_MAX - buf->len) {
         g_warning("disk_buffer_append: Size overflow detected (len=%zu, current=%zu)", len, buf->len);
-        return;
+        return FALSE;
     }
     
     /* Pre-check the size validity to catch sign extension */
     if (!resource_size_valid(len)) {
         g_warning("disk_buffer_append: Size invalid/overflow (len=%zu)", len);
-        return;
+        return FALSE;
     }
     
     size_t new_len = buf->len + len;
@@ -134,7 +135,7 @@ disk_buffer_append(DiskBuffer *buf, const char *data, size_t len)
     /* Sanity check for obviously corrupt/overflowed values */
     if (!resource_size_valid(new_len)) {
         g_warning("disk_buffer_append: Suspiciously large size %zu (likely overflow)", new_len);
-        return;
+        return FALSE;
     }
     
     /* Check disk space before growing */
@@ -152,13 +153,13 @@ disk_buffer_append(DiskBuffer *buf, const char *data, size_t len)
         /* Check disk space before allocation */
         if (!resource_can_write_disk(tmp_dir, new_cap - buf->capacity)) {
             g_warning("disk_buffer_append: Insufficient disk space for %zu bytes", new_cap);
-            return;
+            return FALSE;
         }
         
         /* Extend file */
         if (ftruncate(buf->fd, new_cap) == -1) {
             g_warning("disk_buffer_append: ftruncate failed: %s", strerror(errno));
-            return;
+            return FALSE;
         }
         
         /* Remap to new size using mremap (Linux-specific, very efficient) */
@@ -166,7 +167,7 @@ disk_buffer_append(DiskBuffer *buf, const char *data, size_t len)
         char *new_base = mremap(buf->mmap_base, buf->capacity, new_cap, MREMAP_MAYMOVE);
         if (new_base == MAP_FAILED) {
             g_warning("disk_buffer_append: mremap failed: %s", strerror(errno));
-            return;
+            return FALSE;
         }
         buf->mmap_base = new_base;
 #else
@@ -175,7 +176,7 @@ disk_buffer_append(DiskBuffer *buf, const char *data, size_t len)
         buf->mmap_base = mmap(NULL, new_cap, PROT_READ | PROT_WRITE, MAP_SHARED, buf->fd, 0);
         if (buf->mmap_base == MAP_FAILED) {
             g_warning("disk_buffer_append: mmap failed after resize: %s", strerror(errno));
-            return;
+            return FALSE;
         }
 #endif
         buf->capacity = new_cap;
@@ -184,6 +185,7 @@ disk_buffer_append(DiskBuffer *buf, const char *data, size_t len)
     /* Copy data to mmap'd region (kernel will flush to disk) */
     memcpy(buf->mmap_base + buf->len, data, len);
     buf->len = new_len;
+    return TRUE;
 }
 
 
@@ -1317,15 +1319,16 @@ piece_table_get_line_count(PieceTable *pt)
 }
 
 /* Insert logic */
-void
+gboolean
 piece_table_insert(PieceTable *pt, size_t offset, const char *text, size_t len)
 {
-    if (len == 0) return;
+    if (!pt || !text) return FALSE;
+    if (len == 0) return TRUE;
     
     /* Validate length */
     if (!resource_size_valid(len)) {
          g_warning("piece_table_insert: Invalid length %zu (overflow)", len);
-         return;
+         return FALSE;
     }
     /* pt->change_count++ handled in insert_piece_at_offset or we do it here?
        insert_piece_at_offset increments it.
@@ -1335,7 +1338,7 @@ piece_table_insert(PieceTable *pt, size_t offset, const char *text, size_t len)
     
     /* Add text to buffer */
     size_t start_in_add = pt->add_buffer->len;
-    disk_buffer_append(pt->add_buffer, text, len);
+    if (!disk_buffer_append(pt->add_buffer, text, len)) return FALSE;
     
     /* Chunking strategy for large insertions to preserve O(1) scanning bound */
     size_t current_offset = offset;
@@ -1349,6 +1352,7 @@ piece_table_insert(PieceTable *pt, size_t offset, const char *text, size_t len)
         current_offset += chunk_len;
         chunk_start += chunk_len;
     }
+    return TRUE;
 }
 
 
@@ -1674,10 +1678,13 @@ piece_table_delete(PieceTable *pt, size_t offset, size_t len)
         return;
     }
     
-    pt->change_count++;
-    
     size_t total = piece_table_get_length(pt);
-    if (offset + len > total) len = total - offset;
+    /* Clamp using subtraction so offset + len cannot overflow. */
+    if (offset >= total) return;
+    if (len > total - offset) len = total - offset;
+    if (len == 0) return;
+
+    pt->change_count++;
 
     /* Strategy:
        Split at offset.

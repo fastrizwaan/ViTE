@@ -157,7 +157,7 @@ void piece_table_iter_advance(PieceTableIter *iter, size_t len);
 
 
 /* Insertion/Deletion */
-void piece_table_insert(PieceTable *pt, size_t offset, const char *text, size_t len);
+gboolean piece_table_insert(PieceTable *pt, size_t offset, const char *text, size_t len);
 void piece_table_delete(PieceTable *pt, size_t offset, size_t len);
 
 /* Optimized bulk replacement - accepts pre-calculated newline count to avoid O(N) scan */
