@@ -12,7 +12,7 @@ Version **0.2**
 - **Encoding conversion on disk.** Files in UTF-16, UTF-32 and other encodings are converted to UTF-8 into a temporary file on load and converted back on save.
 - **Virtualized rendering.** Only the visible part of the document is laid out; very long lines (over 1 MB) are drawn in chunks.
 
-Temporary files are kept in `~/.cache/vite/` (not `/tmp`, which is often RAM-backed tmpfs). They are unlinked as soon as they are created, so they disappear when ViTE exits, and leftovers are cleaned at startup.
+Temporary files are kept in the user cache directory, not `/tmp` (which is often RAM-backed tmpfs): `~/.cache/vite/` for a local install, `~/.var/app/io.github.fastrizwaan.ViTE/cache/vite/` for the Flatpak. They are unlinked as soon as they are created, so they disappear when ViTE exits, and leftovers are cleaned at startup.
 
 ## Features
 
