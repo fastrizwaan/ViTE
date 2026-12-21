@@ -221,6 +221,25 @@ get_stable_width(EditorWidget *self)
 
 /* UTF-8 grapheme cluster navigation helpers */
 
+/* Move 'offset' back to the start of the UTF-8 character it points into.
+ * Byte arithmetic on huge (virtualized) lines can produce offsets inside a
+ * multi-byte character; a caret there makes copy/delete produce invalid UTF-8. */
+size_t
+editor_widget_snap_to_char_start(EditorWidget *self, size_t offset)
+{
+    if (!self->doc || offset == 0) return offset;
+    size_t total = document_get_length(self->doc);
+    if (offset >= total) return total;
+    size_t from = offset >= 3 ? offset - 3 : 0;
+    size_t n = offset - from + 1;
+    char *buf = document_get_text_range(self->doc, from, n);
+    if (!buf) return offset;
+    size_t i = n - 1; /* index of the byte at 'offset' */
+    while (i > 0 && ((unsigned char)buf[i] & 0xC0) == 0x80) i--;
+    g_free(buf);
+    return from + i;
+}
+
 /* Move cursor right by one grapheme cluster */
 size_t
 editor_widget_get_grapheme_boundary(EditorWidget *self, size_t offset, gboolean next)

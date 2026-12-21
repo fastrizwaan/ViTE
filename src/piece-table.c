@@ -19,6 +19,12 @@ typedef struct {
     char *path;
     char *mmap_base;
     size_t size;
+    /* Identity of the mapped file, so later inserts from the same file (e.g. every
+       undo/redo replaying text from the undo log) reuse this mapping instead of
+       creating a new mmap + dup()'d fd each time. Mapping starts at file offset 0. */
+    dev_t dev;
+    ino_t ino;
+    gboolean reusable;
 } PieceTableSource;
 
 #define DISK_BUFFER_INITIAL_SIZE 4096  /* 4KB initial, page-aligned */
@@ -129,8 +135,9 @@ disk_buffer_append(DiskBuffer *buf, const char *data, size_t len)
     }
     
     size_t new_len = buf->len + len;
-    const char *tmp_dir = g_get_tmp_dir();
-    if (!tmp_dir || !*tmp_dir) tmp_dir = "/tmp";
+    /* The buffer file lives in the ViTE cache dir (see disk_buffer_new): check that
+       filesystem, not /tmp (which is often tmpfs, i.e. RAM). */
+    const char *tmp_dir = resource_get_vite_cache_dir();
     
     /* Sanity check for obviously corrupt/overflowed values */
     if (!resource_size_valid(new_len)) {
@@ -537,27 +544,25 @@ detect_encoding(const char *data, size_t size, FileEncoding *enc, gboolean *has_
     *enc = ENCODING_UTF8;
 }
 
+/* How far to look for the first line break when detecting the newline style.
+ * A small window (it used to be 4 KB) misdetects CRLF files whose first line is
+ * long, e.g. dictionaries with a huge header line; then Enter inserts LF into a
+ * CRLF file and the file ends up with mixed line endings. */
+#define NEWLINE_SCAN_LIMIT (16 * 1024 * 1024)
+
 static void
 detect_newline_style(const char *data, size_t size, NewlineType *style)
 {
     *style = NEWLINE_LF; // Default
-    const char *ptr = data;
-    size_t check_len = (size > 4096) ? 4096 : size;
-    const char *end = data + check_len;
-    while (ptr < end) {
-        if (*ptr == '\n') {
-            *style = NEWLINE_LF;
-            return;
-        } else if (*ptr == '\r') {
-            if (ptr + 1 < end && *(ptr + 1) == '\n') {
-                *style = NEWLINE_CRLF;
-                return;
-            } else {
-                *style = NEWLINE_CR;
-                return;
-            }
-        }
-        ptr++;
+    if (!data || size == 0) return;
+    size_t check_len = (size > NEWLINE_SCAN_LIMIT) ? NEWLINE_SCAN_LIMIT : size;
+    const char *lf = memchr(data, '\n', check_len);
+    const char *cr = memchr(data, '\r', lf ? (size_t)(lf - data) : check_len);
+    if (cr) {
+        /* Look-ahead may go past the scan window, as long as it stays in the data. */
+        *style = ((size_t)(cr - data) + 1 < size && cr[1] == '\n') ? NEWLINE_CRLF : NEWLINE_CR;
+    } else if (lf) {
+        *style = NEWLINE_LF;
     }
 }
 
@@ -565,10 +570,10 @@ static void
 detect_newline_style_raw(const char *data, size_t size, FileEncoding enc, NewlineType *style)
 {
     *style = NEWLINE_LF; // Default
-    size_t check_len = (size > 4096) ? 4096 : size;
+    size_t check_len = (size > NEWLINE_SCAN_LIMIT) ? NEWLINE_SCAN_LIMIT : size;
     
     if (enc == ENCODING_UTF8) {
-        detect_newline_style(data, check_len, style);
+        detect_newline_style(data, size, style);
         return;
     }
 
@@ -585,7 +590,7 @@ detect_newline_style_raw(const char *data, size_t size, FileEncoding enc, Newlin
                  return;
              } else if (c1 == 0x0D && c2 == 0x00) {
                  /* Check for following LF */
-                 if (i + 3 < check_len) {
+                 if (i + 3 < size) {
                      unsigned char n1 = (unsigned char)data[i+2];
                      unsigned char n2 = (unsigned char)data[i+3];
                      if (n1 == 0x0A && n2 == 0x00) {
@@ -607,7 +612,7 @@ detect_newline_style_raw(const char *data, size_t size, FileEncoding enc, Newlin
                  *style = NEWLINE_LF;
                  return;
              } else if (c1 == 0x00 && c2 == 0x0D) {
-                  if (i + 3 < check_len) {
+                  if (i + 3 < size) {
                       unsigned char n1 = (unsigned char)data[i+2];
                       unsigned char n2 = (unsigned char)data[i+3];
                       if (n1 == 0x00 && n2 == 0x0A) {
@@ -632,7 +637,7 @@ detect_newline_style_raw(const char *data, size_t size, FileEncoding enc, Newlin
                        (unsigned char)data[i+1] == 0x00 &&
                        (unsigned char)data[i+2] == 0x00 &&
                        (unsigned char)data[i+3] == 0x00) {
-                if (i + 7 < check_len &&
+                if (i + 7 < size &&
                     (unsigned char)data[i+4] == 0x0A &&
                     (unsigned char)data[i+5] == 0x00 &&
                     (unsigned char)data[i+6] == 0x00 &&
@@ -657,7 +662,7 @@ detect_newline_style_raw(const char *data, size_t size, FileEncoding enc, Newlin
                        (unsigned char)data[i+1] == 0x00 &&
                        (unsigned char)data[i+2] == 0x00 &&
                        (unsigned char)data[i+3] == 0x0D) {
-                if (i + 7 < check_len &&
+                if (i + 7 < size &&
                     (unsigned char)data[i+4] == 0x00 &&
                     (unsigned char)data[i+5] == 0x00 &&
                     (unsigned char)data[i+6] == 0x00 &&
@@ -727,6 +732,33 @@ count_newlines(const char *data, size_t len)
         ptr += nl_len;
     }
     return count;
+}
+
+/* Split a piece's cached newline count at local offset 'split'.
+ * Uses the cheaper half for counting and derives the other by subtraction.
+ * Splitting between '\r' and '\n' turns one CRLF break into two breaks
+ * (a lone CR on the left, a lone LF on the right), so the total grows by one;
+ * without accounting for that, the derived side under-counts and line
+ * lookups go out of sync with the cached counts. */
+static void
+split_cached_lf(const char *piece_data, size_t length, size_t total_lf, size_t split,
+                size_t *left_lf, size_t *right_lf)
+{
+    if (total_lf == 0) {
+        *left_lf = 0;
+        *right_lf = 0;
+        return;
+    }
+    if (split > 0 && split < length && piece_data[split - 1] == '\r' && piece_data[split] == '\n') {
+        total_lf++;
+    }
+    if (split <= length - split) {
+        *left_lf = count_newlines(piece_data, split);
+        *right_lf = (total_lf >= *left_lf) ? (total_lf - *left_lf) : 0;
+    } else {
+        *right_lf = count_newlines(piece_data + split, length - split);
+        *left_lf = (total_lf >= *right_lf) ? (total_lf - *right_lf) : 0;
+    }
 }
 
 static inline size_t
@@ -1055,8 +1087,9 @@ piece_table_new(const char *filename)
             const char *from_codeset = file_encoding_to_charset(pt->encoding);
             
             /* Create temp file for converted UTF-8 data */
-            const char *tmp_dir = g_get_tmp_dir();
-            if (!tmp_dir || !*tmp_dir) tmp_dir = "/tmp";
+            /* Not g_get_tmp_dir(): /tmp is often tmpfs, so the "disk-backed"
+               converted copy of a huge file would really sit in RAM. */
+            const char *tmp_dir = resource_get_vite_cache_dir();
             char *temp_template = g_strdup_printf("%s/vite-utf8-XXXXXX", tmp_dir);
             int temp_fd = mkstemp(temp_template);
             if (temp_fd >= 0) {
@@ -1539,7 +1572,7 @@ piece_table_replace_async_step(PieceTableReplaceTask *task, gint64 budget_us, do
     }
     
     gint64 end_time = g_get_monotonic_time();
-    g_print("[DEBUG] piece_table_replace_async_step processed %d chunks in %f seconds\n", processed_chunks, (end_time - start_time) / 1000000.0);
+    g_debug("piece_table_replace_async_step processed %d chunks in %f seconds", processed_chunks, (end_time - start_time) / 1000000.0);
     
     if (progress_out) {
         *progress_out = (double)task->current_chunk / task->total_chunks;
@@ -1634,21 +1667,12 @@ ensure_split_at(PieceTable *pt, size_t offset)
     right_piece.start += local_off;
     right_piece.length -= local_off;
     
-    size_t old_total_lf = node->piece.cached_lf;
-    node->piece.length = local_off;
-    
-    if (old_total_lf == 0) {
-        right_piece.cached_lf = 0;
-        node->piece.cached_lf = 0;
-    } else if (local_off <= right_piece.length) {
+    {
         const char *src_data = get_piece_data(pt, &node->piece);
-        node->piece.cached_lf = count_newlines(src_data + node->piece.start, local_off);
-        right_piece.cached_lf = (old_total_lf >= node->piece.cached_lf) ? (old_total_lf - node->piece.cached_lf) : 0;
-    } else {
-        const char *src_data = get_piece_data(pt, &right_piece);
-        right_piece.cached_lf = count_newlines(src_data + right_piece.start, right_piece.length);
-        node->piece.cached_lf = (old_total_lf >= right_piece.cached_lf) ? (old_total_lf - right_piece.cached_lf) : 0;
+        split_cached_lf(src_data + node->piece.start, node->piece.length, node->piece.cached_lf,
+                        local_off, &node->piece.cached_lf, &right_piece.cached_lf);
     }
+    node->piece.length = local_off;
     
     PieceNode *right_node = node_new(right_piece);
     node->size_subtree = local_off; // Temp
@@ -2849,8 +2873,9 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
             const char *from_codeset = file_encoding_to_charset(res->encoding);
             
             /* Create temp file for converted UTF-8 data */
-            const char *tmp_dir = g_get_tmp_dir();
-            if (!tmp_dir || !*tmp_dir) tmp_dir = "/tmp";
+            /* Not g_get_tmp_dir(): /tmp is often tmpfs, so the "disk-backed"
+               converted copy of a huge file would really sit in RAM. */
+            const char *tmp_dir = resource_get_vite_cache_dir();
             char *temp_template = g_strdup_printf("%s/vite-utf8-XXXXXX", tmp_dir);
             int temp_fd = mkstemp(temp_template);
             if (temp_fd >= 0) {
@@ -3216,19 +3241,10 @@ insert_piece_at_offset(PieceTable *pt, size_t offset, Piece new_piece)
         right_p.start += split_point;
         right_p.length -= split_point;
         
-        size_t old_total_lf = at_node->piece.cached_lf;
+        split_cached_lf(get_piece_data(pt, &at_node->piece) + at_node->piece.start,
+                        at_node->piece.length, at_node->piece.cached_lf, split_point,
+                        &at_node->piece.cached_lf, &right_p.cached_lf);
         at_node->piece.length = split_point;
-        
-        if (old_total_lf == 0) {
-            right_p.cached_lf = 0;
-            at_node->piece.cached_lf = 0;
-        } else if (split_point <= right_p.length) {
-            at_node->piece.cached_lf = count_newlines(get_piece_data(pt, &at_node->piece) + at_node->piece.start, split_point);
-            right_p.cached_lf = (old_total_lf >= at_node->piece.cached_lf) ? (old_total_lf - at_node->piece.cached_lf) : 0;
-        } else {
-            right_p.cached_lf = count_newlines(get_piece_data(pt, &at_node->piece) + right_p.start, right_p.length);
-            at_node->piece.cached_lf = (old_total_lf >= right_p.cached_lf) ? (old_total_lf - right_p.cached_lf) : 0;
-        }
         
         PieceNode *right_node = node_new(right_p);
         
@@ -3264,31 +3280,52 @@ void piece_table_insert_from_fd_range(PieceTable *pt, size_t offset, int fd, siz
              return;
     }
     
-    long page_size = sysconf(_SC_PAGESIZE);
-    if (page_size <= 0) page_size = 4096;
-    
-    off_t aligned_offset = (file_offset / page_size) * page_size;
-    size_t alignment_diff = file_offset - aligned_offset;
-    size_t map_len = len + alignment_diff;
-    
-    void *map = mmap(NULL, map_len, PROT_READ, MAP_PRIVATE, fd, aligned_offset);
-    if (map == MAP_FAILED) {
-        g_warning("piece_table_insert_from_fd_range: mmap failed");
-        return;
+    /* Reuse an existing mapping of this file if it already covers the range. */
+    void *map = NULL;
+    guint source_id = 0;
+    if (pt->external_sources) {
+        for (guint k = pt->external_sources->len; k > 0; k--) {
+            PieceTableSource *src = g_ptr_array_index(pt->external_sources, k - 1);
+            if (src->reusable && src->dev == sb.st_dev && src->ino == sb.st_ino &&
+                file_offset + len <= src->size) {
+                map = src->mmap_base;
+                source_id = SOURCE_EXTERNAL_START + (k - 1);
+                break;
+            }
+        }
     }
-    
-    int new_fd = dup(fd);
-    
-    PieceTableSource *src = g_new0(PieceTableSource, 1);
-    src->fd = new_fd;
-    src->mmap_base = map;
-    src->size = map_len;
-    
-    if (!pt->external_sources) {
-        pt->external_sources = g_ptr_array_new();
+
+    if (!map) {
+        /* Map the file from offset 0 with headroom past its current end, so later
+           ranges of the same append-only file (the undo log grows with every edit)
+           can share this mapping. Linux checks the file size when a page is touched,
+           not at mmap time, and we only ever touch bytes that exist: the range check
+           above uses the current fstat() size. Files mapped here are never truncated
+           (the undo log is replaced by a new file instead). */
+        size_t headroom = MAX((size_t)sb.st_size, (size_t)64 * 1024 * 1024);
+        size_t map_len = (size_t)sb.st_size + headroom;
+        map_len = (map_len + 4095) & ~(size_t)4095;
+        map = mmap(NULL, map_len, PROT_READ, MAP_PRIVATE, fd, 0);
+        if (map == MAP_FAILED) {
+            g_warning("piece_table_insert_from_fd_range: mmap failed: %s", strerror(errno));
+            return;
+        }
+        
+        PieceTableSource *src = g_new0(PieceTableSource, 1);
+        src->fd = dup(fd);
+        src->mmap_base = map;
+        src->size = map_len;
+        src->dev = sb.st_dev;
+        src->ino = sb.st_ino;
+        src->reusable = TRUE;
+        
+        if (!pt->external_sources) {
+            pt->external_sources = g_ptr_array_new();
+        }
+        g_ptr_array_add(pt->external_sources, src);
+        source_id = SOURCE_EXTERNAL_START + (pt->external_sources->len - 1);
     }
-    g_ptr_array_add(pt->external_sources, src);
-    guint source_id = SOURCE_EXTERNAL_START + (pt->external_sources->len - 1);
+    size_t alignment_diff = file_offset; /* data offset relative to the mapping start */
     
     /* Chunk Insertion to avoid O(N) line traversal on huge pieces */
     size_t current_processed = 0;
@@ -3779,7 +3816,7 @@ piece_table_save_async_start(PieceTable *pt, int fd)
     task->start_change_count = pt->change_count;
     task->need_crlf = (pt->newline_style == NEWLINE_CRLF);
     
-    g_print("SAVE START: newline_style = %d, need_crlf = %d\n", pt->newline_style, task->need_crlf);
+    g_debug("SAVE START: newline_style = %d, need_crlf = %d", pt->newline_style, task->need_crlf);
     
     /* Calculate if BOM write is needed */
     gboolean needs_bom = (file_encoding_is_utf16(pt->encoding) || file_encoding_is_utf32(pt->encoding) || pt->has_bom);
@@ -3856,7 +3893,7 @@ piece_table_save_async_step(PieceTableSaveTask *task, gint64 budget_us, double *
         /* Check time budget */
         gint64 elapsed = g_get_monotonic_time() - start_us;
         if (elapsed >= budget_us) {
-            g_print("[DEBUG] piece_table_save_async_step processed %.2f MB in %f seconds\n", (double)task->bytes_written / (1024.0 * 1024.0), elapsed / 1000000.0);
+            g_debug("piece_table_save_async_step processed %.2f MB in %f seconds", (double)task->bytes_written / (1024.0 * 1024.0), elapsed / 1000000.0);
             break;
         }
         

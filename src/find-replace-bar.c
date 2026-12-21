@@ -503,7 +503,7 @@ static void update_viewport_search(ViteFindReplaceBar *self) {
     GArray *viewport_matches = document_search_task_get_viewport_matches(
         self->current_search, start_offset, end_offset);
     
-    g_print("[DEBUG] update_viewport: offset %zu-%zu, got %u matches\n", 
+    g_debug("update_viewport: offset %zu-%zu, got %u matches", 
             start_offset, end_offset, viewport_matches ? viewport_matches->len : 0);
     
     editor_widget_set_search_results(self->editor, viewport_matches);

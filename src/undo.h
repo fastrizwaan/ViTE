@@ -66,11 +66,13 @@ typedef struct {
     /* History management */
     size_t undo_count;  /* Cached count of commands in undo_stack */
     size_t log_written;  /* Total bytes written to log (approximate) */
+    gboolean history_discarded; /* set when history was dropped after a log failure */
 } UndoStack;
 
 UndoStack *undo_stack_new(void);
 void undo_stack_free(UndoStack *stack);
 void undo_stack_clear(UndoStack *stack);
+void undo_stack_discard_history(UndoStack *stack, const char *reason);
 
 void undo_stack_push_insert(UndoStack *stack, size_t start, const char *text, size_t len);
 /* Push insertion where content is read from a file descriptor (for HUGE files) */

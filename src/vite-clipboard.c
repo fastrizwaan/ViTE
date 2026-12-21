@@ -238,7 +238,7 @@ vite_clipboard_copy_idle_step(gpointer user_data)
         task->written += to_write;
         
         if (g_get_monotonic_time() - start_time >= 10000) {
-            g_print("[DEBUG] vite_clipboard_copy_idle_step processed %zu chunks (%.2f MB) in %f seconds\n", task->written / chunk_size, (double)task->written / (1024.0 * 1024.0), (g_get_monotonic_time() - start_time) / 1000000.0);
+            g_debug("vite_clipboard_copy_idle_step processed %zu chunks (%.2f MB) in %f seconds", task->written / chunk_size, (double)task->written / (1024.0 * 1024.0), (g_get_monotonic_time() - start_time) / 1000000.0);
             if (task->cb) task->cb(task->written, len, task->user_data);
             return G_SOURCE_CONTINUE;
         }
@@ -387,6 +387,26 @@ vite_clipboard_is_reference_valid(ViteClipboard *clip)
     return TRUE;
 }
 
+/* End a streaming paste: close its undo group, release the source and report
+ * completion exactly once (done == total), even when it stopped early, so the
+ * caller can always free its state and hide its progress indicator. */
+static gboolean
+streaming_paste_finish(ViteStreamingPaste *paste)
+{
+    if (paste->in_undo_group) {
+        document_end_undo_group(paste->target);
+    }
+    if (paste->source_fd >= 0) close(paste->source_fd);
+    if (paste->clip->active_paste == paste) {
+        paste->clip->active_paste = NULL;
+    }
+    if (paste->progress_cb) {
+        paste->progress_cb(paste->bytes_pasted, paste->bytes_pasted, paste->user_data);
+    }
+    g_free(paste);
+    return G_SOURCE_REMOVE;
+}
+
 /* Streaming paste idle callback */
 static gboolean
 streaming_paste_chunk(gpointer user_data)
@@ -394,30 +414,13 @@ streaming_paste_chunk(gpointer user_data)
     ViteStreamingPaste *paste = user_data;
     
     if (paste->cancelled) {
-        if (paste->in_undo_group) {
-            document_end_undo_group(paste->target);
-        }
-        if (paste->source_fd >= 0) close(paste->source_fd);
-        g_free(paste);
-        return G_SOURCE_REMOVE;
+        return streaming_paste_finish(paste);
     }
     
     ViteClipboardEntry *entry = paste->clip->current;
     
     if (!entry || !entry->is_valid || paste->bytes_pasted >= paste->total_bytes) {
-        /* Done - finalize */
-        if (paste->in_undo_group) {
-            document_end_undo_group(paste->target);
-        }
-        
-        if (paste->progress_cb) {
-            paste->progress_cb(paste->total_bytes, paste->total_bytes, paste->user_data);
-        }
-        
-        if (paste->source_fd >= 0) close(paste->source_fd);
-        paste->clip->active_paste = NULL;
-        g_free(paste);
-        return G_SOURCE_REMOVE;
+        return streaming_paste_finish(paste);
     }
     
     /* Calculate chunk to paste */
@@ -435,25 +438,13 @@ streaming_paste_chunk(gpointer user_data)
                 chunk_size = MIN(chunk_size, 256 * 1024); /* Reduce to 256KB */
                 if (!resource_can_allocate(chunk_size)) {
                     g_warning("vite_clipboard: Cannot allocate even reduced chunk");
-                    if (paste->in_undo_group) {
-                        document_end_undo_group(paste->target);
-                    }
-                    if (paste->source_fd >= 0) close(paste->source_fd);
-                    paste->clip->active_paste = NULL;
-                    g_free(paste);
-                    return G_SOURCE_REMOVE;
+                    return streaming_paste_finish(paste);
                 }
             }
             chunk = g_try_malloc(chunk_size);
             if (!chunk) {
                 g_warning("vite_clipboard: Failed to allocate chunk");
-                if (paste->in_undo_group) {
-                    document_end_undo_group(paste->target);
-                }
-                if (paste->source_fd >= 0) close(paste->source_fd);
-                paste->clip->active_paste = NULL;
-                g_free(paste);
-                return G_SOURCE_REMOVE;
+                return streaming_paste_finish(paste);
             }
             ssize_t r = read(paste->source_fd, chunk, chunk_size);
             if (r != (ssize_t)chunk_size) {
@@ -467,27 +458,25 @@ streaming_paste_chunk(gpointer user_data)
         chunk = document_get_text_range(entry->source_doc, src_offset, chunk_size);
     }
     
-    if (chunk) {
-        document_insert(paste->target, 
-                        paste->target_offset + paste->bytes_pasted, 
-                        chunk, chunk_size);
-        g_free(chunk);
-        paste->bytes_pasted += chunk_size;
-        
-        /* Report progress */
-        if (paste->progress_cb) {
-            paste->progress_cb(paste->bytes_pasted, paste->total_bytes, paste->user_data);
-        }
-    } else {
+    if (!chunk) {
         /* Error reading source - abort */
         g_warning("vite_clipboard: Failed to read chunk");
-        if (paste->in_undo_group) {
-            document_end_undo_group(paste->target);
-        }
-        if (paste->source_fd >= 0) close(paste->source_fd);
-        paste->clip->active_paste = NULL;
-        g_free(paste);
-        return G_SOURCE_REMOVE;
+        return streaming_paste_finish(paste);
+    }
+
+    document_insert(paste->target, 
+                    paste->target_offset + paste->bytes_pasted, 
+                    chunk, chunk_size);
+    g_free(chunk);
+    paste->bytes_pasted += chunk_size;
+    
+    if (paste->bytes_pasted >= paste->total_bytes) {
+        return streaming_paste_finish(paste);
+    }
+
+    /* Report progress */
+    if (paste->progress_cb) {
+        paste->progress_cb(paste->bytes_pasted, paste->total_bytes, paste->user_data);
     }
     
     /* Continue if more to paste */
@@ -495,6 +484,7 @@ streaming_paste_chunk(gpointer user_data)
 }
 
 struct _PasteAsyncData {
+    ViteClipboard *clip;
     Document *target;
     ViteClipboardProgressCallback cb;
     gpointer user_data;
@@ -506,36 +496,43 @@ static void
 on_insert_from_fd_async_progress(double progress, gboolean finished, gpointer user_data)
 {
     struct _PasteAsyncData *pad = user_data;
-    if (pad->cb) {
-        pad->cb(progress * pad->total, pad->total, pad->user_data);
-    }
     if (finished) {
         document_end_undo_group(pad->target);
         close(pad->fd);
+        if (pad->clip) pad->clip->fd_paste_active = FALSE;
+    }
+    if (pad->cb) {
+        /* Report done == total only when really finished: rounding progress * total
+           must not signal completion early (callers free their state on completion). */
+        size_t done = finished ? pad->total
+                               : MIN((size_t)(progress * (double)pad->total), pad->total > 0 ? pad->total - 1 : 0);
+        pad->cb(done, pad->total, pad->user_data);
+    }
+    if (finished) {
         g_free(pad);
     }
 }
 
-void
+gboolean
 vite_clipboard_paste_streaming(ViteClipboard *clip, Document *target,
                                 size_t offset,
                                 ViteClipboardProgressCallback progress_cb,
                                 gpointer user_data)
 {
-    if (!clip || !target) return;
+    if (!clip || !target) return FALSE;
     
     /* Cancel any existing streaming paste */
     vite_clipboard_cancel_streaming(clip);
     
     if (!vite_clipboard_has_internal_content(clip)) {
         g_debug("vite_clipboard: Content not valid for streaming paste");
-        return;
+        return FALSE;
     }
     
     ViteClipboardEntry *entry = clip->current;
     size_t total = entry->end_offset - entry->start_offset;
     
-    if (total == 0) return;
+    if (total == 0) return FALSE;
     
     /* Zero-RAM Strategy for Large Pastes (> 50MB) */
     /* If content is huge, we avoid loading it into RAM (add_buffer).
@@ -559,13 +556,15 @@ vite_clipboard_paste_streaming(ViteClipboard *clip, Document *target,
                  /* 2. Insert using async chunking */
                  document_begin_undo_group(target);
                  struct _PasteAsyncData *pad = g_new0(struct _PasteAsyncData, 1);
+                 pad->clip = clip;
                  pad->target = target;
                  pad->cb = progress_cb;
+                 clip->fd_paste_active = TRUE;
                  pad->user_data = user_data;
                  pad->total = total;
                  pad->fd = fd;
                  document_insert_from_fd_async(target, offset, fd, total, on_insert_from_fd_async_progress, pad);
-                 return;
+                 return TRUE;
             } else {
                  g_warning("vite_clipboard: Failed to duplicate persisted file descriptor for Zero-RAM paste");
                  /* Fallback to streaming if open failed */
@@ -595,7 +594,7 @@ vite_clipboard_paste_streaming(ViteClipboard *clip, Document *target,
         } else {
             g_warning("Failed to duplicate clipboard file descriptor");
             g_free(paste);
-            return;
+            return FALSE;
         }
     }
     
@@ -606,6 +605,7 @@ vite_clipboard_paste_streaming(ViteClipboard *clip, Document *target,
     
     /* Schedule idle handler for chunked paste */
     paste->idle_id = g_idle_add(streaming_paste_chunk, paste);
+    return TRUE;
 }
 
 gboolean

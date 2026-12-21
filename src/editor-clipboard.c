@@ -27,6 +27,33 @@ static int compare_cursors(gconstpointer a, gconstpointer b) {
 static void
 large_copy_response_cb(AdwAlertDialog *dialog, gchar *response, EditorWidget *self);
 
+/* MIME type placed on the system clipboard while ViTE's internal (zero-RAM)
+ * clipboard holds the copied text. As long as the system clipboard is still
+ * ours, paste uses the internal content; once another application copies
+ * something, the system clipboard wins. */
+#define VITE_INTERNAL_CLIPBOARD_MIME "application/x-vite-internal-clipboard"
+
+static void
+claim_system_clipboard_for_internal(EditorWidget *self)
+{
+    GdkClipboard *clipboard = gtk_widget_get_clipboard(GTK_WIDGET(self));
+    GBytes *bytes = g_bytes_new_static("", 0);
+    GdkContentProvider *provider = gdk_content_provider_new_for_bytes(VITE_INTERNAL_CLIPBOARD_MIME, bytes);
+    gdk_clipboard_set_content(clipboard, provider);
+    g_object_unref(provider);
+    g_bytes_unref(bytes);
+}
+
+static gboolean
+internal_clipboard_is_current(EditorWidget *self)
+{
+    if (!vite_clipboard_has_internal_content(vite_clipboard_get_default())) return FALSE;
+    GdkClipboard *clipboard = gtk_widget_get_clipboard(GTK_WIDGET(self));
+    GdkContentFormats *formats = gdk_clipboard_get_formats(clipboard);
+    return gdk_clipboard_is_local(clipboard) &&
+           formats && gdk_content_formats_contain_mime_type(formats, VITE_INTERNAL_CLIPBOARD_MIME);
+}
+
 /**
  * Write content to a temp file for Zero-RAM paste.
  * Returns fd on success (caller must close), or -1 on failure.
@@ -323,8 +350,9 @@ perform_copy_internal(EditorWidget *self, size_t total_size)
     
     size_t current_offset = 0;
     
-    for (guint c = 0; c < self->cursors->len; c++) {
-         EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
+    for (guint c = 0; c < sorted->len; c++) {
+         /* Copy in document order, not in the order the cursors were created. */
+         EditorCursor *cur = &g_array_index(sorted, EditorCursor, c);
          size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
          size_t end = MAX(cur->cursor_offset, cur->selection_anchor);
          if (start == end) continue;
@@ -502,6 +530,7 @@ large_copy_response_cb(AdwAlertDialog *dialog, gchar *response, EditorWidget *se
         }
     } else if (g_strcmp0(response, "internal") == 0) {
         ViteClipboard *clip = vite_clipboard_get_default();
+        claim_system_clipboard_for_internal(self);
         if (self->cursors && self->cursors->len > 0) {
             EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, 0);
             size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
@@ -711,28 +740,77 @@ on_paste_text_received(GObject *source_object, GAsyncResult *res, gpointer user_
     }
 }
 
+typedef struct {
+    EditorWidget *self; /* weak */
+    size_t offset;
+} InternalPasteState;
+
 static void
 on_internal_paste_progress(size_t done, size_t total, gpointer user_data)
 {
-    EditorWidget *self = user_data;
-    if (!self) return;
+    InternalPasteState *state = user_data;
+    EditorWidget *self = state->self;
 
     double progress = total > 0 ? (double)done / total : 1.0;
     gboolean finished = (done >= total);
 
-    g_signal_emit_by_name(self, "undo-redo-progress", progress, !finished);
+    if (self) {
+        g_signal_emit_by_name(self, "undo-redo-progress", progress, !finished);
+    }
+
+    if (!finished) return;
+
+    if (self && self->doc && self->cursors && self->cursors->len > 0) {
+        /* Place the caret after the pasted text, like a normal paste. */
+        size_t end = MIN(state->offset + done, document_get_length(self->doc));
+        EditorCursor *primary = &g_array_index(self->cursors, EditorCursor, 0);
+        primary->cursor_offset = end;
+        primary->selection_anchor = end;
+        self->cursor_offset = end;
+        self->selection_anchor = end;
+        editor_widget_update_adjustments(self, -1, -1);
+        scroll_to_cursor(self);
+        gtk_widget_queue_draw(GTK_WIDGET(self));
+        size_t line, col;
+        editor_widget_get_cursor_position(self, &line, &col);
+        g_signal_emit(self, editor_signals[CURSOR_MOVED], 0, (guint)line, (guint)col);
+    }
+    if (self) g_object_remove_weak_pointer(G_OBJECT(self), (gpointer *)&state->self);
+    g_free(state);
 }
 
 void
 editor_widget_paste(EditorWidget *self)
 {
-    /* Check for Internal Zero-RAM content */
+    /* Internal Zero-RAM content, but only while the system clipboard is still ours:
+       if another application copied something since, paste that instead. */
     ViteClipboard *vclip = vite_clipboard_get_default();
-    if (vite_clipboard_has_internal_content(vclip)) {
-         /* Streaming paste for primary cursor */
-         /* We use primary cursor offset */
+    if (internal_clipboard_is_current(self)) {
+         if (vclip->active_paste || vclip->fd_paste_active) return; /* One internal paste at a time */
+
+         /* Paste replaces the selection; keep the delete and the paste in one undo step.
+            The streaming paste opens its own (nested) group which stays open until done. */
+         document_begin_undo_group(self->doc);
          EditorCursor *primary = &g_array_index(self->cursors, EditorCursor, 0);
-         vite_clipboard_paste_streaming(vclip, self->doc, primary->cursor_offset, on_internal_paste_progress, self);
+         if (primary->cursor_offset != primary->selection_anchor) {
+             document_set_undo_group_selection(self->doc, primary->selection_anchor, primary->cursor_offset);
+         }
+         editor_widget_delete_selection(self);
+
+         /* Streaming paste goes to the primary cursor only. */
+         primary = &g_array_index(self->cursors, EditorCursor, 0);
+         if (self->cursors->len > 1) g_array_set_size(self->cursors, 1);
+
+         InternalPasteState *state = g_new0(InternalPasteState, 1);
+         state->self = self;
+         state->offset = primary->cursor_offset;
+         g_object_add_weak_pointer(G_OBJECT(self), (gpointer *)&state->self);
+         if (!vite_clipboard_paste_streaming(vclip, self->doc, state->offset, on_internal_paste_progress, state)) {
+             g_object_remove_weak_pointer(G_OBJECT(self), (gpointer *)&state->self);
+             g_free(state);
+         }
+         document_end_undo_group(self->doc);
+         gtk_widget_queue_draw(GTK_WIDGET(self));
          return;
     }
 

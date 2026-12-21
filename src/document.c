@@ -140,13 +140,24 @@ document_set_last_mtime_from_info(Document *doc, GFileInfo *info)
     doc->last_mtime = g_date_time_ref(mtime);
 }
 
+/* Modified = the undo stack top differs from the command recorded at save time.
+ * If undo history had to be dropped (undo log full), that comparison is meaningless
+ * (an empty stack would match a NULL saved_command), so the document stays modified
+ * until it is saved or reloaded. */
+static gboolean
+document_compute_modified(Document *doc)
+{
+    if (!doc->undo_stack) return FALSE;
+    if (doc->undo_stack->history_discarded) return TRUE;
+    return undo_stack_peek(doc->undo_stack) != doc->saved_command;
+}
+
 static void
 check_modification_state(Document *doc)
 {
     if (doc->callbacks_suspended) return;
 
-    void *current = undo_stack_peek(doc->undo_stack);
-    gboolean modified = (current != doc->saved_command);
+    gboolean modified = document_compute_modified(doc);
     if (doc->is_modified == modified) return;
     doc->is_modified = modified;
 
@@ -488,34 +499,10 @@ document_delete_streaming(Document *doc, size_t offset, size_t len)
 
     UndoStack *stack = doc->undo_stack;
     
-    if (!stack->in_undo_redo && stack->log_file) {
-        /* ... existing log logic ... */
-        UndoCommand *cmd = resource_safe_malloc0(sizeof(UndoCommand));
-        cmd->type = UNDO_OP_DELETE;
-        cmd->start = offset;
-        cmd->length = len;
-        
-        fseeko(stack->log_file, 0, SEEK_END);
-        cmd->log_offset = ftello(stack->log_file);
-        
-        /* Stream in 1MB chunks */
-        size_t chunk_size = 1024 * 1024;
-        size_t written = 0;
-        
-        while (written < len) {
-            size_t to_write = MIN(chunk_size, len - written);
-            char *chunk = piece_table_get_text_range(doc->pt, offset + written, to_write);
-            if (chunk) {
-                size_t written_now = fwrite(chunk, 1, to_write, stack->log_file);
-                stack->log_written += written_now;
-                g_free(chunk);
-            }
-            written += to_write;
-        }
-        fflush(stack->log_file);
-        
-        undo_stack_push_command(stack, cmd);
-    }
+    /* Record the deleted bytes in the undo log straight from the piece table.
+       If the log cannot hold them, the undo history is dropped rather than kept
+       inconsistent (see undo_stack_discard_history()). */
+    undo_stack_push_delete_streaming(stack, offset, doc->pt, offset, len);
     
     piece_table_delete(doc->pt, offset, len);
     
@@ -531,22 +518,26 @@ void
 document_insert_from_fd(Document *doc, size_t offset, int fd, size_t len)
 {
     if (!doc || len == 0) return;
-    
+
+    size_t start_line = piece_table_get_line_of_offset(doc->pt, offset);
+    size_t old_lines = piece_table_get_line_count(doc->pt);
+
     /* Record Undo */
     if (doc->undo_stack) {
         undo_stack_push_insert_from_fd(doc->undo_stack, offset, fd, len);
     }
-    
+
     /* Perform Insertion */
     piece_table_insert_from_fd_range(doc->pt, offset, fd, 0, len);
-    
-    /* Update state */
+
+    size_t new_lines = piece_table_get_line_count(doc->pt);
+    int line_delta = (int)new_lines - (int)old_lines;
+
+    /* Update state. The update callback (not only content callbacks) must fire so
+       the editor shifts its syntax cache/folds and rebuilds the visible-lines array. */
     check_modification_state(doc);
     document_emit_edit(doc, offset, (int64_t)len);
-    for (GList *l = doc->content_callbacks; l != NULL; l = l->next) {
-        ContentCallbackData *cb = l->data;
-        cb->func(doc, cb->user_data);
-    }
+    document_emit_update(doc, start_line, line_delta);
 }
 
 /* Async Insert from FD */
@@ -707,7 +698,7 @@ document_delete_entire_idle_step(gpointer user_data)
     if (undo_fd >= 0) {
         undo_stack_push_restore_fd(task->doc->undo_stack, undo_fd, -1);
     } else {
-        g_warning("document_delete_entire: failed to open snapshot path");
+        undo_stack_discard_history(task->doc->undo_stack, "failed to open the snapshot for delete-all");
     }
     
     /* Clear the piece table */
@@ -741,7 +732,8 @@ document_delete_entire_async(Document *doc, DocumentDeleteEntireProgressCallback
     task->user_data = user_data;
     
     char template[] = "vite-snapshot-XXXXXX";
-    char *temp_dir = g_build_filename(g_get_tmp_dir(), "vite", NULL);
+    /* Snapshot of the whole document: keep it off /tmp, which is often tmpfs (RAM). */
+    char *temp_dir = g_strdup(resource_get_vite_cache_dir());
     g_mkdir_with_parents(temp_dir, 0700);
     char *full_template = g_build_filename(temp_dir, template, NULL);
     int fd = mkstemp(full_template);
@@ -1211,13 +1203,13 @@ document_undo_redo_cancel(UndoRedoTask *task)
 gboolean
 document_is_modified(Document *doc)
 {
-    void *current = undo_stack_peek(doc->undo_stack);
-    return (current != doc->saved_command);
+    return document_compute_modified(doc);
 }
 
 void
 document_mark_saved(Document *doc)
 {
+    if (doc->undo_stack) doc->undo_stack->history_discarded = FALSE;
     doc->saved_command = undo_stack_peek(doc->undo_stack);
     check_modification_state(doc);
 }
@@ -2705,6 +2697,11 @@ static gboolean replace_idle_step(gpointer user_data) {
     
     document_suspend_callbacks(doc);
     
+    /* Snapshot before/after so the replacement can be undone and redone as one step.
+       (Previously an empty dummy command was pushed: undoing it did nothing, and every
+       older undo command was then applied to the replaced text at stale offsets.) */
+    int undo_fd = document_snapshot_to_fd(doc);
+    
     /* Suppress undo recording */
     doc->undo_stack->in_undo_redo = TRUE;
     
@@ -2716,10 +2713,14 @@ static gboolean replace_idle_step(gpointer user_data) {
     /* Re-enable undo recording */
     doc->undo_stack->in_undo_redo = FALSE;
     
-    /* Push a dummy command so the undo stack top changes and document_is_modified evaluates to TRUE */
-    UndoCommand *dummy_cmd = resource_safe_malloc0(sizeof(UndoCommand));
-    dummy_cmd->type = UNDO_OP_GROUP; /* A safe dummy op */
-    undo_stack_push_command(doc->undo_stack, dummy_cmd);
+    int redo_fd = (undo_fd >= 0) ? document_snapshot_to_fd(doc) : -1;
+    if (undo_fd >= 0 && redo_fd >= 0) {
+        undo_stack_push_restore_fd(doc->undo_stack, undo_fd, redo_fd);
+    } else {
+        if (undo_fd >= 0) close(undo_fd);
+        if (redo_fd >= 0) close(redo_fd);
+        undo_stack_discard_history(doc->undo_stack, "could not snapshot the document for Replace All");
+    }
     
     /* Mark document as modified */
     check_modification_state(doc);
@@ -3102,9 +3103,12 @@ static gboolean streaming_replace_idle_step(gpointer user_data) {
     int undo_fd = document_snapshot_to_fd(doc);
     
     /* Push Undo Command - use output file fd as redo_fd */
-    if (undo_fd >= 0) {
-        int redo_fd = dup(fd);
+    int redo_fd = (undo_fd >= 0) ? dup(fd) : -1;
+    if (undo_fd >= 0 && redo_fd >= 0) {
         undo_stack_push_restore_fd(doc->undo_stack, undo_fd, redo_fd);
+    } else {
+        if (undo_fd >= 0) close(undo_fd);
+        undo_stack_discard_history(doc->undo_stack, "could not snapshot the document for Replace All");
     }
     
     /* mmap the temp file and replace document content */
@@ -3821,6 +3825,7 @@ streaming_change_case_idle_step(gpointer user_data)
         } else {
              if (undo_fd >= 0) close(undo_fd);
              if (redo_fd >= 0) close(redo_fd);
+             undo_stack_discard_history(doc->undo_stack, "could not snapshot the document for Change Case");
         }
         
         /* Mark document as modified */

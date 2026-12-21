@@ -168,9 +168,8 @@ editor_widget_get_offset_at_point(EditorWidget *self, double x, double y, size_t
             if (chars_per_line < 1) chars_per_line = 1;
 
             size_t bytes_per_char = 1;
-            FileEncoding enc = document_get_encoding(self->doc);
-            if (enc == ENCODING_UTF16LE || enc == ENCODING_UTF16BE) bytes_per_char = 2;
-            else if (enc == ENCODING_UTF32LE || enc == ENCODING_UTF32BE) bytes_per_char = 4;
+            /* The buffer is always UTF-8 (other encodings are converted on load),
+               so the file's on-disk encoding does not change the byte width. */
             
             size_t bytes_per_line = (size_t)chars_per_line * bytes_per_char;
 
@@ -229,9 +228,8 @@ editor_widget_get_offset_at_point(EditorWidget *self, double x, double y, size_t
                 if (chars_per_line < 1) chars_per_line = 1;
 
                 size_t bytes_per_char = 1;
-                FileEncoding enc = document_get_encoding(self->doc);
-                if (enc == ENCODING_UTF16LE || enc == ENCODING_UTF16BE) bytes_per_char = 2;
-                else if (enc == ENCODING_UTF32LE || enc == ENCODING_UTF32BE) bytes_per_char = 4;
+                /* The buffer is always UTF-8 (other encodings are converted on load),
+                   so the file's on-disk encoding does not change the byte width. */
                 
                 size_t bytes_per_line = (size_t)chars_per_line * bytes_per_char;
 
@@ -318,7 +316,7 @@ editor_widget_get_offset_at_point(EditorWidget *self, double x, double y, size_t
                         if (byte_off > chunk_len) byte_off = chunk_len;
                     }
 
-                    *out_offset = line_start + start_char_idx + byte_off;
+                    *out_offset = editor_widget_snap_to_char_start(self, line_start + start_char_idx + byte_off);
                     g_object_unref(chunk_layout);
                     g_free(chunk_text);
                 }

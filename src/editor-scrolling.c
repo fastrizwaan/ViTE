@@ -100,9 +100,8 @@ calculate_total_content_height(EditorWidget *self, int widget_width, int widget_
                     size_t visual_lines = 1;
                     if (chars_per_line > 0) {
                         size_t bytes_per_char = 1;
-                        FileEncoding enc = document_get_encoding(self->doc);
-                        if (enc == ENCODING_UTF16LE || enc == ENCODING_UTF16BE) bytes_per_char = 2;
-                        else if (enc == ENCODING_UTF32LE || enc == ENCODING_UTF32BE) bytes_per_char = 4;
+                        /* The buffer is always UTF-8 (other encodings are converted on load),
+                           so the file's on-disk encoding does not change the byte width. */
                         size_t bytes_per_line = (size_t)chars_per_line * bytes_per_char;
                         visual_lines = (line_len_bytes + bytes_per_line - 1) / bytes_per_line;
                     }
@@ -190,9 +189,8 @@ calculate_total_content_height(EditorWidget *self, int widget_width, int widget_
                     size_t visual_lines = 1;
                     if (chars_per_line > 0) {
                         size_t bytes_per_char = 1;
-                        FileEncoding enc = document_get_encoding(self->doc);
-                        if (enc == ENCODING_UTF16LE || enc == ENCODING_UTF16BE) bytes_per_char = 2;
-                        else if (enc == ENCODING_UTF32LE || enc == ENCODING_UTF32BE) bytes_per_char = 4;
+                        /* The buffer is always UTF-8 (other encodings are converted on load),
+                           so the file's on-disk encoding does not change the byte width. */
                         size_t bytes_per_line = (size_t)chars_per_line * bytes_per_char;
                         visual_lines = (line_len_bytes + bytes_per_line - 1) / bytes_per_line;
                     }
@@ -420,9 +418,8 @@ scroll_to_cursor(EditorWidget *self)
         
         if (offset_in_line >= (size_t)chars_per_line) {
             size_t bytes_per_char = 1;
-            FileEncoding enc = document_get_encoding(self->doc);
-            if (enc == ENCODING_UTF16LE || enc == ENCODING_UTF16BE) bytes_per_char = 2;
-            else if (enc == ENCODING_UTF32LE || enc == ENCODING_UTF32BE) bytes_per_char = 4;
+            /* The buffer is always UTF-8 (other encodings are converted on load),
+               so the file's on-disk encoding does not change the byte width. */
             
             size_t bytes_per_line = (size_t)chars_per_line * bytes_per_char;
             size_t row = offset_in_line / bytes_per_line;
@@ -499,9 +496,8 @@ scroll_to_cursor_centered(EditorWidget *self)
         
         if (offset_in_line >= (size_t)chars_per_line) {
             size_t bytes_per_char = 1;
-            FileEncoding enc = document_get_encoding(self->doc);
-            if (enc == ENCODING_UTF16LE || enc == ENCODING_UTF16BE) bytes_per_char = 2;
-            else if (enc == ENCODING_UTF32LE || enc == ENCODING_UTF32BE) bytes_per_char = 4;
+            /* The buffer is always UTF-8 (other encodings are converted on load),
+               so the file's on-disk encoding does not change the byte width. */
             
             size_t bytes_per_line = (size_t)chars_per_line * bytes_per_char;
             size_t row = offset_in_line / bytes_per_line;
@@ -530,6 +526,120 @@ editor_widget_scroll_to_cursor(EditorWidget *self)
     scroll_to_cursor(self);
 }
 
+/* Estimated number of wrapped rows of a visual line, used when exact per-line
+ * offsets are not available (large files). Must match the estimate used by
+ * editor_widget_calculate_visible_line_info(). */
+#define MEASURED_ROWS_MAX_LINE_LEN (256 * 1024)
+
+static size_t
+estimated_rows_for_line(EditorWidget *self, size_t vis_line, int widget_width)
+{
+    if (!self->wrap_lines || !self->doc || vis_line >= get_visual_line_count(self)) return 1;
+    size_t phys_line = get_physical_line_index(self, vis_line);
+    if (phys_line == (size_t)-1) return 1;
+    size_t line_len = document_get_line_length(self->doc, phys_line);
+    int avail = widget_width - (int)(get_effective_gutter_width(self) + self->padding_left) - self->active_right_padding - (int)(self->minimap_enabled ? self->minimap_width : 0);
+    double cw = (self->cached_char_width > 1.0) ? self->cached_char_width : 8.0;
+    int chars_per_line = (avail > 50 && cw > 0) ? (int)((double)avail / cw) : 80;
+    if (chars_per_line < 1) chars_per_line = 1;
+    if (line_len <= (size_t)chars_per_line) return 1;
+
+    /* For normal-sized lines the renderer wraps with Pango (word wrap, real glyph
+       widths), so measure the same way; a bytes/width estimate is off for word-wrapped
+       text (too few rows) and for multi-byte text (too many). Small cache so one
+       scroll step or frame does not lay out the same line repeatedly. */
+    if (line_len <= MEASURED_ROWS_MAX_LINE_LEN) {
+        static struct { EditorWidget *w; Document *doc; size_t line; uint64_t version; int width; size_t rows; } cache[8];
+        static guint next_slot = 0;
+        uint64_t version = document_get_version(self->doc);
+        for (guint i = 0; i < G_N_ELEMENTS(cache); i++) {
+            if (cache[i].w == self && cache[i].doc == self->doc && cache[i].line == phys_line && cache[i].version == version && cache[i].width == widget_width) {
+                return cache[i].rows;
+            }
+        }
+        char *text = NULL; size_t len = 0;
+        PangoLayout *layout = create_pango_layout_for_line(self, phys_line, &text, &len);
+        if (layout) {
+            int n = pango_layout_get_line_count(layout);
+            g_object_unref(layout);
+            g_free(text);
+            size_t rows = (n > 0) ? (size_t)n : 1;
+            guint slot = next_slot++ % G_N_ELEMENTS(cache);
+            cache[slot].w = self;
+            cache[slot].doc = self->doc;
+            cache[slot].line = phys_line;
+            cache[slot].version = version;
+            cache[slot].width = widget_width;
+            cache[slot].rows = rows;
+            return rows;
+        }
+    }
+    return (line_len + chars_per_line - 1) / chars_per_line;
+}
+
+/* Wheel scrolling in wrapped mode without exact offsets: the adjustment maps to
+ * logical lines (scaled by the average wrap factor), so a fixed pixel step
+ * skipped long wrapped lines entirely. Step by visual rows instead. */
+static gboolean
+scroll_by_visual_rows(EditorWidget *self, double rows_delta)
+{
+    int width = gtk_widget_get_width(GTK_WIDGET(self));
+    size_t max_lines = get_visual_line_count(self);
+    if (max_lines == 0 || self->line_height <= 0) return FALSE;
+
+    double total = rows_delta + self->scroll_row_remainder;
+    long whole = (long)total; /* truncates toward zero */
+    self->scroll_row_remainder = total - (double)whole;
+    if (whole == 0) return TRUE;
+
+    double current = gtk_adjustment_get_value(self->vadjustment);
+    double upper = gtk_adjustment_get_upper(self->vadjustment);
+    double page = gtk_adjustment_get_page_size(self->vadjustment);
+    double max_scroll = MAX(0.0, upper - page);
+
+    size_t line = 0;
+    double partial_y = 0.0;
+    editor_widget_calculate_visible_line_info(self, current, width, gtk_widget_get_height(GTK_WIDGET(self)), &line, &partial_y);
+    long row = (long)(partial_y / self->line_height + 0.5);
+
+    row += whole;
+    while (row < 0) {
+        if (line == 0) { row = 0; break; }
+        line--;
+        row += (long)estimated_rows_for_line(self, line, width);
+    }
+    for (;;) {
+        long rows = (long)estimated_rows_for_line(self, line, width);
+        if (row < rows) break;
+        if (line + 1 >= max_lines) { row = rows - 1; break; }
+        row -= rows;
+        line++;
+    }
+
+    double effective_line_h = self->line_height;
+    if (self->avg_visual_lines > 1.0) effective_line_h = self->line_height * self->avg_visual_lines;
+
+    double new_val;
+    if (line == 0 && row == 0) {
+        new_val = 0.0;
+    } else {
+        size_t rows = estimated_rows_for_line(self, line, width);
+        double line_pos = (double)line + ((double)row + 0.5) / (double)rows;
+        new_val = (double)self->padding_top + line_pos * effective_line_h;
+    }
+    new_val = CLAMP(new_val, 0, max_scroll);
+    /* The row mapping is an estimate (the bottom of the document is anchored
+       separately). If it would not move in the wheel's direction, fall back to the
+       plain pixel step so the view can never get stuck. */
+    if ((whole > 0 && new_val <= current) || (whole < 0 && new_val >= current)) {
+        new_val = CLAMP(current + (double)whole * self->line_height, 0, max_scroll);
+    }
+
+    gtk_adjustment_set_value(self->vadjustment, new_val);
+    gtk_widget_queue_draw(GTK_WIDGET(self));
+    return TRUE;
+}
+
 gboolean
 editor_on_scroll(GtkEventControllerScroll *controller G_GNUC_UNUSED, double dx G_GNUC_UNUSED, double dy, gpointer user_data)
 {
@@ -541,6 +651,10 @@ editor_on_scroll(GtkEventControllerScroll *controller G_GNUC_UNUSED, double dx G
     double upper = gtk_adjustment_get_upper(self->vadjustment);
     double page = gtk_adjustment_get_page_size(self->vadjustment);
     
+    if (self->wrap_lines && !(self->line_y_offsets && self->line_y_offsets->len > 0)) {
+        if (scroll_by_visual_rows(self, dy * 4)) return GDK_EVENT_STOP;
+    }
+
     double step = self->line_height * 4; /* Scroll 4 lines per wheel tick */
     
     double new_val = current + (dy * step);
@@ -796,21 +910,7 @@ editor_widget_calculate_visible_line_info(EditorWidget *self,
             else if (frac >= 1.0) frac = 0.999;
             
             /* Sub-line scrolling within start_line according to its actual rows */
-            size_t rows = 1;
-            if (self->wrap_lines && self->doc && start_line < max_lines) {
-                size_t phys_line = get_physical_line_index(self, start_line);
-                if (phys_line != (size_t)-1) {
-                    size_t line_len = document_get_line_length(self->doc, phys_line);
-                    int avail = widget_width - (int)(get_effective_gutter_width(self) + self->padding_left) - self->active_right_padding - (int)(self->minimap_enabled ? self->minimap_width : 0);
-                    double cw = (self->cached_char_width > 1.0) ? self->cached_char_width : 8.0;
-                    int chars_per_line = (avail > 50 && cw > 0) ? (int)((double)avail / cw) : 80;
-                    if (chars_per_line < 1) chars_per_line = 1;
-                    
-                    if (line_len > (size_t)chars_per_line) {
-                        rows = (line_len + chars_per_line - 1) / chars_per_line;
-                    }
-                }
-            }
+            size_t rows = estimated_rows_for_line(self, start_line, widget_width);
             size_t row_idx = (size_t)(frac * (double)rows);
             if (row_idx >= rows) row_idx = rows - 1;
             partial_y = (double)row_idx * self->line_height;

@@ -25,7 +25,6 @@ editor_widget_finish_typing_undo_group(EditorWidget *self)
 void
 move_cursor(EditorWidget *self, int visual_lines_delta)
 {
-    g_printerr("[DEBUG] move_cursor: visual_lines_delta=%d\n", visual_lines_delta);
     if (visual_lines_delta == 0) return;
     
     for (guint c = 0; c < self->cursors->len; c++) {
@@ -35,8 +34,12 @@ move_cursor(EditorWidget *self, int visual_lines_delta)
         size_t line_start = document_get_offset_of_line(self->doc, line_idx);
         size_t char_idx = cur->cursor_offset - line_start;
         
-        g_printerr("[DEBUG] Cursor %d Initial: offset=%zu, line=%zu, char_idx=%zu\n", c, cur->cursor_offset, line_idx, char_idx);
-        
+        /* When the huge-line path below moves onto a normal line it hands over to the
+           Pango path with the rows still to move, instead of snapping to the line start/end. */
+        int handoff_delta = 0;
+        int handoff_v_line = 0; /* 0 = first visual row, -1 = last visual row */
+        gboolean handoff = FALSE;
+
         size_t full_len = document_get_line_length(self->doc, line_idx);
         if (full_len > 1048576 && self->wrap_lines) {
             int width = gtk_widget_get_width(GTK_WIDGET(self));
@@ -54,9 +57,8 @@ move_cursor(EditorWidget *self, int visual_lines_delta)
             pango_font_metrics_unref(metrics);
             
             size_t bytes_per_char = 1;
-            FileEncoding enc = document_get_encoding(self->doc);
-            if (enc == ENCODING_UTF16LE || enc == ENCODING_UTF16BE) bytes_per_char = 2;
-            else if (enc == ENCODING_UTF32LE || enc == ENCODING_UTF32BE) bytes_per_char = 4;
+            /* The buffer is always UTF-8 (other encodings are converted on load),
+               so the file's on-disk encoding does not change the byte width. */
 
             size_t chars_per_line = (size_t)(available_w / char_width);
             if (chars_per_line < 10) chars_per_line = 10;
@@ -93,8 +95,10 @@ move_cursor(EditorWidget *self, int visual_lines_delta)
                             current_line_idx = next_line;
                             current_char_idx = 0;
                             if (document_get_line_length(self->doc, current_line_idx) <= 1048576) {
-                                // Pango will handle the rest, just snap to start
-                                cur->cursor_offset = document_get_offset_of_line(self->doc, current_line_idx);
+                                /* Continue in the Pango path from the first row of this line */
+                                handoff = TRUE;
+                                handoff_v_line = 0;
+                                handoff_delta = local_delta;
                                 break;
                             }
                         } else {
@@ -118,8 +122,10 @@ move_cursor(EditorWidget *self, int visual_lines_delta)
                             current_char_idx = prev_full_len > bytes_per_char ? prev_full_len - bytes_per_char : 0;
                             local_delta = remaining_delta;
                             if (prev_full_len <= 1048576) {
-                                // Pango will handle the rest, snap to end
-                                cur->cursor_offset = document_get_offset_of_line(self->doc, current_line_idx) + current_char_idx;
+                                /* Continue in the Pango path from the last row of this line */
+                                handoff = TRUE;
+                                handoff_v_line = -1;
+                                handoff_delta = local_delta;
                                 break;
                             }
                         } else {
@@ -129,7 +135,12 @@ move_cursor(EditorWidget *self, int visual_lines_delta)
                     }
                 }
             }
-            continue;
+            if (!handoff) {
+                cur->cursor_offset = editor_widget_snap_to_char_start(self, cur->cursor_offset);
+                continue;
+            }
+            line_idx = current_line_idx;
+            char_idx = 0;
         }
 
         char *text = NULL; size_t len;
@@ -170,6 +181,10 @@ move_cursor(EditorWidget *self, int visual_lines_delta)
         current_v_line_idx = best_v_line;
         
         int local_delta = visual_lines_delta;
+        if (handoff) {
+            current_v_line_idx = (handoff_v_line < 0) ? pango_layout_get_line_count(layout) - 1 : 0;
+            local_delta = handoff_delta;
+        }
         size_t current_line_idx = line_idx;
         
         while (TRUE) {
@@ -182,8 +197,15 @@ move_cursor(EditorWidget *self, int visual_lines_delta)
                 PangoLayoutLine *v_line = pango_layout_iter_get_line_readonly(iter);
                 int index, trailing;
                 pango_layout_line_x_to_index(v_line, (int)(cur->target_x * PANGO_SCALE), &index, &trailing);
+                /* 'trailing' counts characters, not bytes: step over whole UTF-8 characters. */
+                const char *ltext = pango_layout_get_text(layout);
+                int ltext_len = (int)strlen(ltext);
+                while (trailing-- > 0 && index < ltext_len) {
+                    index = (int)(g_utf8_next_char(ltext + index) - ltext);
+                }
+                if (index > ltext_len) index = ltext_len;
                 size_t ls = document_get_offset_of_line(self->doc, current_line_idx);
-                cur->cursor_offset = ls + index + trailing;
+                cur->cursor_offset = MIN(ls + (size_t)index, document_get_length(self->doc));
                 pango_layout_iter_free(iter);
                 break;
             } else {
@@ -197,7 +219,12 @@ move_cursor(EditorWidget *self, int visual_lines_delta)
                      }
                      current_line_idx = next_line;
                      g_object_unref(layout); g_free(text);
+                     text = NULL;
                      layout = create_pango_layout_for_line(self, current_line_idx, &text, &len);
+                     if (!layout) {
+                         cur->cursor_offset = document_get_offset_of_line(self->doc, current_line_idx);
+                         break;
+                     }
                      current_v_line_idx = 0;
                 } else {
                      int lines_above = current_v_line_idx;
@@ -209,18 +236,18 @@ move_cursor(EditorWidget *self, int visual_lines_delta)
                      }
                      current_line_idx = prev_line;
                      g_object_unref(layout); g_free(text);
+                     text = NULL;
                      layout = create_pango_layout_for_line(self, current_line_idx, &text, &len);
-                     current_v_line_idx = pango_layout_get_line_count(layout) - 1; 
+                     if (!layout) {
+                         cur->cursor_offset = document_get_offset_of_line(self->doc, current_line_idx);
+                         break;
+                     }
+                     current_v_line_idx = pango_layout_get_line_count(layout) - 1;
                 }
             }
         }
-        g_object_unref(layout);
+        if (layout) g_object_unref(layout);
         g_free(text);
-    }
-    
-    for (guint c = 0; c < self->cursors->len; c++) {
-        EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
-        g_printerr("[DEBUG] Cursor %d Final: offset=%zu\n", c, cur->cursor_offset);
     }
     
     editor_widget_update_im_cursor_location(self);

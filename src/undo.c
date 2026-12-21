@@ -147,6 +147,7 @@ undo_stack_clear(UndoStack *stack)
     
     g_list_free_full(stack->undo_stack, free_command);
     stack->undo_stack = NULL;
+    stack->undo_count = 0;
     
     g_list_free_full(stack->redo_stack, free_command);
     stack->redo_stack = NULL;
@@ -157,10 +158,48 @@ undo_stack_clear(UndoStack *stack)
     }
     
     stack->group_depth = 0;
+    stack->current_group_size = 0;
+    stack->history_discarded = FALSE;
     
-    /* We could also truncate the log file to reclaim space, but for now we'll just keep appending.
-     * In a full implementation, we might want to truncate if log_offset goes back to 0.
-     */
+    /* No command references the log any more: start a fresh (unlinked) log file so the
+     * disk space of the old one is released instead of growing forever. Pieces that
+     * still map the old file keep it alive until they are gone. */
+    if (stack->log_file && stack->log_written > 0) {
+        if (!undo_stack_open_log_file(stack)) {
+            g_warning("undo_stack_clear: Failed to recreate undo log");
+        }
+    }
+    stack->log_written = 0;
+}
+
+/* Called when a command could not be recorded completely in the undo log (disk full,
+ * short write). Keeping such a command would make undo/redo apply the wrong number of
+ * bytes and corrupt the document, so the whole history is dropped instead. An open
+ * group stays open (its nesting depth is kept); only its recorded commands go. */
+void
+undo_stack_discard_history(UndoStack *stack, const char *reason)
+{
+    if (!stack) return;
+    g_warning("Undo history discarded: %s", reason ? reason : "undo log write failed");
+
+    g_list_free_full(stack->undo_stack, free_command);
+    stack->undo_stack = NULL;
+    stack->undo_count = 0;
+
+    g_list_free_full(stack->redo_stack, free_command);
+    stack->redo_stack = NULL;
+
+    if (stack->current_group) {
+        g_list_free_full(stack->current_group->group_commands, free_command);
+        stack->current_group->group_commands = NULL;
+    }
+    stack->current_group_size = 0;
+    stack->history_discarded = TRUE;
+
+    if (stack->log_file && !undo_stack_open_log_file(stack)) {
+        g_warning("undo_stack_discard_history: Failed to recreate undo log");
+    }
+    stack->log_written = 0;
 }
 
 static void
@@ -194,6 +233,7 @@ maybe_prune_undo_history(UndoStack *stack)
         
         g_list_free_full(stack->redo_stack, free_command);
         stack->redo_stack = NULL;
+        stack->history_discarded = TRUE; /* saved state can no longer be recognised */
         
         /* Truncate log file by unlinking/recreating so we don't corrupt existing mmaps */
         if (!undo_stack_open_log_file(stack)) {
@@ -247,16 +287,17 @@ undo_stack_push_insert(UndoStack *stack, size_t start, const char *text, size_t 
         
         /* Check disk space before writing */
         if (!resource_can_write_disk(undo_temp_dir(), len)) {
-             g_warning("undo_stack_push_insert: Disk full, dropping undo data");
-             cmd->length = 0;
-        } else {
-             size_t written = fwrite(text, 1, len, stack->log_file);
-             if (len >= 4096) fflush(stack->log_file);
-             stack->log_written += written;
-             if (written != len) {
-                 g_warning("undo_stack_push_insert: Short write %zu < %zu", written, len);
-                 cmd->length = written;
-             }
+             free_command(cmd);
+             undo_stack_discard_history(stack, "not enough disk space for the undo log");
+             return;
+        }
+        size_t written = fwrite(text, 1, len, stack->log_file);
+        if (len >= 4096) fflush(stack->log_file);
+        stack->log_written += written;
+        if (written != len) {
+             free_command(cmd);
+             undo_stack_discard_history(stack, "short write to the undo log");
+             return;
         }
     }
     
@@ -286,8 +327,9 @@ undo_stack_push_insert_from_fd(UndoStack *stack, size_t start, int fd, size_t le
         
         /* Check disk space */
         if (!resource_can_write_disk(undo_temp_dir(), len)) {
-             g_warning("undo_stack_push_insert_from_fd: Disk full");
-             cmd->length = 0;
+             free_command(cmd);
+             undo_stack_discard_history(stack, "not enough disk space for the undo log");
+             return;
         } else {
             /* Copy data loop */
             char buf[65536]; /* 64KB buffer */
@@ -302,15 +344,18 @@ undo_stack_push_insert_from_fd(UndoStack *stack, size_t start, int fd, size_t le
                 ssize_t r = read(fd, buf, to_read);
                 if (r <= 0) break;
                 
-                fwrite(buf, 1, r, stack->log_file);
-                written += r;
+                size_t w = fwrite(buf, 1, r, stack->log_file);
+                written += w;
+                if (w != (size_t)r) break;
             }
             fflush(stack->log_file);
+            stack->log_written += written;
             lseek(fd, original_pos, SEEK_SET); /* Restore FD pos */
             
             if (written != len) {
-                g_warning("undo_stack_push_insert_from_fd: Short write %zu < %zu", written, len);
-                cmd->length = written;
+                free_command(cmd);
+                undo_stack_discard_history(stack, "short write to the undo log");
+                return;
             }
         }
     }
@@ -325,6 +370,7 @@ struct _UndoInsertFdTask {
     size_t total_len;
     size_t written;
     UndoCommand *cmd;
+    gboolean failed; /* log incomplete: discard history instead of pushing cmd */
 };
 
 UndoInsertFdTask *
@@ -353,8 +399,7 @@ undo_stack_push_insert_from_fd_async(UndoStack *stack, size_t start, int fd, siz
         task->cmd->log_offset = ftello(stack->log_file);
         
         if (!resource_can_write_disk(undo_temp_dir(), len)) {
-             g_warning("undo_stack_push_insert_from_fd_async: Disk full, dropping undo data");
-             task->cmd->length = 0;
+             task->failed = TRUE;
              task->total_len = 0;
         }
     } else {
@@ -379,7 +424,8 @@ undo_stack_push_insert_from_fd_step(UndoInsertFdTask *task, gint64 budget_micros
         
         ssize_t r = read(task->fd, buf, to_read);
         if (r <= 0) {
-            task->cmd->length = task->written;
+            task->failed = TRUE;
+            task->total_len = task->written;
             break; /* EOF or error */
         }
         
@@ -389,12 +435,13 @@ undo_stack_push_insert_from_fd_step(UndoInsertFdTask *task, gint64 budget_micros
         
         if (written != (size_t)r) {
             g_warning("undo_stack_push_insert_from_fd_step: Short write %zu < %zd", written, r);
-            task->cmd->length = task->written;
+            task->failed = TRUE;
+            task->total_len = task->written;
             break;
         }
         
         if (g_get_monotonic_time() - start_time >= budget_micros) {
-            g_print("[DEBUG] undo_stack_push_insert_from_fd_step processed %zu MB in %f seconds\n", task->written / (1024 * 1024), (g_get_monotonic_time() - start_time) / 1000000.0);
+            g_debug("undo_stack_push_insert_from_fd_step processed %zu MB in %f seconds", task->written / (1024 * 1024), (g_get_monotonic_time() - start_time) / 1000000.0);
             break; /* Yield */
         }
     }
@@ -403,15 +450,20 @@ undo_stack_push_insert_from_fd_step(UndoInsertFdTask *task, gint64 budget_micros
         *progress = (double)task->written / task->total_len;
     }
     
-    return task->written < task->cmd->length;
+    return task->written < task->total_len;
 }
 
 void
 undo_stack_push_insert_from_fd_finish(UndoInsertFdTask *task)
 {
     if (!task) return;
-    fflush(task->stack->log_file);
-    undo_stack_push_command(task->stack, task->cmd);
+    if (task->stack->log_file) fflush(task->stack->log_file);
+    if (task->failed) {
+        free_command(task->cmd);
+        undo_stack_discard_history(task->stack, "could not record the paste in the undo log");
+    } else {
+        undo_stack_push_command(task->stack, task->cmd);
+    }
     g_free(task);
 }
 
@@ -448,16 +500,17 @@ undo_stack_push_delete(UndoStack *stack, size_t start, const char *deleted_text,
         cmd->log_offset = ftello(stack->log_file);
         
         if (!resource_can_write_disk(undo_temp_dir(), len)) {
-             g_warning("undo_stack_push_delete: Disk full");
-             cmd->length = 0;
-        } else {
-             size_t written = fwrite(deleted_text, 1, len, stack->log_file);
-             if (len >= 4096) fflush(stack->log_file);
-             stack->log_written += written;
-             if (written != len) {
-                 g_warning("undo_stack_push_delete: Short write %zu < %zu", written, len);
-                 cmd->length = written;
-             }
+             free_command(cmd);
+             undo_stack_discard_history(stack, "not enough disk space for the undo log");
+             return;
+        }
+        size_t written = fwrite(deleted_text, 1, len, stack->log_file);
+        if (len >= 4096) fflush(stack->log_file);
+        stack->log_written += written;
+        if (written != len) {
+             free_command(cmd);
+             undo_stack_discard_history(stack, "short write to the undo log");
+             return;
         }
     }
     
@@ -486,8 +539,9 @@ undo_stack_push_delete_streaming(UndoStack *stack, size_t start, PieceTable *pt,
     /* Zero-copy streaming: read directly from piece table mmap'd data into log */
     if (stack->log_file && len > 0) {
         if (!resource_can_write_disk(undo_temp_dir(), len)) {
-            g_warning("undo_stack_push_delete_streaming: Disk full");
-            cmd->length = 0;
+            free_command(cmd);
+            undo_stack_discard_history(stack, "not enough disk space for the undo log");
+            return;
         } else {
             fseeko(stack->log_file, 0, SEEK_END);
             cmd->log_offset = ftello(stack->log_file);
@@ -518,8 +572,9 @@ undo_stack_push_delete_streaming(UndoStack *stack, size_t start, PieceTable *pt,
             stack->log_written += written;
             
             if (written != len) {
-                g_warning("undo_stack_push_delete_streaming: Wrote %zu of %zu", written, len);
-                cmd->length = written;
+                free_command(cmd);
+                undo_stack_discard_history(stack, "short write to the undo log");
+                return;
             }
         }
     }
@@ -922,7 +977,7 @@ undo_executor_step(UndoExecutor *exec, gint64 budget_micros, double *progress)
             
             if (exec->processed % 32 == 0) {
                 if (g_get_monotonic_time() - start_time >= budget_micros) {
-                    g_print("[DEBUG] undo_executor_step processed %zu commands in %f seconds\n", exec->processed, (g_get_monotonic_time() - start_time) / 1000000.0);
+                    g_debug("undo_executor_step processed %zu commands in %f seconds", exec->processed, (g_get_monotonic_time() - start_time) / 1000000.0);
                     break; /* Yield */
                 }
             }

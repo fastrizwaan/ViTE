@@ -69,6 +69,7 @@ typedef struct {
 
     /* Active streaming paste (if any) */
     ViteStreamingPaste *active_paste;
+    gboolean fd_paste_active; /* a large (file-backed) paste is still running */
 } ViteClipboard;
 
 /* API */
@@ -91,7 +92,9 @@ void vite_clipboard_copy_async_cancel(ViteClipboardCopyTask *task);
 size_t vite_clipboard_get_content_size(ViteClipboard *clip);
 
 /* Streaming paste for large content - returns immediately, pastes in background */
-void vite_clipboard_paste_streaming(ViteClipboard *clip, Document *target, 
+/* Returns TRUE if the paste started; then progress_cb is called with
+   bytes_done == bytes_total exactly once when it ends. */
+gboolean vite_clipboard_paste_streaming(ViteClipboard *clip, Document *target, 
                                      size_t offset,
                                      ViteClipboardProgressCallback progress_cb,
                                      gpointer user_data);

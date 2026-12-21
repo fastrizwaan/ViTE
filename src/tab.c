@@ -1291,7 +1291,7 @@ vite_tab_close_active_dialog(ViteTab *self)
 void
 vite_tab_restore_original_title(ViteTab *self)
 {
-    g_print("DEBUG: restore_original: '%s'\n", self->original_title);
+    g_debug("restore_original: '%s'", self->original_title);
     if (self->original_title) {
         vite_tab_set_title(self, self->original_title);
         /* We don't free here; let set_operation_type(None) or finalize do it, or free it to avoid dupes? 

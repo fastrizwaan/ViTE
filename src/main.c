@@ -1762,8 +1762,19 @@ on_document_content_changed(Document *doc, void *user_data)
 {
     ViteTab *tab = VITE_TAB(user_data);
     if (!document_get_file_path(doc) && !vite_tab_is_loading(tab)) {
-        size_t len;
-        char *line = document_get_line(doc, 0, &len);
+        size_t len = 0;
+        /* Only the first few dozen characters are used for the title; never read
+           the whole first line (it can be hundreds of MB after a big paste). */
+        char *line = document_get_line_truncated(doc, 0, &len, 512, NULL);
+        if (line && len > 0) {
+            /* The cut may land inside a multi-byte character: keep the valid prefix. */
+            const char *valid_end = NULL;
+            if (!g_utf8_validate(line, (gssize)len, &valid_end) && valid_end > line &&
+                (size_t)(valid_end - line) + 4 > len) {
+                len = (size_t)(valid_end - line);
+                line[len] = '\0';
+            }
+        }
         if (line && len > 0) {
             /* Truncate to dynamic length (25-40 chars) on word boundaries */
             if (g_utf8_validate(line, -1, NULL)) {
@@ -4623,7 +4634,7 @@ on_status_bar_line_ending_changed(ViteStatusBar *bar G_GNUC_UNUSED, const char *
     ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
     GtkWidget *active_editor = get_active_editor(win);
     
-    g_print("STATUS BAR line ending changed to: '%s'\n", line_ending_id);
+    g_debug("STATUS BAR line ending changed to: '%s'", line_ending_id);
     
     if (tab) {
         GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
@@ -5277,7 +5288,7 @@ static gboolean
 on_window_close_request(GtkWindow *window, gpointer user_data)
 {
     ViteWindow *win = (ViteWindow *)user_data;
-    g_print("on_window_close_request called for win=%p\n", win);
+    g_debug("on_window_close_request called for win=%p", win);
 
     if (win->force_close_once) {
         win->force_close_once = FALSE;
@@ -5334,13 +5345,13 @@ on_window_close_request(GtkWindow *window, gpointer user_data)
 
     GPtrArray *modified_tabs = collect_modified_tabs(win);
     if (modified_tabs->len > 0) {
-        g_print("on_window_close_request: showing save changes dialog for win=%p with %d modified tabs\n", win, modified_tabs->len);
+        g_debug("on_window_close_request: showing save changes dialog for win=%p with %d modified tabs", win, modified_tabs->len);
         show_save_changes_dialog(win, modified_tabs, on_unsaved_window_close_response, win);
         g_ptr_array_unref(modified_tabs);
         return TRUE;
     }
     g_ptr_array_unref(modified_tabs);
-    g_print("on_window_close_request: allowing close for win=%p\n", win);
+    g_debug("on_window_close_request: allowing close for win=%p", win);
     
     return FALSE; /* Allow close */
 }
@@ -7277,7 +7288,7 @@ on_save_as_dialog_response(GtkFileDialog *dialog, GAsyncResult *result, gpointer
                 Document *doc = editor_widget_get_document(EDITOR_WIDGET(editor));
                 
 #if GTK_CHECK_VERSION(4, 18, 0)
-                g_print("SAVE DIALOG RET: encoding='%s', line_ending='%s'\n",
+                g_debug("SAVE DIALOG RET: encoding='%s', line_ending='%s'",
                         encoding ? encoding : "NULL",
                         line_ending ? line_ending : "NULL");
                 if (encoding && encoding[0]) {
@@ -7288,15 +7299,15 @@ on_save_as_dialog_response(GtkFileDialog *dialog, GAsyncResult *result, gpointer
                 }
                 if (line_ending && line_ending[0]) {
                     if (g_strcmp0(line_ending, "\r\n") == 0) {
-                        g_print("Setting NEWLINE_CRLF\n");
+                        g_debug("Setting NEWLINE_CRLF");
                         document_set_newline_type(doc, NEWLINE_CRLF);
                         if (win->status_bar) vite_status_bar_set_line_ending(VITE_STATUS_BAR(win->status_bar), "crlf", FALSE);
                     } else if (g_strcmp0(line_ending, "\r") == 0) {
-                        g_print("Setting NEWLINE_CR\n");
+                        g_debug("Setting NEWLINE_CR");
                         document_set_newline_type(doc, NEWLINE_CR);
                         if (win->status_bar) vite_status_bar_set_line_ending(VITE_STATUS_BAR(win->status_bar), "cr", FALSE);
                     } else {
-                        g_print("Setting NEWLINE_LF\n");
+                        g_debug("Setting NEWLINE_LF");
                         document_set_newline_type(doc, NEWLINE_LF);
                         if (win->status_bar) vite_status_bar_set_line_ending(VITE_STATUS_BAR(win->status_bar), "lf", FALSE);
                     }
@@ -7343,8 +7354,17 @@ on_save_as_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNU
     } else {
         ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
         if (tab) {
+            /* Untitled tabs are titled after their first line of text. That text is not
+               a file name: a '/' in it (e.g. pasted "/tmp/vite-xxx") made the dialog
+               save into that directory. Keep only a safe base name. */
             const char *current_title = vite_tab_get_title(tab);
-            gtk_file_dialog_set_initial_name(dialog, current_title);
+            char *safe = g_strdup(current_title ? current_title : "");
+            for (char *c = safe; *c; c++) {
+                if (*c == '/' || *c == '\\' || (unsigned char)*c < 0x20) *c = '_';
+            }
+            g_strstrip(safe);
+            gtk_file_dialog_set_initial_name(dialog, (safe[0] && strcmp(safe, ".") && strcmp(safe, "..")) ? safe : _("Untitled"));
+            g_free(safe);
         }
     }
     

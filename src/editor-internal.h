@@ -70,6 +70,7 @@ struct _EditorWidget {
     double avg_visual_lines;
     size_t bottom_start_line;
     double bottom_partial_y;
+    double scroll_row_remainder; /* fractional wheel/touchpad rows not yet applied */
     double bottom_virtual_y;
     
     int padding_left;
@@ -188,6 +189,7 @@ struct _EditorWidget {
 
 /* Helper Functions */
 void editor_widget_find_word_boundary(EditorWidget *self, size_t offset, size_t *word_start, size_t *word_end);
+size_t editor_widget_snap_to_char_start(EditorWidget *self, size_t offset);
 void editor_widget_find_segment_boundary(EditorWidget *self, size_t offset, size_t *start, size_t *end);
 size_t word_next(EditorWidget *self, size_t offset);
 size_t word_prev(EditorWidget *self, size_t offset);
