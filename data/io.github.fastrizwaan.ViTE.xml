@@ -38,6 +38,17 @@
   </supports>
 
   <releases>
+    <release version="0.2" date="2026-12-22">
+      <description>
+        <ul>
+          <li>Undo no longer corrupts the document when the disk is full or after Replace All</li>
+          <li>Lower memory use: temporary files no longer live in /tmp, and undo/redo no longer leaks file handles</li>
+          <li>Mouse-wheel scrolling moves through wrapped lines instead of skipping them</li>
+          <li>Correct line-ending detection for files with a very long first line</li>
+          <li>Paste and cursor-movement fixes for very large files and lines</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1" date="2026-02-09"/>
   </releases>
 </component>
