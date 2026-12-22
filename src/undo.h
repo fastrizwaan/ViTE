@@ -16,6 +16,12 @@ typedef enum {
     UNDO_OP_CUSTOM /* For metadata states (e.g. syntax highlights) */
 } UndoOpType;
 
+/* One caret of a multi-caret edit */
+typedef struct {
+    size_t anchor;
+    size_t cursor;
+} UndoCaret;
+
 typedef struct _UndoCommand {
     UndoOpType type;
     size_t start;
@@ -46,6 +52,11 @@ typedef struct _UndoCommand {
     gboolean has_redo_selection;
     size_t redo_selection_start;
     size_t redo_selection_end;
+    
+    /* Every caret before/after a multi-caret edit (UndoCaret, primary first).
+     * NULL for single-caret edits; takes priority over the selections above. */
+    GArray *carets_before;
+    GArray *carets_after;
 } UndoCommand;
 
 typedef struct {
@@ -95,6 +106,10 @@ void undo_stack_begin_group(UndoStack *stack);
 void undo_stack_end_group(UndoStack *stack);
 void undo_stack_set_group_selection(UndoStack *stack, size_t start, size_t end);
 void undo_stack_set_group_selection_after(UndoStack *stack, size_t start, size_t end);
+/* Both take ownership of carets. "before" only counts while the group is still empty;
+ * "after" only counts if "before" was recorded, and may be updated as the group grows. */
+void undo_stack_set_group_carets_before(UndoStack *stack, GArray *carets);
+void undo_stack_set_group_carets_after(UndoStack *stack, GArray *carets);
 
 typedef struct {
     gboolean success;
@@ -105,6 +120,8 @@ typedef struct {
     gboolean has_selection;
     size_t selection_start;
     size_t selection_end;
+    
+    const GArray *carets; /* UndoCaret, or NULL. Owned by the undo command. */
 } UndoInfo;
 
 /* Returns info about the executed operation */

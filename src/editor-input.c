@@ -72,7 +72,7 @@ static void on_ctx_set_syntax(GSimpleAction *action G_GNUC_UNUSED, GVariant *par
     size_t s_start = primary->selection_anchor;
     size_t s_end = primary->cursor_offset;
     
-    document_begin_undo_group(self->doc);
+    editor_widget_begin_edit(self);
     document_set_undo_group_selection(self->doc, s_start, s_end);
     
     SyntaxUndoData *data = g_malloc0(sizeof(SyntaxUndoData));
@@ -102,7 +102,7 @@ static void on_ctx_set_syntax(GSimpleAction *action G_GNUC_UNUSED, GVariant *par
     document_push_custom_undo(self->doc, data, execute_syntax_undo, free_syntax_undo);
     
     document_set_redo_group_selection(self->doc, s_start, s_end);
-    document_end_undo_group(self->doc);
+    editor_widget_end_edit(self);
     
     gtk_widget_queue_draw(GTK_WIDGET(self));
 }
@@ -121,7 +121,20 @@ editor_widget_on_undo_redo_progress(double progress, gboolean finished, UndoInfo
             editor_widget_clear_cursors(self);
             EditorCursor *primary = &g_array_index(self->cursors, EditorCursor, 0);
             
-            if (info->has_selection) {
+            if (info->carets && info->carets->len > 0) {
+                /* Multi-caret edit: bring back every caret */
+                size_t doc_len = document_get_length(self->doc);
+                g_array_set_size(self->cursors, 0);
+                for (guint i = 0; i < info->carets->len; i++) {
+                    const UndoCaret *caret = &g_array_index(info->carets, UndoCaret, i);
+                    EditorCursor cur = {0};
+                    cur.cursor_offset = MIN(caret->cursor, doc_len);
+                    cur.selection_anchor = MIN(caret->anchor, doc_len);
+                    cur.target_x = -1;
+                    g_array_append_val(self->cursors, cur);
+                }
+                primary = &g_array_index(self->cursors, EditorCursor, 0);
+            } else if (info->has_selection) {
                 primary->selection_anchor = info->selection_start;
                 primary->cursor_offset = info->selection_end;
             } else if (info->success) {
@@ -1444,7 +1457,7 @@ on_key_pressed(GtkEventControllerKey *controller,
         case GDK_KEY_Return:
         case GDK_KEY_KP_Enter:
              /* Enter key */
-             document_begin_undo_group(self->doc);
+             editor_widget_begin_edit(self);
              /* Sort DESC is default for compare_cursors */
              g_array_sort(self->cursors, compare_cursors_desc);
              for (guint c = 0; c < self->cursors->len; c++) {
@@ -1479,7 +1492,7 @@ on_key_pressed(GtkEventControllerKey *controller,
                  
                  editor_widget_adjust_cursors(self, c, start, end - start, inserted);
              }
-             document_end_undo_group(self->doc);
+             editor_widget_end_edit(self);
              editor_widget_reset_cursor_blink(self);
              scroll_to_cursor(self);
              gtk_widget_queue_draw(GTK_WIDGET(self));
@@ -1504,7 +1517,7 @@ on_key_pressed(GtkEventControllerKey *controller,
                 if (any_selection) {
                     editor_widget_indent_selection(self);
                 } else {
-                    document_begin_undo_group(self->doc);
+                    editor_widget_begin_edit(self);
                     g_array_sort(self->cursors, compare_cursors_desc);
                     
                     char *text_to_insert;
@@ -1530,7 +1543,7 @@ on_key_pressed(GtkEventControllerKey *controller,
                     }
                     
                     if (spaces) g_free(spaces);
-                    document_end_undo_group(self->doc);
+                    editor_widget_end_edit(self);
                 }
             }
             
@@ -1542,7 +1555,7 @@ on_key_pressed(GtkEventControllerKey *controller,
         case GDK_KEY_BackSpace:
              if (state & GDK_CONTROL_MASK) {
                  /* Ctrl+Backspace: Delete Word */
-                 document_begin_undo_group(self->doc);
+                 editor_widget_begin_edit(self);
                  g_array_sort(self->cursors, compare_cursors_desc);
                  for (guint c = 0; c < self->cursors->len; c++) {
                      EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
@@ -1559,7 +1572,7 @@ on_key_pressed(GtkEventControllerKey *controller,
                          }
                      }
                  }
-                 document_end_undo_group(self->doc);
+                 editor_widget_end_edit(self);
                  scroll_to_cursor(self);
              } else {
                  editor_widget_backspace(self);
@@ -1569,7 +1582,7 @@ on_key_pressed(GtkEventControllerKey *controller,
         case GDK_KEY_Delete:
              if (state & GDK_CONTROL_MASK) {
                  /* Ctrl+Delete: Delete Word Next */
-                 document_begin_undo_group(self->doc);
+                 editor_widget_begin_edit(self);
                  g_array_sort(self->cursors, compare_cursors_desc);
                  for (guint c = 0; c < self->cursors->len; c++) {
                      EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
@@ -1586,7 +1599,7 @@ on_key_pressed(GtkEventControllerKey *controller,
                          }
                      }
                  }
-                 document_end_undo_group(self->doc);
+                 editor_widget_end_edit(self);
                  scroll_to_cursor(self);
              } else {
                  editor_widget_delete(self);
@@ -1723,13 +1736,13 @@ on_im_commit(GtkIMContext *context G_GNUC_UNUSED, const char *str, gpointer user
     */
     
     if (!self->typing_undo_group_active) {
-        document_begin_undo_group(self->doc);
+        editor_widget_begin_edit(self);
         self->typing_undo_group_active = TRUE;
     } else {
         if (!is_separator && self->last_char_was_separator) {
             /* Switching from Separator to Word -> New Undo Step */
             document_end_undo_group(self->doc);
-            document_begin_undo_group(self->doc);
+            editor_widget_begin_edit(self);
         }
         /* Else continue current group (Word->Word, Sep->Sep, Word->Sep including trailing spaces) */
     }
@@ -1783,7 +1796,7 @@ on_im_commit(GtkIMContext *context G_GNUC_UNUSED, const char *str, gpointer user
         document_insert(self->doc, start, str, len);
         editor_widget_adjust_cursors(self, c, start, deleted, len);
     }
-    editor_widget_merge_cursors(self);
+    editor_widget_record_carets_after(self); /* The group stays open while typing */
     /* Do NOT allow end undo group here, we keep it open for typing stream */
     // document_end_undo_group(self->doc); 
     

@@ -115,6 +115,8 @@ free_command(gpointer data)
     if (cmd->group_commands) {
         g_list_free_full(cmd->group_commands, free_command);
     }
+    if (cmd->carets_before) g_array_unref(cmd->carets_before);
+    if (cmd->carets_after) g_array_unref(cmd->carets_after);
     g_free(cmd);
 }
 
@@ -668,6 +670,29 @@ undo_stack_set_group_selection_after(UndoStack *stack, size_t start, size_t end)
     }
 }
 
+void
+undo_stack_set_group_carets_before(UndoStack *stack, GArray *carets)
+{
+    UndoCommand *group = stack->current_group;
+    if (!group || group->carets_before || group->group_commands) {
+        g_array_unref(carets);
+        return;
+    }
+    group->carets_before = carets;
+}
+
+void
+undo_stack_set_group_carets_after(UndoStack *stack, GArray *carets)
+{
+    UndoCommand *group = stack->current_group;
+    if (!group || !group->carets_before) {
+        g_array_unref(carets);
+        return;
+    }
+    if (group->carets_after) g_array_unref(group->carets_after);
+    group->carets_after = carets;
+}
+
 static void
 execute_command(UndoStack *stack, UndoCommand *cmd, PieceTable *pt, gboolean undo)
 {
@@ -770,6 +795,7 @@ get_command_info(UndoCommand *cmd, gboolean undo, UndoInfo *info)
             info->length = child_info.length;
             info->is_insert = child_info.is_insert;
         }
+        info->carets = undo ? cmd->carets_before : cmd->carets_after;
         return;
     }
     

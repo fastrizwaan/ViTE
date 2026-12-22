@@ -951,6 +951,18 @@ document_set_redo_group_selection(Document *doc, size_t start, size_t end)
 }
 
 void
+document_set_undo_group_carets(Document *doc, GArray *carets)
+{
+    undo_stack_set_group_carets_before(doc->undo_stack, carets);
+}
+
+void
+document_set_redo_group_carets(Document *doc, GArray *carets)
+{
+    undo_stack_set_group_carets_after(doc->undo_stack, carets);
+}
+
+void
 document_push_custom_undo(Document *doc, void *data, void (*exec_func)(void *, gboolean), void (*free_func)(void *))
 {
     undo_stack_push_custom(doc->undo_stack, data, exec_func, free_func);

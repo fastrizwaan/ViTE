@@ -608,7 +608,7 @@ editor_widget_indent_selection(EditorWidget *self)
         indent_str = g_strdup("\t");
     }
     
-    document_begin_undo_group(self->doc);
+    editor_widget_begin_edit(self);
     
     for (int i = (int)lines->len - 1; i >= 0; i--) {
         size_t line_idx = g_array_index(lines, size_t, i);
@@ -625,7 +625,7 @@ editor_widget_indent_selection(EditorWidget *self)
         }
     }
     
-    document_end_undo_group(self->doc);
+    editor_widget_end_edit(self);
     g_array_free(lines, TRUE);
     g_free(indent_str);
 }
@@ -672,7 +672,7 @@ editor_widget_unindent_selection(EditorWidget *self)
         }
     }
     
-    document_begin_undo_group(self->doc);
+    editor_widget_begin_edit(self);
     
     for (int i = (int)lines->len - 1; i >= 0; i--) {
         size_t line_idx = g_array_index(lines, size_t, i);
@@ -717,7 +717,7 @@ editor_widget_unindent_selection(EditorWidget *self)
         }
     }
     
-    document_end_undo_group(self->doc);
+    editor_widget_end_edit(self);
     g_array_free(lines, TRUE);
 }
 
@@ -726,10 +726,10 @@ editor_widget_backspace(EditorWidget *self)
 {
     if (!self->cursors || self->cursors->len == 0) return;
     
+    editor_widget_begin_edit(self);
+    
     /* Sort cursors descending to avoid index shifting issues */
     g_array_sort(self->cursors, compare_cursors_desc);
-    
-    document_begin_undo_group(self->doc);
     
     /* Save the primary selection state before sorting cursors (which may reorder them). 
        We prioritize saving an active selection range if one exists. */
@@ -790,9 +790,8 @@ editor_widget_backspace(EditorWidget *self)
              }
         }
     }
-    editor_widget_merge_cursors(self);
     
-    document_end_undo_group(self->doc);
+    editor_widget_end_edit(self);
     
     editor_widget_reset_cursor_blink(self);
     scroll_to_cursor(self);
@@ -804,9 +803,8 @@ editor_widget_delete(EditorWidget *self)
 {
     if (!self->cursors || self->cursors->len == 0) return;
     
+    editor_widget_begin_edit(self);
     g_array_sort(self->cursors, compare_cursors_desc);
-    
-    document_begin_undo_group(self->doc);
     
     /* Save Primary Selection State */
     {
@@ -861,9 +859,8 @@ editor_widget_delete(EditorWidget *self)
              }
         }
     }
-    editor_widget_merge_cursors(self);
     
-    document_end_undo_group(self->doc);
+    editor_widget_end_edit(self);
     
     editor_widget_reset_cursor_blink(self);
     scroll_to_cursor(self);
@@ -963,7 +960,7 @@ void editor_widget_change_case(EditorWidget *self, int type)
             text[i] = r;
         }
         
-        document_begin_undo_group(self->doc);
+        editor_widget_begin_edit(self);
         document_delete(self->doc, start, len);
         document_insert(self->doc, start, text, len);
         
@@ -980,7 +977,7 @@ void editor_widget_change_case(EditorWidget *self, int type)
             }
         }
         
-        document_end_undo_group(self->doc);
+        editor_widget_end_edit(self);
         g_free(text);
         
         editor_widget_update_adjustments(self, -1, -1);

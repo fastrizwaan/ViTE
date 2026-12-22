@@ -143,6 +143,9 @@ void document_end_undo_group(Document *doc);
 
 void document_set_undo_group_selection(Document *doc, size_t start, size_t end);
 void document_set_redo_group_selection(Document *doc, size_t start, size_t end);
+/* Take ownership of carets (GArray of UndoCaret) */
+void document_set_undo_group_carets(Document *doc, GArray *carets);
+void document_set_redo_group_carets(Document *doc, GArray *carets);
 
 void document_push_custom_undo(Document *doc, void *data, void (*exec_func)(void *, gboolean), void (*free_func)(void *));
 

@@ -517,7 +517,7 @@ large_copy_response_cb(AdwAlertDialog *dialog, gchar *response, EditorWidget *se
     if (g_strcmp0(response, "copy") == 0) {
         perform_copy_internal(self, total_size);
         if (is_cut) {
-            document_begin_undo_group(self->doc);
+            editor_widget_begin_edit(self);
             if (self->cursors && self->cursors->len > 0) {
                  EditorCursor *primary = &g_array_index(self->cursors, EditorCursor, 0);
                  if (primary->cursor_offset != primary->selection_anchor) {
@@ -525,8 +525,7 @@ large_copy_response_cb(AdwAlertDialog *dialog, gchar *response, EditorWidget *se
                  }
             }
             editor_widget_delete_selection(self);
-            editor_widget_merge_cursors(self);
-            document_end_undo_group(self->doc);
+            editor_widget_end_edit(self);
         }
     } else if (g_strcmp0(response, "internal") == 0) {
         ViteClipboard *clip = vite_clipboard_get_default();
@@ -635,7 +634,7 @@ editor_widget_cut(EditorWidget *self)
              vite_clipboard_persist_to_fd(clip);
         }
         
-        document_begin_undo_group(self->doc);
+        editor_widget_begin_edit(self);
         
         /* Save Selection State */
         if (self->cursors && self->cursors->len > 0) {
@@ -646,9 +645,8 @@ editor_widget_cut(EditorWidget *self)
         }
         
         editor_widget_delete_selection(self);
-        editor_widget_merge_cursors(self);
         
-        document_end_undo_group(self->doc);
+        editor_widget_end_edit(self);
     }
 }
 
@@ -684,7 +682,7 @@ on_paste_text_received(GObject *source_object, GAsyncResult *res, gpointer user_
     
     size_t len = strlen(text);
     if (len > 0) {
-        document_begin_undo_group(self->doc);
+        editor_widget_begin_edit(self);
         
         /* Save Selection State */
         if (self->cursors && self->cursors->len > 0) {
@@ -726,7 +724,7 @@ on_paste_text_received(GObject *source_object, GAsyncResult *res, gpointer user_
             g_free(text);
         }
         
-        document_end_undo_group(self->doc);
+        editor_widget_end_edit(self);
         
         editor_widget_reset_cursor_blink(self);
         editor_widget_update_adjustments(self, -1, -1);
@@ -791,7 +789,7 @@ editor_widget_paste(EditorWidget *self)
 
          /* Paste replaces the selection; keep the delete and the paste in one undo step.
             The streaming paste opens its own (nested) group which stays open until done. */
-         document_begin_undo_group(self->doc);
+         editor_widget_begin_edit(self);
          EditorCursor *primary = &g_array_index(self->cursors, EditorCursor, 0);
          if (primary->cursor_offset != primary->selection_anchor) {
              document_set_undo_group_selection(self->doc, primary->selection_anchor, primary->cursor_offset);

@@ -218,6 +218,9 @@ EditorCursor *editor_widget_get_primary_cursor(EditorWidget *self);
 void editor_widget_clear_cursors(EditorWidget *self);
 void editor_widget_adjust_cursors(EditorWidget *self, guint edited, size_t start, size_t deleted, size_t inserted);
 void editor_widget_merge_cursors(EditorWidget *self);
+void editor_widget_begin_edit(EditorWidget *self);
+void editor_widget_record_carets_after(EditorWidget *self);
+void editor_widget_end_edit(EditorWidget *self);
 void editor_widget_add_cursor(EditorWidget *self, size_t offset);
 
 /* Scrolling */

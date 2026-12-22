@@ -768,6 +768,46 @@ editor_widget_merge_cursors(EditorWidget *self)
     }
 }
 
+static GArray *
+snapshot_carets(EditorWidget *self)
+{
+    GArray *carets = g_array_sized_new(FALSE, FALSE, sizeof(UndoCaret), self->cursors->len);
+    for (guint i = 0; i < self->cursors->len; i++) {
+        EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, i);
+        UndoCaret caret = { cur->selection_anchor, cur->cursor_offset };
+        g_array_append_val(carets, caret);
+    }
+    return carets;
+}
+
+/* Open an undo group that remembers every caret, so undo can bring them all back.
+ * Call before the carets are sorted or moved; pair with editor_widget_end_edit(). */
+void
+editor_widget_begin_edit(EditorWidget *self)
+{
+    document_begin_undo_group(self->doc);
+    /* A single caret keeps the existing selection-based restore */
+    if (self->cursors && self->cursors->len > 1) {
+        document_set_undo_group_carets(self->doc, snapshot_carets(self));
+    }
+}
+
+/* Store the carets redo should restore. Ignored unless begin_edit stored some. */
+void
+editor_widget_record_carets_after(EditorWidget *self)
+{
+    if (!self->cursors) return;
+    editor_widget_merge_cursors(self);
+    document_set_redo_group_carets(self->doc, snapshot_carets(self));
+}
+
+void
+editor_widget_end_edit(EditorWidget *self)
+{
+    editor_widget_record_carets_after(self);
+    document_end_undo_group(self->doc);
+}
+
 int
 compare_cursors_desc(gconstpointer a, gconstpointer b)
 {
