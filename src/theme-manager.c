@@ -631,13 +631,13 @@ parse_token_colors(JsonArray *token_colors, ViteTheme *theme, int *slot_scores_o
             json_object_get_member(rule, "scope") : NULL;
         if (!scope_node) continue;
 
-        GPtrArray *scopes = g_ptr_array_new();
+        GPtrArray *scopes = g_ptr_array_new_with_free_func(g_free);
         if (JSON_NODE_HOLDS_ARRAY(scope_node)) {
             JsonArray *arr = json_node_get_array(scope_node);
             guint sn = json_array_get_length(arr);
             for (guint si = 0; si < sn; si++) {
                 const char *s = json_array_get_string_element(arr, si);
-                if (s) g_ptr_array_add(scopes, (gpointer)s);
+                if (s) g_ptr_array_add(scopes, g_strdup(s));
             }
         } else if (JSON_NODE_HOLDS_VALUE(scope_node)) {
             const char *s = json_node_get_string(scope_node);
@@ -713,7 +713,9 @@ clean_json_string(const char *input)
                 }
             }
         }
-        if (input[i] == '"' && (i == 0 || input[i-1] != '\\' || (i > 1 && input[i-2] == '\\'))) {
+        if (in_string && input[i] == '\\' && i + 1 < len) {
+            out[j++] = input[i++]; /* escaped character: copied below */
+        } else if (input[i] == '"') {
             in_string = !in_string;
         }
         out[j++] = input[i];
@@ -761,23 +763,23 @@ load_theme_from_json(const char *path)
     g_free(cleaned_json);
 
     JsonNode *root = json_parser_get_root(parser);
-    if (!JSON_NODE_HOLDS_OBJECT(root)) {
+    if (!root || !JSON_NODE_HOLDS_OBJECT(root)) {
         g_object_unref(parser);
         return NULL;
     }
 
     JsonObject *obj = json_node_get_object(root);
-    const char *name = json_object_get_string_safe(obj, "name");
+    char *name = g_strdup(json_object_get_string_safe(obj, "name"));
     if (!name) {
         /* Derive name from filename */
         char *basename = g_path_get_basename(path);
         char *dotpos = strrchr(basename, '.');
         if (dotpos) *dotpos = '\0';
-        name = basename; /* will be duped below */
+        name = basename;
     }
 
     ViteTheme *theme = g_new0(ViteTheme, 1);
-    theme->name = g_strdup(name);
+    theme->name = name;
     theme->file_path = g_strdup(path);
 
     /* Start with defaults based on whether we detect dark from name */
@@ -889,11 +891,9 @@ load_theme_from_yaml(const char *path)
                     state = 2;
                 } else {
                     state = 3;
-                    strncpy(current_lang_str, trimmed, sizeof(current_lang_str)-1);
                     /* convert "C/C++" from yaml to "c" etc. if needed */
-                    if (g_ascii_strcasecmp(trimmed, "python") == 0) strcpy(current_lang_str, "python");
-                    else if (g_ascii_strcasecmp(trimmed, "c/c++") == 0 || g_ascii_strcasecmp(trimmed, "c") == 0) strcpy(current_lang_str, "c");
-                    else strcpy(current_lang_str, trimmed);
+                    if (g_ascii_strcasecmp(trimmed, "c/c++") == 0 || g_ascii_strcasecmp(trimmed, "c") == 0) g_strlcpy(current_lang_str, "c", sizeof(current_lang_str));
+                    else g_strlcpy(current_lang_str, trimmed, sizeof(current_lang_str));
 
                     current_lang = detect_language_from_scope(current_lang_str);
                 }
@@ -911,13 +911,14 @@ load_theme_from_yaml(const char *path)
             /* remove quotes from val */
             if (val[0] == '"' || val[0] == '\'') {
                 val++;
-                if (val[strlen(val)-1] == '"' || val[strlen(val)-1] == '\'') {
+                if (val[0] && (val[strlen(val)-1] == '"' || val[strlen(val)-1] == '\'')) {
                     val[strlen(val)-1] = '\0';
                 }
             }
             
             if (state == 0) {
                 if (g_strcmp0(key, "name") == 0) {
+                    g_free(theme->name);
                     theme->name = g_strdup(val);
                 } else if (g_strcmp0(key, "is_dark") == 0) {
                     if (g_strcmp0(val, "true") == 0) {

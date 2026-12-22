@@ -2,6 +2,8 @@
 #include <gtk/gtk.h>
 #include "editor-minimap.h"
 #include "syntax-internal.h"
+#include "popover-utils.h"
+#include <glib/gi18n.h>
 #include <string.h>
 #include <math.h>
 
@@ -66,7 +68,7 @@ static void free_syntax_undo(void *ptr) {
 static void on_ctx_set_syntax(GSimpleAction *action G_GNUC_UNUSED, GVariant *param, gpointer user_data) {
     EditorWidget *self = EDITOR_WIDGET(user_data);
     const char *lang = g_variant_get_string(param, NULL);
-    if (!lang || !self->syntax_ctx || !self->cursors || !self->doc) return;
+    if (!lang || !self->syntax_ctx || !editor_widget_can_edit(self)) return;
     
     EditorCursor *primary = editor_widget_get_primary_cursor(self);
     size_t s_start = primary->selection_anchor;
@@ -182,8 +184,14 @@ editor_widget_on_undo_redo_progress(double progress, gboolean finished, UndoInfo
 void
 editor_widget_on_change_case_progress(int processed, int total, gboolean finished, gpointer user_data)
 {
+    EditorWidget *self = EDITOR_WIDGET(user_data);
+    if (finished) self->change_case_task = NULL;
+    if (processed < 0) {
+        editor_widget_show_error(self, _("Change Case Failed"), _("The document was not changed."));
+        processed = 0;
+    }
     double progress = (total > 0) ? (double)processed / (double)total : 1.0;
-    editor_widget_on_undo_redo_progress(progress, finished, NULL, user_data);
+    editor_widget_on_undo_redo_progress(progress, finished, NULL, self);
 }
 
 
@@ -431,6 +439,7 @@ static void right_click(GtkGestureClick *gesture G_GNUC_UNUSED,
 
     /* Insert Action Group */
     gtk_widget_insert_action_group(popover, "ctx", G_ACTION_GROUP(group));
+    popover_destroy_on_close(GTK_POPOVER(popover));
     gtk_popover_popup(GTK_POPOVER(popover));
 
     g_object_unref(menu);
@@ -639,7 +648,7 @@ on_click_pressed(GtkGestureClick *gesture, int n_press, double x, double y, gpoi
         gboolean is_newline = FALSE;
         if (off < total) {
             char *ctext = document_get_text_range(self->doc, off, 1);
-            if (ctext && ctext[0] == '\n') is_newline = TRUE;
+            if (ctext && (ctext[0] == '\n' || ctext[0] == '\r')) is_newline = TRUE;
             g_free(ctext);
         }
         
@@ -655,10 +664,10 @@ on_click_pressed(GtkGestureClick *gesture, int n_press, double x, double y, gpoi
                     break;
                 }
             }
-            size_t sel_end = off + 1;
-            if (off + 1 < total) {
+            size_t sel_end = utf8_next_grapheme(self, off); /* CRLF is one grapheme */
+            if (sel_end < total) {
                 size_t next_line_start, next_line_end;
-                find_line_at_offset(self->doc, off + 1, &next_line_start, &next_line_end);
+                find_line_at_offset(self->doc, sel_end, &next_line_start, &next_line_end);
                 sel_end = next_line_end;
             }
             primary->selection_anchor = sel_end;
@@ -883,6 +892,7 @@ on_drag_begin(GtkGestureDrag *gesture, double x, double y, gpointer user_data)
        don't process drag_begin as it would interfere with the selection */
     if (self->multi_click_selection) {
         self->is_dragging_selection = TRUE;  /* Treat as selecting within multi-click */
+        self->is_drag_gesture_active = TRUE;
         return;
     }
     
@@ -1072,7 +1082,7 @@ on_drag_update(GtkGestureDrag *gesture, double offset_x, double offset_y, gpoint
 void
 editor_widget_drag_drop_finish(EditorWidget *self, size_t drop_off)
 {
-    if (drop_off == (size_t)-1 || !self->doc) return;
+    if (drop_off == (size_t)-1 || !editor_widget_can_edit(self)) return;
 
     EditorCursor *primary = editor_widget_get_primary_cursor(self);
     size_t sel_start = MIN(primary->cursor_offset, primary->selection_anchor);
@@ -1258,7 +1268,7 @@ on_key_pressed(GtkEventControllerKey *controller,
     if (!self->doc) return FALSE;
     
     /* Block all editing if undo/redo is in progress */
-    if (self->undo_redo_task) {
+    if (document_is_busy(self->doc)) {
         /* Allow Ctrl+Z and Ctrl+Y to be handled (they check the task themselves) */
         if ((keyval == GDK_KEY_z || keyval == GDK_KEY_Z || keyval == GDK_KEY_y || keyval == GDK_KEY_Y) && (state & GDK_CONTROL_MASK)) {
             /* Let it through */
@@ -1287,6 +1297,9 @@ on_key_pressed(GtkEventControllerKey *controller,
         return TRUE;
     }
     
+    /* With Caps Lock on, Ctrl+Z must not turn into redo and Ctrl+C must still copy */
+    if ((state & GDK_CONTROL_MASK) && !(state & GDK_SHIFT_MASK)) keyval = gdk_keyval_to_lower(keyval);
+
     switch (keyval) {
         case GDK_KEY_Escape:
             /* standard Reset: remove all extra cursors */
@@ -1459,6 +1472,7 @@ on_key_pressed(GtkEventControllerKey *controller,
         case GDK_KEY_KP_Enter:
              /* Enter key */
              editor_widget_begin_edit(self);
+             editor_widget_delete_visible_selection(self);
              /* Sort DESC is default for compare_cursors */
              g_array_sort(self->cursors, compare_cursors_desc);
              for (guint c = 0; c < self->cursors->len; c++) {
@@ -1709,7 +1723,7 @@ static void
 on_im_commit(GtkIMContext *context G_GNUC_UNUSED, const char *str, gpointer user_data)
 {
     EditorWidget *self = EDITOR_WIDGET(user_data);
-    if (!self->doc || !self->cursors) return;
+    if (!editor_widget_can_edit(self)) return;
     
     size_t len = strlen(str);
     if (len == 0) return;
@@ -1760,6 +1774,7 @@ on_im_commit(GtkIMContext *context G_GNUC_UNUSED, const char *str, gpointer user
 
     /* Basic multi-cursor insert logic for IM commit */
     /* Often IM input implies single cursor, but if we have multiple, we insert at all */
+    editor_widget_delete_visible_selection(self);
     g_array_sort(self->cursors, compare_cursors_desc);
     
     for (guint c = 0; c < self->cursors->len; c++) {

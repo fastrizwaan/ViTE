@@ -173,7 +173,8 @@ syntax_scan_step(gpointer user_data)
         size_t len = document_iter_next_line(&iter, buf, SCAN_BUF_SIZE);
         size_t orig_len = len;
         
-        buf[MIN(len, SCAN_BUF_SIZE)] = '\0';
+        len = MIN(len, SCAN_BUF_SIZE);
+        buf[len] = '\0';
         
         while (len > 0 && (buf[len-1] == '\n' || buf[len-1] == '\r')) len--;
         buf[len] = '\0';
@@ -319,6 +320,27 @@ on_fold_rebuild_timeout(gpointer user_data)
     return G_SOURCE_REMOVE;
 }
 
+/* Keep the filter result usable until the find bar has filtered again */
+static void
+shift_filtered_lines(EditorWidget *self, size_t start_line, int line_delta)
+{
+    CompactMatches *lines = self->filtered_lines;
+    if (!lines || !lines->data) return;
+
+    size_t total = document_get_line_count(self->doc);
+    size_t removed_end = line_delta < 0 ? start_line + (size_t)(-(int64_t)line_delta) : start_line;
+    size_t kept = 0;
+    for (size_t i = 0; i < lines->count; i++) {
+        size_t line = lines->data[i];
+        if (line > start_line) {
+            if (line <= removed_end) continue;
+            line = (size_t)((int64_t)line + line_delta);
+        }
+        if (line < total) lines->data[kept++] = line;
+    }
+    lines->count = kept;
+}
+
 static void
 on_document_update(Document *doc G_GNUC_UNUSED, size_t start_line, int line_delta, gpointer user_data)
 {
@@ -343,6 +365,7 @@ on_document_update(Document *doc G_GNUC_UNUSED, size_t start_line, int line_delt
     }
 
     if (line_delta != 0) {
+        shift_filtered_lines(self, start_line, line_delta);
         shift_collapsed_folds(self, start_line, line_delta);
         
         /* Synchronously update visible lines array length so renderer doesn't crash */
@@ -414,18 +437,50 @@ cursor_blink_tick_callback(GtkWidget *widget, GdkFrameClock *frame_clock, gpoint
 }
 
 static void
+set_adjustment(EditorWidget *self, GtkAdjustment **slot, GtkAdjustment *adjustment)
+{
+    if (*slot == adjustment) return;
+    if (*slot) {
+        g_signal_handlers_disconnect_by_data(*slot, self);
+        g_object_unref(*slot);
+    }
+    *slot = adjustment ? g_object_ref(adjustment) : NULL;
+    if (adjustment) {
+        g_signal_connect_swapped(adjustment, "value-changed", G_CALLBACK(gtk_widget_queue_draw), self);
+    }
+}
+
+static void
 editor_widget_dispose(GObject *object)
 {
     EditorWidget *self = EDITOR_WIDGET(object);
 
-    if (self->hadjustment) { g_object_unref(self->hadjustment); self->hadjustment = NULL; }
-    if (self->vadjustment) { g_object_unref(self->vadjustment); self->vadjustment = NULL; }
+    GtkWidget *child; /* context menus */
+    while ((child = gtk_widget_get_first_child(GTK_WIDGET(self)))) gtk_widget_unparent(child);
+
+    set_adjustment(self, &self->hadjustment, NULL);
+    set_adjustment(self, &self->vadjustment, NULL);
     
     /* Cancel all pending timer/idle sources FIRST to prevent UAF callbacks */
     if (self->autoscroll_timer_id) {
         g_source_remove(self->autoscroll_timer_id);
         self->autoscroll_timer_id = 0;
     }
+    if (self->fold_rebuild_idle_id) {
+        g_source_remove(self->fold_rebuild_idle_id);
+        self->fold_rebuild_idle_id = 0;
+    }
+    if (self->undo_redo_task) {
+        document_undo_redo_cancel(self->undo_redo_task);
+        self->undo_redo_task = NULL;
+    }
+    if (self->change_case_task) {
+        document_change_case_streaming_cancel(self->change_case_task);
+        self->change_case_task = NULL;
+    }
+    editor_widget_finish_typing_undo_group(self);
+    g_clear_object(&self->drag_ghost_layout);
+    self->active_search = NULL;
     if (self->idle_resize_id) {
         g_source_remove(self->idle_resize_id);
         self->idle_resize_id = 0;
@@ -493,8 +548,15 @@ editor_widget_dispose(GObject *object)
         self->filter_regex_pattern = NULL;
     }
     
-    if (self->interface_settings) { g_object_unref(self->interface_settings); self->interface_settings = NULL; }
-    if (self->im_context) { g_object_unref(self->im_context); self->im_context = NULL; }
+    if (self->interface_settings) {
+        g_signal_handlers_disconnect_by_data(self->interface_settings, self);
+        g_clear_object(&self->interface_settings);
+    }
+    if (self->im_context) {
+        g_signal_handlers_disconnect_by_data(self->im_context, self);
+        gtk_im_context_set_client_widget(self->im_context, NULL);
+        g_clear_object(&self->im_context);
+    }
     
     if (self->font_desc) {
         pango_font_description_free(self->font_desc);
@@ -566,19 +628,11 @@ editor_widget_set_property (GObject      *object,
     EditorWidget *self = EDITOR_WIDGET(object);
     switch (prop_id) {
         case PROP_HADJUSTMENT:
-            if (self->hadjustment) g_object_unref(self->hadjustment);
-            self->hadjustment = g_value_dup_object(value);
-            if (self->hadjustment)
-                g_signal_connect_swapped(self->hadjustment, "value-changed", G_CALLBACK(gtk_widget_queue_draw), self);
+            set_adjustment(self, &self->hadjustment, g_value_get_object(value));
             break;
         case PROP_VADJUSTMENT:
-            if (self->vadjustment) g_object_unref(self->vadjustment);
-            self->vadjustment = g_value_dup_object(value);
-            if (self->vadjustment) {
-                 g_signal_connect_swapped(self->vadjustment, "value-changed", G_CALLBACK(gtk_widget_queue_draw), self);
-                 /* Update adjustments (with current size) */
-    editor_widget_update_adjustments(self, -1, -1);
-            }
+            set_adjustment(self, &self->vadjustment, g_value_get_object(value));
+            if (self->vadjustment) editor_widget_update_adjustments(self, -1, -1);
             break;
         case PROP_HSCROLL_POLICY:
             self->hscroll_policy = g_value_get_enum(value);
@@ -865,7 +919,8 @@ editor_widget_ensure_syntax_state_up_to(EditorWidget *self, size_t target_line)
         size_t orig_len = len;
         
         /* If line was longer than buffer, it's truncated. */
-        buf[MIN(len, SCAN_BUF_SIZE)] = '\0';
+        len = MIN(len, SCAN_BUF_SIZE);
+        buf[len] = '\0';
         
         /* Strip newline chars for the scanner (it expects clean line) */
         while (len > 0 && (buf[len-1] == '\n' || buf[len-1] == '\r')) {

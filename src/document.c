@@ -8,7 +8,6 @@
 #include <errno.h>
 #include <sys/stat.h>
 
-#include "vite-clipboard.h"
 #include "resource-check.h"
 #include <ctype.h>
 #include <sys/statvfs.h>
@@ -77,7 +76,7 @@ struct _Document {
     
     /* Modification State */
     /* Modification State Listeners */
-    void *saved_command; /* Pointer to the undo command representing the saved state */
+    uint64_t saved_serial; /* undo_stack_state_serial() at the last save */
     gboolean is_modified;
     GList *mod_callbacks; /* List of struct { func, user_data } */
 
@@ -96,6 +95,7 @@ struct _Document {
     GDateTime *last_mtime;
     GList *ext_mod_callbacks; /* List of struct { func, user_data } */
 
+    int busy; /* running tasks that rewrite the document, see document_is_busy() */
     int ref_count;
 };
 
@@ -124,6 +124,72 @@ typedef struct {
     void *user_data;
 } EditCallbackNode;
 
+/* An unlinked temp file in the cache directory, or -1 */
+static int
+create_temp_file(const char *prefix)
+{
+    char *path = g_strdup_printf("%s/%s_XXXXXX", document_temp_dir(), prefix);
+    int fd = mkstemp(path);
+    if (fd >= 0) unlink(path);
+    else g_warning("Failed to create temp file: %s", strerror(errno));
+    g_free(path);
+    return fd;
+}
+
+/* Copies the document content, byte for byte, to an unlinked temp file */
+typedef struct {
+    int fd;
+    PieceTableIter iter;
+    size_t written;
+    gboolean failed;
+} SnapshotWriter;
+
+static gboolean
+snapshot_begin(SnapshotWriter *w, Document *doc)
+{
+    memset(w, 0, sizeof *w);
+    w->fd = create_temp_file("vite_snapshot");
+    if (w->fd < 0) return FALSE;
+    piece_table_iter_init(doc->pt, &w->iter);
+    return TRUE;
+}
+
+/* Returns TRUE when done (see failed) */
+static gboolean
+snapshot_step(SnapshotWriter *w, gint64 budget_us)
+{
+    gint64 start_time = g_get_monotonic_time();
+    const char *chunk;
+    size_t len;
+    while ((chunk = piece_table_iter_get_chunk(&w->iter, &len)) != NULL) {
+        ssize_t n = write(w->fd, chunk, MIN(len, (size_t)1024 * 1024));
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) {
+            g_warning("Failed to write snapshot: %s", strerror(errno));
+            w->failed = TRUE;
+            return TRUE;
+        }
+        piece_table_iter_advance(&w->iter, (size_t)n);
+        w->written += (size_t)n;
+        if (g_get_monotonic_time() - start_time > budget_us) return FALSE;
+    }
+    return TRUE;
+}
+
+/* Returns the FD (owned by the caller) or -1 */
+static int
+document_snapshot_to_fd(Document *doc)
+{
+    SnapshotWriter w;
+    if (!snapshot_begin(&w, doc)) return -1;
+    while (!snapshot_step(&w, G_MAXINT64)) {}
+    if (w.failed) {
+        close(w.fd);
+        return -1;
+    }
+    return w.fd;
+}
+
 static void
 document_set_last_mtime_from_info(Document *doc, GFileInfo *info)
 {
@@ -140,16 +206,15 @@ document_set_last_mtime_from_info(Document *doc, GFileInfo *info)
     doc->last_mtime = g_date_time_ref(mtime);
 }
 
-/* Modified = the undo stack top differs from the command recorded at save time.
- * If undo history had to be dropped (undo log full), that comparison is meaningless
- * (an empty stack would match a NULL saved_command), so the document stays modified
- * until it is saved or reloaded. */
+/* Modified = the undo stack top differs from the state recorded at save time.
+ * If undo history had to be dropped (undo log full), that comparison is meaningless,
+ * so the document stays modified until it is saved or reloaded. */
 static gboolean
 document_compute_modified(Document *doc)
 {
     if (!doc->undo_stack) return FALSE;
     if (doc->undo_stack->history_discarded) return TRUE;
-    return undo_stack_peek(doc->undo_stack) != doc->saved_command;
+    return undo_stack_state_serial(doc->undo_stack) != doc->saved_serial;
 }
 
 static void
@@ -207,6 +272,27 @@ document_ref(Document *doc)
     return doc;
 }
 
+/* A task that rewrites the document in steps holds a reference and blocks editing */
+Document *
+document_begin_task(Document *doc)
+{
+    doc->busy++;
+    return document_ref(doc);
+}
+
+void
+document_end_task(Document *doc)
+{
+    doc->busy--;
+    document_free(doc);
+}
+
+gboolean
+document_is_busy(Document *doc)
+{
+    return doc && doc->busy > 0;
+}
+
 void
 document_free(Document *doc)
 {
@@ -216,8 +302,6 @@ document_free(Document *doc)
         return;
     }
 
-    /* Invalidate any clipboard references to this document */
-    vite_clipboard_invalidate_for_document(vite_clipboard_get_default(), doc);
 
     if (doc->file_monitor) {
         g_file_monitor_cancel(doc->file_monitor);
@@ -514,32 +598,6 @@ document_delete_streaming(Document *doc, size_t offset, size_t len)
     document_emit_update(doc, start_line, line_delta);
 }
 
-void
-document_insert_from_fd(Document *doc, size_t offset, int fd, size_t len)
-{
-    if (!doc || len == 0) return;
-
-    size_t start_line = piece_table_get_line_of_offset(doc->pt, offset);
-    size_t old_lines = piece_table_get_line_count(doc->pt);
-
-    /* Record Undo */
-    if (doc->undo_stack) {
-        undo_stack_push_insert_from_fd(doc->undo_stack, offset, fd, len);
-    }
-
-    /* Perform Insertion */
-    piece_table_insert_from_fd_range(doc->pt, offset, fd, 0, len);
-
-    size_t new_lines = piece_table_get_line_count(doc->pt);
-    int line_delta = (int)new_lines - (int)old_lines;
-
-    /* Update state. The update callback (not only content callbacks) must fire so
-       the editor shifts its syntax cache/folds and rebuilds the visible-lines array. */
-    check_modification_state(doc);
-    document_emit_edit(doc, offset, (int64_t)len);
-    document_emit_update(doc, start_line, line_delta);
-}
-
 /* Async Insert from FD */
 struct _DocumentInsertFromFdTask {
     Document *doc;
@@ -550,12 +608,53 @@ struct _DocumentInsertFromFdTask {
     gpointer user_data;
     guint idle_id;
     UndoInsertFdTask *undo_task;
+    uint64_t start_change_count;
 };
+
+static void
+insert_fd_and_notify(Document *doc, size_t offset, int fd, size_t len)
+{
+    size_t start_line = piece_table_get_line_of_offset(doc->pt, offset);
+    size_t old_lines = piece_table_get_line_count(doc->pt);
+    size_t old_len = piece_table_get_length(doc->pt);
+
+    piece_table_insert_from_fd_range(doc->pt, offset, fd, 0, len);
+    
+    size_t inserted = piece_table_get_length(doc->pt) - old_len;
+    if (inserted != len) {
+        /* The undo command does not match what was inserted */
+        undo_stack_discard_history(doc->undo_stack, "the pasted text could not be read completely");
+    }
+    int line_delta = (int)piece_table_get_line_count(doc->pt) - (int)old_lines;
+
+    /* The update callback (not only content callbacks) must fire so the editor
+       shifts its syntax cache/folds and rebuilds the visible-lines array. */
+    check_modification_state(doc);
+    if (inserted > 0) document_emit_edit(doc, offset, (int64_t)inserted);
+    document_emit_update(doc, start_line, line_delta);
+}
+
+void
+document_insert_from_fd(Document *doc, size_t offset, int fd, size_t len)
+{
+    if (!doc || len == 0) return;
+    undo_stack_push_insert_from_fd(doc->undo_stack, offset, fd, len);
+    insert_fd_and_notify(doc, offset, fd, len);
+}
 
 static gboolean
 document_insert_from_fd_idle_step(gpointer user_data)
 {
     DocumentInsertFromFdTask *task = user_data;
+    
+    if (task->doc->pt->change_count != task->start_change_count) {
+        /* The offset is stale */
+        g_warning("Paste aborted: Document modified concurrently.");
+        if (task->callback) task->callback(1.0, TRUE, task->user_data);
+        task->idle_id = 0;
+        document_insert_from_fd_cancel(task);
+        return G_SOURCE_REMOVE;
+    }
     
     if (task->undo_task) {
         double progress = 0;
@@ -569,20 +668,12 @@ document_insert_from_fd_idle_step(gpointer user_data)
     }
     
     /* Undo log is ready. Perform the fast in-memory insertion */
-    size_t old_lines = piece_table_get_line_count(task->doc->pt);
-    piece_table_insert_from_fd_range(task->doc->pt, task->offset, task->fd, 0, task->len);
-    size_t new_lines = piece_table_get_line_count(task->doc->pt);
-    int line_delta = (int)new_lines - (int)old_lines;
-    size_t start_line = piece_table_get_line_of_offset(task->doc->pt, task->offset);
-    
-    check_modification_state(task->doc);
-    document_emit_edit(task->doc, task->offset, (int64_t)task->len);
-    document_emit_update(task->doc, start_line, line_delta);
+    insert_fd_and_notify(task->doc, task->offset, task->fd, task->len);
     
     if (task->callback) task->callback(1.0, TRUE, task->user_data);
     
     task->idle_id = 0;
-    g_free(task);
+    document_insert_from_fd_cancel(task);
     return G_SOURCE_REMOVE;
 }
 
@@ -592,7 +683,8 @@ document_insert_from_fd_async(Document *doc, size_t offset, int fd, size_t len, 
     if (!doc || len == 0) return NULL;
     
     DocumentInsertFromFdTask *task = g_new0(DocumentInsertFromFdTask, 1);
-    task->doc = doc;
+    task->doc = document_begin_task(doc);
+    task->start_change_count = doc->pt->change_count;
     task->offset = offset;
     task->fd = fd;
     task->len = len;
@@ -613,40 +705,39 @@ document_insert_from_fd_cancel(DocumentInsertFromFdTask *task)
     if (!task) return;
     if (task->idle_id) g_source_remove(task->idle_id);
     if (task->undo_task) undo_stack_push_insert_from_fd_cancel(task->undo_task);
+    document_end_task(task->doc);
     g_free(task);
+}
+
+/* Empty the document. undo_fd: snapshot of the content (ownership is taken), or -1
+ * if there is none, in which case the text is recorded in the undo log. */
+static void
+delete_entire_with_snapshot(Document *doc, int undo_fd)
+{
+    size_t total = piece_table_get_length(doc->pt);
+    if (undo_fd < 0) {
+        document_delete_streaming(doc, 0, total);
+        return;
+    }
+    
+    /* Undo restores from the snapshot, redo has no fd (empty doc) */
+    undo_stack_push_restore_fd(doc->undo_stack, undo_fd, -1);
+    
+    int line_delta = 1 - (int)piece_table_get_line_count(doc->pt);
+    piece_table_replace_all(doc->pt, "", 0, 0);
+    
+    check_modification_state(doc);
+    document_emit_edit(doc, 0, -(int64_t)total);
+    document_emit_update(doc, 0, line_delta);
 }
 
 void
 document_delete_entire(Document *doc)
 {
-    if (!doc || !doc->pt) return;
+    if (!doc || !doc->pt || piece_table_get_length(doc->pt) == 0) return;
     
-    size_t total = piece_table_get_length(doc->pt);
-    if (total == 0) return;
-    
-    /* Snapshot-based delete: save current state to file, then clear.
-     * This is O(file_size) I/O but O(1) RAM — much better than streaming
-     * the entire file through the undo log for very large files. */
-    int undo_fd = document_snapshot_to_fd(doc);
-    
-    if (undo_fd < 0) {
-        /* Fallback to streaming if snapshot fails */
-        document_delete_streaming(doc, 0, total);
-        return;
-    }
-    
-    /* Push undo command: undo restores from snapshot, redo has no fd (empty doc) */
-    undo_stack_push_restore_fd(doc->undo_stack, undo_fd, -1);
-    
-    /* Clear the piece table */
-    size_t old_lines = piece_table_get_line_count(doc->pt);
-    piece_table_replace_all(doc->pt, "", 0, 0);
-    size_t new_lines = piece_table_get_line_count(doc->pt);
-    int line_delta = (int)new_lines - (int)old_lines;
-    
-    check_modification_state(doc);
-    document_emit_edit(doc, 0, -(int64_t)total);
-    document_emit_update(doc, 0, line_delta);
+    /* Snapshot-based delete: O(file_size) I/O but O(1) RAM */
+    delete_entire_with_snapshot(doc, document_snapshot_to_fd(doc));
 }
 
 /* Async Delete Entire */
@@ -655,96 +746,52 @@ struct _DocumentDeleteEntireTask {
     DocumentDeleteEntireProgressCallback callback;
     gpointer user_data;
     guint idle_id;
-    DocumentSaveTask *save_task;
-    char *snapshot_path;
+    SnapshotWriter snapshot;
+    size_t total;
+    uint64_t start_change_count;
 };
 
 static gboolean
 document_delete_entire_idle_step(gpointer user_data)
 {
     DocumentDeleteEntireTask *task = user_data;
+    Document *doc = task->doc;
     
-    if (task->save_task) {
-        double progress = 0;
-        if (!document_save_async_step(task->save_task, 10000, &progress)) {
-            if (task->callback) task->callback(progress, FALSE, task->user_data);
+    if (doc->pt->change_count == task->start_change_count) {
+        if (task->snapshot.fd >= 0 && !snapshot_step(&task->snapshot, 10000)) {
+            if (task->callback) task->callback((double)task->snapshot.written / task->total, FALSE, task->user_data);
             return G_SOURCE_CONTINUE;
         }
-        
-        GError *err = NULL;
-        document_save_async_finish(task->save_task, &err);
-        task->save_task = NULL;
-        
-        if (err) {
-            g_warning("Snapshot failed: %s", err->message);
-            g_error_free(err);
-            
-            // Fallback to streaming if snapshot fails
-            size_t total = piece_table_get_length(task->doc->pt);
-            document_delete_streaming(task->doc, 0, total);
-            
-            if (task->callback) task->callback(1.0, TRUE, task->user_data);
-            g_free(task->snapshot_path);
-            g_free(task);
-            return G_SOURCE_REMOVE;
+        int fd = task->snapshot.fd;
+        task->snapshot.fd = -1;
+        if (fd >= 0 && task->snapshot.failed) {
+            close(fd);
+            fd = -1;
         }
-    }
-    
-    size_t total = piece_table_get_length(task->doc->pt);
-    
-    int undo_fd = open(task->snapshot_path, O_RDONLY);
-    unlink(task->snapshot_path);
-    
-    if (undo_fd >= 0) {
-        undo_stack_push_restore_fd(task->doc->undo_stack, undo_fd, -1);
+        delete_entire_with_snapshot(doc, fd);
     } else {
-        undo_stack_discard_history(task->doc->undo_stack, "failed to open the snapshot for delete-all");
+        g_warning("Delete aborted: Document modified concurrently.");
     }
-    
-    /* Clear the piece table */
-    size_t old_lines = piece_table_get_line_count(task->doc->pt);
-    piece_table_replace_all(task->doc->pt, "", 0, 0);
-    size_t new_lines = piece_table_get_line_count(task->doc->pt);
-    int line_delta = (int)new_lines - (int)old_lines;
-    
-    check_modification_state(task->doc);
-    document_emit_edit(task->doc, 0, -(int64_t)total);
-    document_emit_update(task->doc, 0, line_delta);
     
     if (task->callback) task->callback(1.0, TRUE, task->user_data);
     
-    g_free(task->snapshot_path);
-    g_free(task);
+    task->idle_id = 0;
+    document_delete_entire_cancel(task);
     return G_SOURCE_REMOVE;
 }
 
 DocumentDeleteEntireTask *
 document_delete_entire_async(Document *doc, DocumentDeleteEntireProgressCallback cb, gpointer user_data)
 {
-    if (!doc || !doc->pt) return NULL;
-    
-    size_t total = piece_table_get_length(doc->pt);
-    if (total == 0) return NULL;
+    if (!doc || !doc->pt || piece_table_get_length(doc->pt) == 0) return NULL;
     
     DocumentDeleteEntireTask *task = g_new0(DocumentDeleteEntireTask, 1);
-    task->doc = doc;
+    task->doc = document_begin_task(doc);
     task->callback = cb;
     task->user_data = user_data;
-    
-    char template[] = "vite-snapshot-XXXXXX";
-    /* Snapshot of the whole document: keep it off /tmp, which is often tmpfs (RAM). */
-    char *temp_dir = g_strdup(resource_get_vite_cache_dir());
-    g_mkdir_with_parents(temp_dir, 0700);
-    char *full_template = g_build_filename(temp_dir, template, NULL);
-    int fd = mkstemp(full_template);
-    g_free(temp_dir);
-    if (fd != -1) {
-        close(fd);
-        task->snapshot_path = full_template;
-        task->save_task = document_save_async_start(doc, task->snapshot_path);
-    } else {
-        g_free(full_template);
-    }
+    task->total = piece_table_get_length(doc->pt);
+    task->start_change_count = doc->pt->change_count;
+    snapshot_begin(&task->snapshot, doc);
     
     task->idle_id = g_idle_add(document_delete_entire_idle_step, task);
     return task;
@@ -755,8 +802,8 @@ document_delete_entire_cancel(DocumentDeleteEntireTask *task)
 {
     if (!task) return;
     if (task->idle_id) g_source_remove(task->idle_id);
-    if (task->save_task) document_save_async_cancel(task->save_task);
-    g_free(task->snapshot_path);
+    if (task->snapshot.fd >= 0) close(task->snapshot.fd);
+    document_end_task(task->doc);
     g_free(task);
 }
 
@@ -969,23 +1016,11 @@ document_push_custom_undo(Document *doc, void *data, void (*exec_func)(void *, g
 }
 
 
-void
-document_clear_undo_redo(Document *doc)
-{
-    if (!doc) return;
-    if (doc->undo_stack) {
-        undo_stack_free(doc->undo_stack);
-    }
-    doc->undo_stack = undo_stack_new();
-    doc->saved_command = undo_stack_peek(doc->undo_stack);
-    check_modification_state(doc);
-}
-
 /* Async Undo/Redo Implementation */
 
 struct _UndoRedoTask {
     Document *doc;
-    UndoCommand *cmd;
+    size_t start_lines; /* line count before the operation */
     gboolean is_undo;
     UndoRedoProgressCallback callback;
     gpointer user_data;
@@ -1013,6 +1048,7 @@ undo_redo_task_free(UndoRedoTask *task)
         undo_executor_finish(task->exec);
     }
     
+    document_end_task(task->doc);
     g_free(task);
 }
 
@@ -1054,11 +1090,10 @@ undo_redo_idle_step(gpointer user_data)
         }
         
         check_modification_state(doc);
-        document_emit_update(doc, 0, 0);
+        document_emit_update(doc, 0, (int)piece_table_get_line_count(doc->pt) - (int)task->start_lines);
         operation_done = TRUE;
     } else if (task->exec) {
         double progress = 0;
-        size_t old_lines = piece_table_get_line_count(doc->pt);
         
         if (undo_executor_step(task->exec, 10000, &progress)) {
             if (task->callback) {
@@ -1072,7 +1107,7 @@ undo_redo_idle_step(gpointer user_data)
         
         if (info.success) {
             size_t new_lines = piece_table_get_line_count(doc->pt);
-            int line_delta = (int)new_lines - (int)old_lines;
+            int line_delta = (int)new_lines - (int)task->start_lines;
             
             size_t start_line = 0;
             if (info.length > 0) {
@@ -1130,13 +1165,14 @@ undo_redo_idle_step(gpointer user_data)
 UndoRedoTask *
 document_undo_async(Document *doc, UndoRedoProgressCallback callback, gpointer user_data)
 {
-    if (!doc->undo_stack || !undo_stack_peek(doc->undo_stack)) {
+    if (doc->busy || !doc->undo_stack || !undo_stack_peek(doc->undo_stack)) {
         if (callback) callback(1.0, TRUE, NULL, user_data);
         return NULL;
     }
     
     UndoRedoTask *task = g_new0(UndoRedoTask, 1);
-    task->doc = doc;
+    task->doc = document_begin_task(doc);
+    task->start_lines = piece_table_get_line_count(doc->pt);
     task->is_undo = TRUE;
     task->callback = callback;
     task->user_data = user_data;
@@ -1169,13 +1205,14 @@ document_undo_async(Document *doc, UndoRedoProgressCallback callback, gpointer u
 UndoRedoTask *
 document_redo_async(Document *doc, UndoRedoProgressCallback callback, gpointer user_data)
 {
-    if (!doc->undo_stack || !undo_stack_peek_redo(doc->undo_stack)) {
+    if (doc->busy || !doc->undo_stack || !undo_stack_peek_redo(doc->undo_stack)) {
         if (callback) callback(1.0, TRUE, NULL, user_data);
         return NULL;
     }
     
     UndoRedoTask *task = g_new0(UndoRedoTask, 1);
-    task->doc = doc;
+    task->doc = document_begin_task(doc);
+    task->start_lines = piece_table_get_line_count(doc->pt);
     task->is_undo = FALSE;
     task->callback = callback;
     task->user_data = user_data;
@@ -1206,9 +1243,17 @@ document_redo_async(Document *doc, UndoRedoProgressCallback callback, gpointer u
 void
 document_undo_redo_cancel(UndoRedoTask *task)
 {
-    if (task) {
-        undo_redo_task_free(task);
+    if (!task) return;
+    /* A group must not stay half undone: the document may still be open in another
+       view. Finish it, just without telling the caller. */
+    task->callback = NULL;
+    if (task->exec) {
+        g_source_remove(task->idle_id);
+        task->idle_id = 0;
+        while (undo_redo_idle_step(task) == G_SOURCE_CONTINUE) {}
+        return;
     }
+    undo_redo_task_free(task);
 }
 
 
@@ -1222,7 +1267,7 @@ void
 document_mark_saved(Document *doc)
 {
     if (doc->undo_stack) doc->undo_stack->history_discarded = FALSE;
-    doc->saved_command = undo_stack_peek(doc->undo_stack);
+    doc->saved_serial = undo_stack_state_serial(doc->undo_stack);
     check_modification_state(doc);
 }
 
@@ -1322,347 +1367,219 @@ document_remove_edit_callback(Document *doc, DocumentEditCallback callback, void
 
 /* --- Search Implementation --- */
 
-static char *
-unescape_string(const char *input)
-{
-    if (!input) return NULL;
-    GString *out = g_string_new("");
-    const char *p = input;
-    while (*p) {
-        if (*p == '\\') {
-            p++;
-            if (!*p) { // Trailing backslash
-                g_string_append_c(out, '\\');
-                break;
-            }
-            switch (*p) {
-                case 'n': g_string_append_c(out, '\n'); break;
-                case 'r': g_string_append_c(out, '\r'); break;
-                case 't': g_string_append_c(out, '\t'); break;
-                case '\\': g_string_append_c(out, '\\'); break;
-                default: 
-                    g_string_append_c(out, '\\');
-                    g_string_append_c(out, *p);
-                    break;
-            }
-        } else {
-            g_string_append_c(out, *p);
-        }
-        p++;
-    }
-    return g_string_free(out, FALSE);
-}
-
 /**
- * Normalize capture group references in replacement strings.
- * 
- * Converts $1, $2, etc. to GLib's \g<1>, \g<2> format for g_regex_replace.
- * Also handles escape sequences like \n, \t, \r.
- * 
- * User input examples:
- *   "$1" -> "\\g<1>"
+ * Normalize a user-typed replacement string.
+ *
+ * Literal mode: only \n, \r, \t and \\ are interpreted.
+ *
+ * Regex mode: additionally converts $1, ${1} and \1 to GLib's \g<1>, and escapes
+ * everything GLib would not accept, so that expanding it cannot fail halfway
+ * through a replacement:
  *   "$1-$2" -> "\\g<1>-\\g<2>"
- *   "\\n" -> "\n" (literal newline)
- *   "\\$1" -> "$1" (escaped dollar, literal)
- *   "\\1" -> "\\g<1>" (also supported for compatibility)
+ *   "\\$1"  -> "$1" (escaped dollar, literal)
+ *   "x\\"   -> "x\\\\" (trailing backslash, literal)
  */
 char *
 normalize_replacement_string(const char *replacement, gboolean for_regex)
 {
     if (!replacement) return NULL;
     
+    const char *backslash = for_regex ? "\\\\" : "\\";
     GString *out = g_string_new("");
     const char *p = replacement;
     
     while (*p) {
+        const char *digits = NULL;
+        gboolean braced = FALSE;
+
         if (*p == '\\') {
-            p++;
-            if (!*p) {
-                /* Trailing backslash */
-                g_string_append_c(out, '\\');
-                break;
-            }
-            
-            /* Check for digit after backslash (backreference \1, \2, etc.) */
-            if (for_regex && *p >= '1' && *p <= '9') {
-                /* Convert \1 to \g<1> */
-                g_string_append(out, "\\g<");
-                /* Collect all digits for multi-digit group refs */
-                while (*p >= '0' && *p <= '9') {
-                    g_string_append_c(out, *p);
-                    p++;
-                }
-                g_string_append_c(out, '>');
-                continue;
-            }
-            
-            switch (*p) {
-                case 'n': g_string_append_c(out, '\n'); break;
-                case 'r': g_string_append_c(out, '\r'); break;
-                case 't': g_string_append_c(out, '\t'); break;
-                case '\\': g_string_append_c(out, '\\'); break;
-                case '$': g_string_append_c(out, '$'); break; /* Escaped dollar */
-                default:
-                    /* Keep other escapes as-is for GRegex (like \g<1>) */
-                    g_string_append_c(out, '\\');
-                    g_string_append_c(out, *p);
-                    break;
-            }
-        } else if (for_regex && *p == '$') {
-            p++;
-            if (*p >= '1' && *p <= '9') {
-                /* Convert $1 to \g<1> */
-                g_string_append(out, "\\g<");
-                while (*p >= '0' && *p <= '9') {
-                    g_string_append_c(out, *p);
-                    p++;
-                }
-                g_string_append_c(out, '>');
-                continue;
-            } else if (*p == '{') {
-                /* Handle ${1} style syntax */
-                p++;
-                if (*p >= '0' && *p <= '9') {
-                    g_string_append(out, "\\g<");
-                    while (*p >= '0' && *p <= '9') {
-                        g_string_append_c(out, *p);
-                        p++;
-                    }
-                    g_string_append_c(out, '>');
-                    if (*p == '}') p++;
-                    continue;
-                }
-                /* Invalid ${...}, output as-is */
-                g_string_append(out, "${");
+            char c = p[1];
+            if (for_regex && c >= '1' && c <= '9') {
+                digits = p + 1;
+            } else if (for_regex && c && strchr("afvxgluLUE", c)) {
+                /* Understood by GLib: \g<name>, \x{41}, \U...\E */
+                g_string_append_len(out, p, 2);
+                p += 2;
                 continue;
             } else {
-                /* Lone $, output as-is */
-                g_string_append_c(out, '$');
+                p += c ? 2 : 1;
+                switch (c) {
+                    case 'n': g_string_append_c(out, '\n'); break;
+                    case 'r': g_string_append_c(out, '\r'); break;
+                    case 't': g_string_append_c(out, '\t'); break;
+                    case '$': g_string_append_c(out, '$'); break;
+                    case '\\':
+                    case '\0': g_string_append(out, backslash); break;
+                    default:
+                        /* Not an escape: keep both characters */
+                        g_string_append(out, backslash);
+                        p--;
+                        break;
+                }
                 continue;
             }
-        } else {
-            g_string_append_c(out, *p);
+        } else if (for_regex && *p == '$') {
+            if (p[1] >= '1' && p[1] <= '9') {
+                digits = p + 1;
+            } else if (p[1] == '{' && g_ascii_isdigit(p[2])) {
+                const char *q = p + 2;
+                while (g_ascii_isdigit(*q)) q++;
+                if (*q == '}') {
+                    digits = p + 2;
+                    braced = TRUE;
+                }
+            }
         }
-        p++;
+
+        if (digits) {
+            p = digits;
+            while (g_ascii_isdigit(*p)) p++;
+            g_string_append_printf(out, "\\g<%.*s>", (int)(p - digits), digits);
+            if (braced) p++;
+        } else {
+            g_string_append_c(out, *p++);
+        }
     }
     
+    if (for_regex && !g_regex_check_replacement(out->str, NULL, NULL)) {
+        /* e.g. an unfinished \g<: use the text as it was typed */
+        g_string_truncate(out, 0);
+        for (p = replacement; *p; p++) {
+            if (*p == '\\') g_string_append(out, backslash);
+            else g_string_append_c(out, *p);
+        }
+    }
     return g_string_free(out, FALSE);
 }
 
-GArray *
-document_search(Document *doc, const char *raw_query, gboolean regex, gboolean case_sensitive, gboolean whole_word)
+/* One query, compiled the same way for searching, filtering and replacing, so
+ * that all of them agree about what matches. */
+typedef struct {
+    char *literal; /* fast path; NULL if regex is used */
+    size_t literal_len;
+    gboolean case_sensitive;
+    GRegex *regex;
+    gboolean multiline; /* can match line breaks: needs the whole text at once */
+} Matcher;
+
+static void
+matcher_clear(Matcher *m)
 {
-    GArray *matches = g_array_new(FALSE, FALSE, sizeof(SearchMatch));
-    if (!doc || !raw_query || !*raw_query) return matches;
-
-    char *query = NULL;
-    GRegex *pattern = NULL;
-    GError *err = NULL;
-
-    if (!regex) {
-        /* Unescape literal sequences like \n */
-        char *unescaped = unescape_string(raw_query);
-        /* Now escape for regex usage so we can use GRegex for everything (simplifies logic) */
-        char *safe_query = g_regex_escape_string(unescaped, -1);
-        g_free(unescaped);
-        
-        if (whole_word) {
-            query = g_strdup_printf("\\b%s\\b", safe_query);
-            g_free(safe_query);
-        } else {
-            query = safe_query;
-        }
-    } else {
-        if (whole_word) {
-            query = g_strdup_printf("\\b(?:%s)\\b", raw_query);
-        } else {
-            query = g_strdup(raw_query);
-        }
-    }
-
-    GRegexCompileFlags flags = G_REGEX_OPTIMIZE;
-    if (!case_sensitive) flags |= G_REGEX_CASELESS;
-    /* Multiline? We scan line-by-line, so dot matches generally within line. 
-       If we want ^ and $ to match start/end of line, G_REGEX_MULTILINE might be needed but
-       since we pass individual lines, ^/$ work naturally on the buffer passed.
-    */
-
-    pattern = g_regex_new(query, flags, 0, &err);
-    if (err) {
-        // g_warning("Regex compile error: %s", err->message);
-        g_error_free(err);
-        g_free(query);
-        return matches;
-    }
-
-    size_t line_count = document_get_line_count(doc);
-    /* Stack-allocated buffer for fast line retrieval */
-    char buf[4096];
-    size_t current_offset = 0;
-    
-    for (size_t i = 0; i < line_count; i++) {
-        size_t len = 0;
-        char *line = NULL;
-        size_t true_len = 0;
-        
-        /* Try fast path */
-        true_len = piece_table_get_line_into(doc->pt, i, buf, sizeof(buf));
-        
-        if (true_len < sizeof(buf)) {
-             /* Fits! Null terminate for regex usage */
-             buf[true_len] = '\0';
-             line = buf; /* Point to stack buffer */
-        } else {
-             /* Fallback to slow alloc path */
-             line = document_get_line(doc, i, &len);
-             /* Ensure we use the correct length for offset calculation */
-             if (!line) { 
-                 /* Should not happen if get_line_into returned something, but safety first */
-                 current_offset += true_len; // true_len should be valid even if alloc failed? No.
-                 /*If line is null, document_get_line failed. Skip.*/
-                 continue; 
-             }
-             /* Recalculate true_len from the allocated string length? 
-                document_get_line returns a null-terminated string.
-                len is set to string length.
-             */
-             true_len = len; 
-        }
-        
-        if (!line) {
-             /* Should have been handled above, but just in case */
-             continue; 
-        }
-
-        GMatchInfo *match_info;
-        if (g_regex_match(pattern, line, 0, &match_info)) {
-            while (g_match_info_matches(match_info)) {
-                gint start_pos, end_pos;
-                g_match_info_fetch_pos(match_info, 0, &start_pos, &end_pos);
-                
-                SearchMatch m;
-                m.start = current_offset + (size_t)start_pos;
-                m.end = current_offset + (size_t)end_pos;
-                g_array_append_val(matches, m);
-                
-                g_match_info_next(match_info, NULL);
-            }
-        }
-
-        g_match_info_free(match_info);
-        
-        /* Only free if we allocated it (fallback path) */
-        if (line != buf) g_free(line);
-        
-        /* Advance offset */
-        current_offset += true_len;
-    }
-    
-    g_regex_unref(pattern);
-    g_free(query);
-    return matches;
+    g_clear_pointer(&m->literal, g_free);
+    g_clear_pointer(&m->regex, g_regex_unref);
 }
 
-
-/* Viewport-only search for huge files - searches only within specified line range */
-GArray *
-document_search_viewport(Document *doc, const char *raw_query, 
-                          gboolean regex, gboolean case_sensitive, 
-                          gboolean whole_word,
-                          size_t start_line, size_t end_line)
+static gboolean
+matcher_init(Matcher *m, Document *doc, const char *raw_query, gboolean regex,
+             gboolean case_sensitive, gboolean whole_word)
 {
-    GArray *matches = g_array_new(FALSE, FALSE, sizeof(SearchMatch));
-    if (!doc || !raw_query || !*raw_query) return matches;
+    memset(m, 0, sizeof *m);
+    m->case_sensitive = case_sensitive;
+    m->multiline = strpbrk(raw_query, "\r\n") != NULL ||
+                   (regex && (strstr(raw_query, "\\n") || strstr(raw_query, "\\r") || strstr(raw_query, "\\R")));
 
-    char *query = NULL;
-    GRegex *pattern = NULL;
-    GError *err = NULL;
-
-    if (!regex) {
-        char *unescaped = unescape_string(raw_query);
-        char *safe_query = g_regex_escape_string(unescaped, -1);
-        g_free(unescaped);
-        
-        if (whole_word) {
-            query = g_strdup_printf("\\b%s\\b", safe_query);
-            g_free(safe_query);
+    /* The search entry holds line breaks as '\n' whatever the file uses */
+    GString *query = g_string_new(NULL);
+    NewlineType nl = document_get_newline_type(doc);
+    for (const char *p = raw_query; *p; p++) {
+        if (*p == '\n' && (p == raw_query || p[-1] != '\r')) {
+            if (regex) g_string_append(query, "\\R");
+            else g_string_append(query, nl == NEWLINE_CRLF ? "\r\n" : nl == NEWLINE_CR ? "\r" : "\n");
         } else {
-            query = safe_query;
-        }
-    } else {
-        if (whole_word) {
-            query = g_strdup_printf("\\b(?:%s)\\b", raw_query);
-        } else {
-            query = g_strdup(raw_query);
+            g_string_append_c(query, *p);
         }
     }
 
+    /* strcasestr() only folds ASCII */
+    if (!regex && !whole_word && (case_sensitive || g_str_is_ascii(query->str))) {
+        m->literal_len = query->len;
+        m->literal = g_string_free(query, FALSE);
+        return TRUE;
+    }
+
+    char *body = regex ? g_strdup(query->str) : g_regex_escape_string(query->str, (int)query->len);
+    g_string_free(query, TRUE);
+    if (whole_word) {
+        /* Not \b: a query that starts or ends with punctuation would never match */
+        char *tmp = g_strdup_printf("(?<!\\w)(?:%s)(?!\\w)", body);
+        g_free(body);
+        body = tmp;
+    }
     GRegexCompileFlags flags = G_REGEX_OPTIMIZE;
     if (!case_sensitive) flags |= G_REGEX_CASELESS;
+    if (m->multiline) flags |= G_REGEX_MULTILINE;
+    m->regex = g_regex_new(body, flags, 0, NULL);
+    g_free(body);
+    return m->regex != NULL;
+}
 
-    pattern = g_regex_new(query, flags, 0, &err);
-    if (err) {
-        g_error_free(err);
-        g_free(query);
-        return matches;
+static const char *
+find_literal(const Matcher *m, const char *text, size_t len)
+{
+    if (len < m->literal_len) return NULL;
+    if (m->case_sensitive) return memmem(text, len, m->literal, m->literal_len);
+
+    /* strcasestr() stops at NUL bytes, which the text may contain. The caller
+       guarantees a NUL after the text. */
+    const char *end = text + len;
+    while (text < end) {
+        const char *found = strcasestr(text, m->literal);
+        if (found) return found;
+        text += strlen(text) + 1;
     }
+    return NULL;
+}
 
-    size_t line_count = document_get_line_count(doc);
-    
-    /* Clamp to valid range */
-    if (start_line >= line_count) start_line = line_count > 0 ? line_count - 1 : 0;
-    if (end_line > line_count) end_line = line_count;
-    if (start_line > end_line) start_line = end_line;
-    
-    char buf[4096];
-    
-    /* Calculate offset of start_line */
-    size_t current_offset = document_get_offset_of_line(doc, start_line);
-    
-    for (size_t i = start_line; i < end_line; i++) {
-        size_t len = 0;
-        char *line = NULL;
-        size_t true_len = 0;
-        
-        true_len = piece_table_get_line_into(doc->pt, i, buf, sizeof(buf));
-        
-        if (true_len < sizeof(buf)) {
-             buf[true_len] = '\0';
-             line = buf;
-        } else {
-             line = document_get_line(doc, i, &len);
-             if (!line) { 
-                 continue; 
-             }
-             true_len = len; 
-        }
-        
-        if (!line) continue;
+/* info is NULL for literal matches */
+typedef void (*MatchFunc)(size_t start, size_t end, GMatchInfo *info, gpointer user_data);
 
-        GMatchInfo *match_info;
-        if (g_regex_match(pattern, line, 0, &match_info)) {
-            while (g_match_info_matches(match_info)) {
-                gint start_pos, end_pos;
-                g_match_info_fetch_pos(match_info, 0, &start_pos, &end_pos);
-                
-                SearchMatch m;
-                m.start = current_offset + (size_t)start_pos;
-                m.end = current_offset + (size_t)end_pos;
-                g_array_append_val(matches, m);
-                
-                g_match_info_next(match_info, NULL);
-            }
+/* Call func for every non-overlapping match. text[len] must be NUL. */
+static void
+matcher_foreach(const Matcher *m, const char *text, size_t len, MatchFunc func, gpointer user_data)
+{
+    if (m->literal) {
+        const char *p = text, *end = text + len, *found;
+        while ((found = find_literal(m, p, end - p)) != NULL) {
+            func(found - text, found - text + m->literal_len, NULL, user_data);
+            p = found + m->literal_len;
         }
-        g_match_info_free(match_info);
-        
-        if (line != buf) g_free(line);
-        
-        current_offset += true_len;
+        return;
     }
-    
-    g_regex_unref(pattern);
-    g_free(query);
-    return matches;
+    GMatchInfo *info = NULL;
+    g_regex_match_full(m->regex, text, (gssize)len, 0, 0, &info, NULL);
+    while (info && g_match_info_matches(info)) {
+        gint s = -1, e = -1;
+        g_match_info_fetch_pos(info, 0, &s, &e);
+        /* \K or a lookbehind can make s > e */
+        if (s >= 0 && e >= s) func((size_t)s, (size_t)e, info, user_data);
+        if (!g_match_info_next(info, NULL)) break;
+    }
+    g_match_info_free(info);
+}
+
+static gboolean
+matcher_matches(const Matcher *m, const char *text, size_t len)
+{
+    if (m->literal) return find_literal(m, text, len) != NULL;
+    return g_regex_match_full(m->regex, text, (gssize)len, 0, 0, NULL, NULL);
+}
+
+/* Length without the line break: "\s+$" must not join lines */
+static size_t
+line_content_length(const char *line, size_t len)
+{
+    if (len > 0 && line[len - 1] == '\n') len--;
+    if (len > 0 && line[len - 1] == '\r') len--;
+    return len;
+}
+
+/* The whole document, for multi-line patterns. NULL if it does not fit. */
+static char *
+get_full_text(Document *doc, size_t *len)
+{
+    *len = document_get_length(doc);
+    if (*len > G_MAXINT) return NULL; /* GRegex offsets are ints */
+    return document_get_text_range(doc, 0, *len);
 }
 
 size_t
@@ -1670,9 +1587,6 @@ document_replace(Document *doc, SearchMatch match, const char *replacement)
 {
     if (!doc) return 0;
     
-    /* TODO: Validate match is still valid? 
-       For now assume caller handles validity or we trust coordinates.
-    */
     size_t len = match.end - match.start;
     document_delete(doc, match.start, len);
     
@@ -1683,272 +1597,65 @@ document_replace(Document *doc, SearchMatch match, const char *replacement)
     return match.start + repl_len;
 }
 
-int
-document_replace_known_matches(Document *doc, GArray *matches, const char *replacement, gboolean regex, GRegex *cached_regex)
-{
-    if (!doc || !matches || matches->len == 0) return 0;
-    
-    int count = 0;
-    document_begin_undo_group(doc);
-    document_suspend_callbacks(doc);
-    
-    /* Normalize replacement string (handles $1, \1, \n, \t, etc.) */
-    char *normalized_replacement = normalize_replacement_string(replacement, regex);
-    
-    /* Pre-check total document length to bounds check safely (approximate) */
-    size_t total = document_get_length(doc);
+typedef struct {
+    size_t start, end;
+    const char *replacement;
+    char *result;
+} ExpandData;
 
-    for (int i = (int)matches->len - 1; i >= 0; i--) {
-        SearchMatch m = g_array_index(matches, SearchMatch, i);
-        
-        /* Basic sanity check */
-        if (m.end > total || m.start > total || m.start > m.end) continue;
-        
-        char *final_replacement = NULL;
-        if (regex && cached_regex) {
-             /* Fix: Perform replacement with context (full line) so lookarounds work */
-             size_t line_idx = document_get_line_of_offset(doc, m.start);
-             size_t line_start = document_get_offset_of_line(doc, line_idx);
-             size_t len = 0;
-             char *line_text = document_get_line(doc, line_idx, &len);
-             
-             if (line_text) {
-                 size_t offset_in_line = m.start - line_start;
-                 GMatchInfo *info = NULL;
-                 
-                 /* Match starting exactly at the match position to capture correct groups */
-                 if (g_regex_match_full(cached_regex, line_text, len, offset_in_line, 0, &info, NULL)) {
-                     /* Verify we matched what we expected (sanity check) */
-                     gint start_pos, end_pos;
-                     g_match_info_fetch_pos(info, 0, &start_pos, &end_pos);
-                     if ((size_t)start_pos == offset_in_line) {
-                         final_replacement = g_match_info_expand_references(info, normalized_replacement, NULL);
-                     }
-                 }
-                 g_match_info_free(info);
-                 g_free(line_text);
-             }
-             
-             /* Fallback if something failed (e.g. line changed? shouldn't happen) */
-             if (!final_replacement) {
-                 /* Try the old isolated method as last resort, or just skip? 
-                    Skipping is safer than wrong replacement. */
-                 // final_replacement = g_strdup(""); // ?
-             }
-        } else {
-             /* Literal replacement (already normalized) */
-             if (normalized_replacement) {
-                 final_replacement = g_strdup(normalized_replacement);
-             }
-        }
-        
-        if (final_replacement) {
-            document_replace(doc, m, final_replacement);
-            g_free(final_replacement);
-            count++;
-        }
-    }
-    
-    g_free(normalized_replacement);
-    
-    document_resume_callbacks(doc);
-    document_end_undo_group(doc);
-    return count;
+static void
+expand_match(size_t start, size_t end, GMatchInfo *info, gpointer user_data)
+{
+    ExpandData *data = user_data;
+    if (start != data->start || end != data->end || data->result) return;
+    data->result = info ? g_match_info_expand_references(info, data->replacement, NULL) : NULL;
 }
 
-int
-document_replace_all(Document *doc, const char *raw_query, const char *replacement, gboolean regex, gboolean case_sensitive, gboolean whole_word)
+char *
+document_expand_replacement(Document *doc, SearchMatch match, const char *raw_query, const char *replacement,
+                            gboolean regex, gboolean case_sensitive, gboolean whole_word)
 {
-    GArray *matches = document_search(doc, raw_query, regex, case_sensitive, whole_word);
-    if (!matches || matches->len == 0) {
-        if (matches) g_array_free(matches, TRUE);
-        return 0;
-    }
-    
-    GRegex *pattern = NULL;
-    char *query = NULL;
-    if (regex) {
-         query = g_strdup(raw_query);
-         GRegexCompileFlags flags = G_REGEX_OPTIMIZE;
-         if (!case_sensitive) flags |= G_REGEX_CASELESS;
-         pattern = g_regex_new(query, flags, 0, NULL);
-         g_free(query);
-    }
-    
-    int count = document_replace_known_matches(doc, matches, replacement, regex, pattern);
-    
-    if (pattern) g_regex_unref(pattern);
-    g_array_free(matches, TRUE);
-    
-    return count;
-}
+    if (!doc || match.end < match.start || match.end > document_get_length(doc)) return NULL;
 
-/* Targeted replace - only processes specified lines for efficiency (like svite.py) */
-int
-document_replace_targeted_lines(Document *doc, GArray *target_lines,
-                                 const char *query, const char *replacement,
-                                 gboolean regex, gboolean case_sensitive)
-{
-    if (!doc || !target_lines || target_lines->len == 0 || !query || !*query) return 0;
-    
-    GRegex *pattern = NULL;
-    char *search_query = NULL;
-    
-    if (regex) {
-        GRegexCompileFlags flags = G_REGEX_OPTIMIZE;
-        if (!case_sensitive) flags |= G_REGEX_CASELESS;
-        pattern = g_regex_new(query, flags, 0, NULL);
-        if (!pattern) return 0;
-    } else {
-        /* Prepare for literal search */
-        search_query = g_strdup(query);
-    }
-    
-    document_begin_undo_group(doc);
-    document_suspend_callbacks(doc);
-    
-    int count = 0;
-    char buf[4096];
-    
-    /* Process lines in reverse to maintain valid offsets */
-    for (int i = (int)target_lines->len - 1; i >= 0; i--) {
-        size_t line_idx = g_array_index(target_lines, size_t, i);
-        size_t line_count = document_get_line_count(doc);
-        
-        if (line_idx >= line_count) continue;
-        
-        size_t len = 0;
-        char *line = NULL;
-        size_t true_len = piece_table_get_line_into(doc->pt, line_idx, buf, sizeof(buf));
-        
-        if (true_len < sizeof(buf)) {
-            buf[true_len] = '\0';
-            line = buf;
+    char *norm = normalize_replacement_string(replacement ? replacement : "", regex);
+    if (!regex) return norm;
+
+    Matcher m;
+    char *result = NULL;
+    if (raw_query && *raw_query && matcher_init(&m, doc, raw_query, regex, case_sensitive, whole_word)) {
+        /* Match again with the surrounding lines, so anchors and lookarounds work */
+        size_t first = 0, len = 0;
+        char *text;
+        if (m.multiline) {
+            text = get_full_text(doc, &len);
         } else {
-            line = document_get_line(doc, line_idx, &len);
-            if (!line) continue;
-            true_len = len;
-        }
-        
-        /* Find and replace within this line */
-        GString *new_line = g_string_new("");
-        size_t line_offset = document_get_offset_of_line(doc, line_idx);
-        gboolean line_modified = FALSE;
-        
-        if (regex && pattern) {
-            /* Regex replacement within the line */
-            gchar *result = g_regex_replace(pattern, line, -1, 0, replacement, 0, NULL);
-            if (result && strcmp(result, line) != 0) {
-                g_string_assign(new_line, result);
-                line_modified = TRUE;
-                /* Count matches replaced */
-                GMatchInfo *mi;
-                if (g_regex_match(pattern, line, 0, &mi)) {
-                    while (g_match_info_matches(mi)) {
-                        count++;
-                        g_match_info_next(mi, NULL);
-                    }
-                }
-                g_match_info_free(mi);
-            }
-            g_free(result);
-        } else if (search_query) {
-            /* Literal replacement */
-            const char *search = case_sensitive ? line : NULL;
-            char *lower_line = NULL;
-            char *lower_query = NULL;
-            
-            if (!case_sensitive) {
-                lower_line = g_utf8_strdown(line, -1);
-                lower_query = g_utf8_strdown(search_query, -1);
-                search = lower_line;
-            } else {
-                search = line;
-            }
-            
-            const char *lookup_query = case_sensitive ? search_query : lower_query;
-            size_t query_len = strlen(lookup_query);
-            const char *ptr = search;
-            const char *orig_ptr = line;
-            gboolean has_match = FALSE;
-            
-            while (ptr && *ptr) {
-                const char *found = strstr(ptr, lookup_query);
-                if (!found) {
-                    g_string_append(new_line, orig_ptr);
-                    break;
-                }
-                
-                size_t offset = found - search;
-                size_t advance = offset - (ptr - search);
-                
-                g_string_append_len(new_line, orig_ptr, advance);
-                g_string_append(new_line, replacement);
-                
-                orig_ptr = line + offset + query_len;
-                ptr = found + query_len;
-                has_match = TRUE;
-                count++;
-            }
-            
-            if (has_match) line_modified = TRUE;
-            
-            g_free(lower_line);
-            g_free(lower_query);
-        }
-        
-        if (line_modified) {
-            /* Delete old line content (excluding newline) */
-            size_t line_content_len = true_len;
-            if (line_content_len > 0 && (line[line_content_len - 1] == '\n' || line[line_content_len - 1] == '\r')) {
-                line_content_len--;
-            }
-            if (line_content_len > 0 && line[line_content_len - 1] == '\r') {
-                line_content_len--;
-            }
-            
-            /* Remove trailing newline from new_line if present */
-            size_t new_len = new_line->len;
-            if (new_len > 0 && (new_line->str[new_len - 1] == '\n' || new_line->str[new_len - 1] == '\r')) {
-                new_len--;
-            }
-            if (new_len > 0 && new_line->str[new_len - 1] == '\r') {
-                new_len--;
-            }
-            
-            document_delete(doc, line_offset, line_content_len);
-            if (new_len > 0) {
-                document_insert(doc, line_offset, new_line->str, new_len);
+            size_t line = document_get_line_of_offset(doc, match.start);
+            first = document_get_offset_of_line(doc, line);
+            text = document_get_line(doc, line, &len);
+            if (text) {
+                len = line_content_length(text, len);
+                text[len] = '\0';
             }
         }
-        
-        g_string_free(new_line, TRUE);
-        if (line != buf) g_free(line);
+        if (text) {
+            ExpandData data = { match.start - first, match.end - first, norm, NULL };
+            matcher_foreach(&m, text, len, expand_match, &data);
+            result = data.result;
+            g_free(text);
+        }
     }
-    
-    document_resume_callbacks(doc);
-    document_end_undo_group(doc);
-    
-    if (pattern) g_regex_unref(pattern);
-    g_free(search_query);
-    
-    return count;
+    matcher_clear(&m);
+    g_free(norm);
+    return result;
 }
 
 /* --- Async Search Implementation --- */
 
 struct _SearchTask {
     Document *doc;
-    char *query; /* For literal search */
-    char *original_query; /* For validation (raw query) */
-    GRegex *pattern; /* For regex search */
-    
-    gboolean is_literal;
-    gboolean case_sensitive;
-    gboolean whole_word;
-    gboolean is_regex;
-    gboolean is_multiline;
-    char *full_text;
+    Matcher matcher;
+    char *full_text; /* multi-line patterns only */
+    size_t full_text_len;
     
     PieceTableIter iter;
     GString *line_buf;
@@ -1958,10 +1665,10 @@ struct _SearchTask {
     size_t total_lines;
     size_t lines_searched;
     
-    /* Memory-efficient match storage using delta+varint encoding */
+    /* Literal matches all have the same length: compact delta+varint storage.
+       Regex matches go to the array. */
     CompactMatches *compact_matches;
-    GArray *matches;         /* Lazily populated from compact_matches when needed */
-    size_t match_length;     /* Length of query for end offset calculation */
+    GArray *matches;
     
     SearchCallback callback;
     void *user_data;
@@ -1969,157 +1676,54 @@ struct _SearchTask {
     guint idle_id;
 };
 
+static void
+search_add_match(size_t start, size_t end, GMatchInfo *info G_GNUC_UNUSED, gpointer user_data)
+{
+    SearchTask *task = user_data;
+    if (task->compact_matches) {
+        compact_matches_append(task->compact_matches, task->current_offset + start);
+    } else {
+        SearchMatch m = { task->current_offset + start, task->current_offset + end };
+        g_array_append_val(task->matches, m);
+    }
+}
+
 static gboolean
 search_idle_step(gpointer user_data)
 {
     SearchTask *task = (SearchTask *)user_data;
-    if (!task) return G_SOURCE_REMOVE;
     
-    /* Check for document modification */
-    if (task->doc->pt->change_count != task->start_change_count) {
-        /* Document changed - abort search */
-        if (task->callback) task->callback(task->matches, TRUE, task->user_data);
-        task->idle_id = 0;
-        return G_SOURCE_REMOVE;
-    }
-
-    /* Time-budgeted processing (like svite.py) */
-    gint64 start_time = g_get_monotonic_time(); /* microseconds */
-    gint64 budget = 12000; /* 12ms time budget per idle iteration */
-
-    if (task->is_multiline && task->full_text) {
-        if (task->is_literal) {
-            char *haystack = task->full_text;
-            char *found = NULL;
-            while (haystack && *haystack) {
-                if (task->case_sensitive) {
-                    found = strstr(haystack, task->query);
-                } else {
-                    found = strcasestr(haystack, task->query);
-                }
-                
-                if (!found) break;
-                size_t start_idx = found - task->full_text;
-                
-                SearchMatch m = {start_idx, start_idx + task->match_length};
-                g_array_append_val(task->matches, m);
-                
-                haystack = found + 1;
-            }
+    /* Stop if the document changed; the iterator is not valid any more */
+    if (task->doc->pt->change_count == task->start_change_count) {
+        if (task->full_text) {
+            matcher_foreach(&task->matcher, task->full_text, task->full_text_len, search_add_match, task);
         } else {
-            GMatchInfo *match_info;
-            if (g_regex_match(task->pattern, task->full_text, 0, &match_info)) {
-                while (g_match_info_matches(match_info)) {
-                    gint start_pos, end_pos;
-                    g_match_info_fetch_pos(match_info, 0, &start_pos, &end_pos);
-                    
-                    SearchMatch m = { (size_t)start_pos, (size_t)end_pos };
-                    g_array_append_val(task->matches, m);
-                    
-                    g_match_info_next(match_info, NULL);
+            gint64 start_time = g_get_monotonic_time();
+            const gint64 budget = 12000; /* 12ms per idle iteration */
+            
+            for (size_t n = 1;; n++) {
+                g_string_truncate(task->line_buf, 0);
+                size_t len = piece_table_iter_get_next_line_string(&task->iter, task->line_buf);
+                if (len == 0) break; /* EOF */
+                
+                g_string_truncate(task->line_buf, line_content_length(task->line_buf->str, len));
+                matcher_foreach(&task->matcher, task->line_buf->str, task->line_buf->len, search_add_match, task);
+                
+                task->current_offset += len;
+                task->lines_searched++;
+                
+                if ((n & 31) == 0 && g_get_monotonic_time() - start_time > budget) {
+                    if (task->callback) task->callback(task->matches, FALSE, task->user_data);
+                    return G_SOURCE_CONTINUE;
                 }
             }
-            g_match_info_free(match_info);
         }
-        
-        if (task->callback) task->callback(task->matches, TRUE, task->user_data);
-        task->idle_id = 0;
-        return G_SOURCE_REMOVE;
     }
 
-    
-    if (task->is_literal && task->query) {
-        (void)strlen(task->query);
-    }
-    
-    size_t lines_this_chunk = 0;
-    gboolean budget_expired = FALSE;
-    
-    while (!budget_expired) {
-        /* Check time budget every 32 lines for responsive yielding */
-        if ((lines_this_chunk & 31) == 0 && lines_this_chunk > 0) {
-            if ((g_get_monotonic_time() - start_time) > budget) {
-                budget_expired = TRUE;
-                break;
-            }
-        }
-
-        g_string_truncate(task->line_buf, 0);
-        size_t len = piece_table_iter_get_next_line_string(&task->iter, task->line_buf);
-        
-        if (len == 0 && task->line_buf->len == 0) {
-            break; /* EOF */
-        }
-        
-        char *line = task->line_buf->str;
-        
-        if (task->is_literal) {
-             /* FAST PATH: Literal Search */
-             if (task->query) {
-                 char *haystack = line;
-                 char *found = NULL;
-                 
-                 while (haystack && *haystack) {
-                     if (task->case_sensitive) {
-                         found = strstr(haystack, task->query);
-                     } else {
-                         found = strcasestr(haystack, task->query);
-                     }
-                     
-                     if (!found) break;
-                     
-                     size_t start_idx = found - line;
-                     size_t start_offset = task->current_offset + start_idx;
-                     
-                     /* Use compact storage - only stores start, delta encoded */
-                     compact_matches_append(task->compact_matches, start_offset);
-                     
-                     haystack = found + 1; 
-                 }
-             }
-         } else {
-             /* SLOW PATH: Regex */
-             GMatchInfo *match_info;
-             if (g_regex_match(task->pattern, line, 0, &match_info)) {
-                 while (g_match_info_matches(match_info)) {
-                     gint start_pos, end_pos;
-                     g_match_info_fetch_pos(match_info, 0, &start_pos, &end_pos);
-                     
-                     SearchMatch m;
-                     m.start = task->current_offset + (size_t)start_pos;
-                     m.end = task->current_offset + (size_t)end_pos;
-                     g_array_append_val(task->matches, m);
-                     
-                     g_match_info_next(match_info, NULL);
-                 }
-             }
-             g_match_info_free(match_info);
-         }
-        
-        task->current_offset += len;
-        task->lines_searched++;
-        
-
-
-        lines_this_chunk++;
-    }
-    
-    /* Report progress when budget expires */
-    if (budget_expired) {
-        if (task->callback) task->callback(task->matches, FALSE, task->user_data);
-        return G_SOURCE_CONTINUE;
-    }
-    
-    /* Finished - EOF was reached */
-
+    task->idle_id = 0; /* the callback may free the task */
     if (task->callback) task->callback(task->matches, TRUE, task->user_data);
-    
-    task->idle_id = 0; /* Source removed */
     return G_SOURCE_REMOVE;
 }
-
-
-
 
 SearchTask *
 document_search_async_start(Document *doc, const char *raw_query, gboolean regex, gboolean case_sensitive, gboolean whole_word, SearchCallback callback, void *user_data)
@@ -2127,81 +1731,28 @@ document_search_async_start(Document *doc, const char *raw_query, gboolean regex
     if (!doc || !raw_query || !*raw_query) return NULL;
     
     SearchTask *task = g_new0(SearchTask, 1);
-    task->doc = doc;
+    task->doc = document_ref(doc);
     task->callback = callback;
     task->user_data = user_data;
-    task->matches = NULL;  /* Lazily populated from compact_matches when needed */
-    task->compact_matches = NULL;
-    task->original_query = g_strdup(raw_query);
     
-    piece_table_iter_init(doc->pt, &task->iter);
-    task->line_buf = resource_safe_g_string_sized_new(4096);
-    task->start_change_count = doc->pt->change_count;
-    
-    task->current_offset = 0;
-    task->total_lines = document_get_line_count(doc); /* For progress estimation if needed */
-    task->case_sensitive = case_sensitive;
-    task->whole_word = whole_word;
-    task->is_regex = regex;
-
-    task->is_multiline = (strchr(raw_query, '\n') != NULL || strchr(raw_query, '\r') != NULL);
-    if (regex && (strstr(raw_query, "\\n") != NULL || strstr(raw_query, "\\r") != NULL)) {
-        task->is_multiline = TRUE;
+    if (!matcher_init(&task->matcher, doc, raw_query, regex, case_sensitive, whole_word)) {
+        document_search_async_cancel(task);
+        return NULL;
     }
-    
-    if (task->is_multiline) {
-        task->full_text = document_get_text_range(doc, 0, document_get_length(doc));
-    }
-
-    /* Determine if we can use Fast Literal Path */
-    if (!regex && !whole_word && !task->is_multiline) {
-        task->is_literal = TRUE;
-        task->query = g_strdup(raw_query);
-        task->pattern = NULL;
-        task->match_length = strlen(raw_query);
-        /* Use compact storage for literal search - ~8x memory reduction */
-        task->compact_matches = compact_matches_new(task->match_length);
-    } else {
-        task->is_literal = (!regex && !whole_word);
-        if (task->is_literal && task->is_multiline) {
-             task->query = g_strdup(raw_query);
-             task->match_length = strlen(raw_query);
-        }
-        
-        /* For regex or multiline literal, use GArray since match lengths vary or compact is unsupported */
-        task->matches = g_array_new(FALSE, FALSE, sizeof(SearchMatch));
-        
-        /* Prepare regex */
-        char *query = NULL;
-        if (!regex) {
-            char *unescaped = unescape_string(raw_query);
-            char *safe_query = g_regex_escape_string(unescaped, -1);
-            g_free(unescaped);
-            
-            if (whole_word) {
-                query = g_strdup_printf("\\b%s\\b", safe_query);
-                g_free(safe_query);
-            } else {
-                query = safe_query;
-            }
-        } else {
-            if (whole_word) {
-                query = g_strdup_printf("\\b(?:%s)\\b", raw_query);
-            } else {
-                query = g_strdup(raw_query);
-            }
-        }
-        
-        GRegexCompileFlags flags = G_REGEX_OPTIMIZE;
-        if (!case_sensitive) flags |= G_REGEX_CASELESS;
-        task->pattern = g_regex_new(query, flags, 0, NULL);
-        g_free(query);
-        
-        if (!task->pattern) {
+    if (task->matcher.multiline) {
+        task->full_text = get_full_text(doc, &task->full_text_len);
+        if (!task->full_text) {
             document_search_async_cancel(task);
             return NULL;
         }
     }
+    if (task->matcher.literal) task->compact_matches = compact_matches_new(task->matcher.literal_len);
+    if (!task->compact_matches) task->matches = g_array_new(FALSE, FALSE, sizeof(SearchMatch));
+    
+    piece_table_iter_init(doc->pt, &task->iter);
+    task->line_buf = resource_safe_g_string_sized_new(4096);
+    task->start_change_count = doc->pt->change_count;
+    task->total_lines = document_get_line_count(doc);
     
     task->idle_id = g_idle_add(search_idle_step, task);
     return task;
@@ -2212,59 +1763,14 @@ document_search_async_cancel(SearchTask *task)
 {
     if (!task) return;
     
-    if (task->idle_id) {
-        g_source_remove(task->idle_id);
-        task->idle_id = 0;
-    }
-    
-    if (task->matches) {
-        g_array_unref(task->matches);
-    }
-    
-    if (task->compact_matches) {
-        compact_matches_free(task->compact_matches);
-    }
-    
-    if (task->pattern) {
-        g_regex_unref(task->pattern);
-    }
-    
-    if (task->query) {
-        g_free(task->query);
-    }
-    if (task->original_query) {
-        g_free(task->original_query);
-    }
-    
-    if (task->line_buf) {
-        g_string_free(task->line_buf, TRUE);
-    }
-    
-    if (task->full_text) {
-        g_free(task->full_text);
-    }
-    
+    if (task->idle_id) g_source_remove(task->idle_id);
+    if (task->matches) g_array_unref(task->matches);
+    if (task->compact_matches) compact_matches_free(task->compact_matches);
+    if (task->line_buf) g_string_free(task->line_buf, TRUE);
+    matcher_clear(&task->matcher);
+    g_free(task->full_text);
+    document_free(task->doc);
     g_free(task);
-}
-
-GArray *
-document_search_task_get_matches(SearchTask *task)
-{
-    if (!task) return NULL;
-    
-    /* If we have compact matches but no GArray, convert lazily */
-    if (task->compact_matches && !task->matches) {
-        task->matches = compact_matches_to_array(task->compact_matches);
-    }
-    
-    return task->matches;
-}
-
-GRegex *
-document_search_task_get_pattern(SearchTask *task)
-{
-    if (!task) return NULL;
-    return task->pattern;
 }
 
 size_t
@@ -2278,11 +1784,6 @@ document_search_task_get_lines_searched(SearchTask *task)
 {
     return task ? task->lines_searched : 0;
 }
-
-const char *document_search_task_get_query(SearchTask *task) { return task ? task->original_query : NULL; }
-gboolean document_search_task_get_regex(SearchTask *task) { return task ? task->is_regex : FALSE; }
-gboolean document_search_task_get_case_sensitive(SearchTask *task) { return task ? task->case_sensitive : FALSE; }
-gboolean document_search_task_get_whole_word(SearchTask *task) { return task ? task->whole_word : FALSE; }
 
 /* Get total match count without converting to GArray */
 size_t document_search_task_get_match_count(SearchTask *task) {
@@ -2383,759 +1884,168 @@ void document_search_task_apply_edit(SearchTask *task, size_t offset, int64_t de
 }
 
 
-static GRegex *compile_search_regex(const char *raw_query, gboolean regex, gboolean case_sensitive, gboolean whole_word) {
-    char *query = NULL;
-    GRegex *pattern = NULL;
-    GError *err = NULL;
-
-    if (!regex) {
-        char *unescaped = unescape_string(raw_query);
-        char *safe_query = g_regex_escape_string(unescaped, -1);
-        g_free(unescaped);
-        if (whole_word) {
-            query = g_strdup_printf("\\b%s\\b", safe_query);
-            g_free(safe_query);
-        } else {
-            query = safe_query;
-        }
-    } else {
-        if (whole_word) {
-            query = g_strdup_printf("\\b(?:%s)\\b", raw_query);
-        } else {
-            query = g_strdup(raw_query);
-        }
-    }
-    GRegexCompileFlags flags = G_REGEX_OPTIMIZE;
-    if (!case_sensitive) flags |= G_REGEX_CASELESS;
-    pattern = g_regex_new(query, flags, 0, &err);
-    if (err) { g_error_free(err); g_free(query); return NULL; }
-    g_free(query);
-    return pattern;
-}
-
-gboolean
-document_find_next(Document *doc, SearchMatch *result, size_t start_pos, const char *raw_query, 
-                  gboolean regex, gboolean case_sensitive, gboolean whole_word)
-{
-    if (!doc || !raw_query || !*raw_query) return FALSE;
-    GRegex *pattern = compile_search_regex(raw_query, regex, case_sensitive, whole_word);
-    if (!pattern) return FALSE;
-    
-    size_t line_count = document_get_line_count(doc);
-    size_t start_line = document_get_line_of_offset(doc, start_pos);
-    size_t offset_in_line = start_pos - piece_table_get_offset_of_line(doc->pt, start_line);
-    
-    PieceTableIter iter;
-    piece_table_iter_init_at_line(doc->pt, &iter, start_line);
-    
-    char buf[65536];
-    size_t current_line = start_line;
-    size_t looped_limit = start_line;
-    gboolean wrapped = FALSE;
-    
-    while (TRUE) {
-        if (current_line >= line_count) {
-             if (!wrapped) {
-                 current_line = 0;
-                 piece_table_iter_init_at_line(doc->pt, &iter, 0);
-                 wrapped = TRUE;
-                 continue;
-             } else {
-                 break; 
-             }
-        }
-        
-        if (wrapped && current_line > looped_limit) break;
-        
-        size_t line_len = piece_table_iter_get_next_line(&iter, buf, sizeof(buf)-1);
-        if (line_len >= sizeof(buf)-1) line_len = sizeof(buf)-1;
-        buf[line_len] = '\0';
-        
-        size_t search_start_idx = 0;
-        if (current_line == start_line && !wrapped) {
-             search_start_idx = offset_in_line + 1; /* Scan AFTER cursor */
-        }
-        
-        if (search_start_idx < line_len) {
-             GMatchInfo *info;
-             if (g_regex_match_full(pattern, buf, -1, search_start_idx, 0, &info, NULL)) {
-                  gint s, e;
-                  g_match_info_fetch_pos(info, 0, &s, &e);
-                  size_t line_abs_start = piece_table_get_offset_of_line(doc->pt, current_line);
-                  result->start = line_abs_start + s;
-                  result->end = line_abs_start + e;
-                  g_match_info_free(info);
-                  g_regex_unref(pattern);
-                  return TRUE;
-             }
-             g_match_info_free(info);
-        }
-        current_line++;
-    }
-    
-    g_regex_unref(pattern);
-    return FALSE;
-}
-
-gboolean
-document_find_prev(Document *doc, SearchMatch *result, size_t start_pos, const char *raw_query, 
-                  gboolean regex, gboolean case_sensitive, gboolean whole_word)
-{
-    if (!doc || !raw_query || !*raw_query) return FALSE;
-    GRegex *pattern = compile_search_regex(raw_query, regex, case_sensitive, whole_word);
-    if (!pattern) return FALSE;
-    
-    size_t line_count = document_get_line_count(doc);
-    
-    PieceTableIter iter;
-    piece_table_iter_init(doc->pt, &iter);
-    
-    char buf[65536];
-    size_t current_line = 0;
-    
-    gboolean found_any = FALSE;
-    SearchMatch last_match_before = {0,0};
-    gboolean found_before = FALSE;
-    SearchMatch last_match_global = {0,0};
-    
-    while (current_line < line_count) {
-        size_t line_len = piece_table_iter_get_next_line(&iter, buf, sizeof(buf)-1);
-        if (line_len >= sizeof(buf)-1) line_len = sizeof(buf)-1;
-        buf[line_len] = '\0';
-        
-        GMatchInfo *info;
-        if (g_regex_match(pattern, buf, 0, &info)) {
-             while (g_match_info_matches(info)) {
-                 gint s, e;
-                 g_match_info_fetch_pos(info, 0, &s, &e);
-                 
-                 size_t line_abs_start = piece_table_get_offset_of_line(doc->pt, current_line);
-                 size_t abs_end = line_abs_start + e;
-                 
-                 SearchMatch m = {line_abs_start + s, abs_end};
-                 last_match_global = m;
-                 found_any = TRUE;
-                 
-                 if (abs_end <= start_pos) {
-                     last_match_before = m;
-                     found_before = TRUE;
-                 }
-                 
-                 g_match_info_next(info, NULL);
-             }
-        }
-        g_match_info_free(info);
-        current_line++;
-    }
-    g_regex_unref(pattern);
-    
-    if (found_before) {
-        *result = last_match_before;
-        return TRUE;
-    }
-    if (found_any) {
-        *result = last_match_global;
-        return TRUE;
-    }
-    return FALSE;
-}
-
-/* --- Async Replace Implementation --- */
-
-struct _ReplaceTask {
-    Document *doc;
-    GArray *matches;
-    char *replacement;
-    char *literal_replacement;
-    
-    gboolean regex;
-    GRegex *cached_regex;
-    
-    int current_idx; /* Iterating Forward: 0 to total_count - 1 */
-    int total_count;
-    int processed_count;
-    
-    /* Bulk Strategy State */
-    GString *new_content_buffer;
-    size_t last_copied_offset;
-    size_t lf_count;  /* Pre-counted newlines to avoid O(N) scan at end */
-    
-    guint idle_id;
-    ReplaceProgressCallback callback;
-    void *user_data;
-    
-    uint64_t start_change_count; /* Fix for Race Condition */
-};
-
-/* Helper to count newlines in a string */
-static size_t count_lf(const char *str, size_t len) {
-    size_t count = 0;
-    for (size_t i = 0; i < len; i++) {
-        if (str[i] == '\n') count++;
-    }
-    return count;
-}
-
-static void replace_task_free(ReplaceTask *task) {
-    if (!task) return;
-    if (task->idle_id) g_source_remove(task->idle_id);
-    if (task->matches) g_array_unref(task->matches);
-    if (task->replacement) g_free(task->replacement);
-    if (task->literal_replacement) g_free(task->literal_replacement);
-    if (task->cached_regex) g_regex_unref(task->cached_regex);
-    if (task->new_content_buffer) g_string_free(task->new_content_buffer, TRUE);
-    g_free(task);
-}
-
-static gboolean replace_idle_step(gpointer user_data) {
-    ReplaceTask *task = (ReplaceTask *)user_data;
-    if (!task) return G_SOURCE_REMOVE;
-    
-    Document *doc = task->doc;
-    
-    /* Time Budget: 15ms (slightly higher for bulk throughput) */
-    /* Race Condition Check: Abort if document modified by user/other actions */
-    if (doc->pt && doc->pt->change_count != task->start_change_count) {
-        /* Document modified externally! Cancel and notify? 
-           We just silently abort or print warning. */
-        g_warning("Async replace aborted: Document modified concurrently.");
-        
-        if (task->callback) {
-             /* -1 signals generic failure/abort */
-            task->callback(0, task->total_count, FALSE, task->user_data); 
-        }
-        
-        task->idle_id = 0;
-        replace_task_free(task);
-        return G_SOURCE_REMOVE;
-    }
-    
-    /* Time Budget: 15ms (slightly higher for bulk throughput) */
-    gint64 start_time = g_get_monotonic_time();
-    gint64 budget_micros = 15000; 
-    
-    /* On first run, allocate buffer if not already */
-    if (!task->new_content_buffer) {
-        /* Estimate size: Current size + (difference * count). 
-           Safe bet: Current size * 1.2 or similar. */
-        size_t current_len = document_get_length(doc);
-        task->new_content_buffer = resource_safe_g_string_sized_new(current_len + 1024);
-    }
-    
-    /* Process continuously until budget exhausted */
-    while (task->current_idx < task->total_count) {
-        /* Check budget every 256 items (faster simple copies) */
-        if (task->processed_count % 256 == 0 && task->processed_count > 0) {
-             if (g_get_monotonic_time() - start_time > budget_micros) {
-                 /* Update Progress and Yield */
-                 if (task->callback) {
-                     task->callback(task->processed_count, task->total_count, FALSE, task->user_data);
-                 }
-                 return G_SOURCE_CONTINUE;
-             }
-        }
-        
-        SearchMatch m = g_array_index(task->matches, SearchMatch, task->current_idx);
-        
-        /* Validate range */
-        if (m.start < task->last_copied_offset) {
-            /* Overlapping matches? Should not happen if search provided non-overlapping results.
-               Skip or clamp. */
-            task->current_idx++;
-            task->processed_count++;
-            continue;
-        }
-        
-        /* 1. Append Text from Last Offset to Match Start */
-        if (m.start > task->last_copied_offset) {
-            size_t gap_len = m.start - task->last_copied_offset;
-            char *gap_text = document_get_text_range(doc, task->last_copied_offset, gap_len);
-            if (gap_text) {
-                g_string_append_len(task->new_content_buffer, gap_text, gap_len);
-                task->lf_count += count_lf(gap_text, gap_len);
-                g_free(gap_text);
-            }
-        }
-        
-        /* 2. Compute and Append Replacement */
-        if (task->regex && task->cached_regex) {
-             size_t match_len = m.end - m.start;
-             char *original_text = document_get_text_range(doc, m.start, match_len);
-             if (original_text) {
-                 char *repl_str = g_regex_replace(task->cached_regex, original_text, -1, 0, task->replacement, 0, NULL);
-                 if (repl_str) {
-                     size_t repl_len = strlen(repl_str);
-                     g_string_append(task->new_content_buffer, repl_str);
-                     task->lf_count += count_lf(repl_str, repl_len);
-                     g_free(repl_str);
-                 }
-                 g_free(original_text);
-             }
-        } else {
-             /* Literal */
-             if (task->literal_replacement) {
-                 size_t lit_len = strlen(task->literal_replacement);
-                 g_string_append(task->new_content_buffer, task->literal_replacement);
-                 task->lf_count += count_lf(task->literal_replacement, lit_len);
-             }
-        }
-        
-        /* Advance */
-        task->last_copied_offset = m.end;
-        task->current_idx++;
-        task->processed_count++;
-    }
-    
-    /* Finished Processing Matches */
-    
-    /* Append Tail (Last Match End to Doc End) */
-    size_t total_len = document_get_length(doc);
-    if (task->last_copied_offset < total_len) {
-        size_t tail_len = total_len - task->last_copied_offset;
-        char *tail_text = document_get_text_range(doc, task->last_copied_offset, tail_len);
-        if (tail_text) {
-            g_string_append_len(task->new_content_buffer, tail_text, tail_len);
-            task->lf_count += count_lf(tail_text, tail_len);
-            g_free(tail_text);
-        }
-    }
-    
-    /* Prepare Confirmation */
-    /* ATOMIC REPLACE of WHOLE DOCUMENT */
-    /* 
-     * PERFORMANCE FIX: Use optimized piece_table_replace_all which creates
-     * chunked pieces to maintain O(log N) line access for rendering.
-     */
-    
-    document_suspend_callbacks(doc);
-    
-    /* Snapshot before/after so the replacement can be undone and redone as one step.
-       (Previously an empty dummy command was pushed: undoing it did nothing, and every
-       older undo command was then applied to the replaced text at stale offsets.) */
-    int undo_fd = document_snapshot_to_fd(doc);
-    
-    /* Suppress undo recording */
-    doc->undo_stack->in_undo_redo = TRUE;
-    
-    /* OPTIMIZED: Use piece_table_replace_all which creates chunked pieces
-     * to maintain O(log N) line access for rendering. */
-    piece_table_replace_all(doc->pt, task->new_content_buffer->str, 
-                            task->new_content_buffer->len, task->lf_count);
-    
-    /* Re-enable undo recording */
-    doc->undo_stack->in_undo_redo = FALSE;
-    
-    int redo_fd = (undo_fd >= 0) ? document_snapshot_to_fd(doc) : -1;
-    if (undo_fd >= 0 && redo_fd >= 0) {
-        undo_stack_push_restore_fd(doc->undo_stack, undo_fd, redo_fd);
-    } else {
-        if (undo_fd >= 0) close(undo_fd);
-        if (redo_fd >= 0) close(redo_fd);
-        undo_stack_discard_history(doc->undo_stack, "could not snapshot the document for Replace All");
-    }
-    
-    /* Mark document as modified */
-    check_modification_state(doc);
-    
-    /* Re-enable callbacks BUT don't trigger them synchronously.
-     * The normal document_resume_callbacks() would invoke all registered
-     * callbacks (including editor_widget_update_adjustments which is O(N)),
-     * causing freeze. Instead, just clear the flag. The UI will update
-     * naturally on next draw cycle when it sees the piece_table change_count. */
-    doc->callbacks_suspended = FALSE;
-    
-    /* Final Callback */
-    if (task->callback) {
-        task->callback(task->total_count, task->total_count, TRUE, task->user_data);
-    }
-    
-    /* We don't free task here. We just return false. */
-    task->idle_id = 0; /* It's removed */
-    
-    return G_SOURCE_REMOVE;
-}
-
-ReplaceTask *
-document_replace_async_start(Document *doc, GArray *matches, const char *replacement, gboolean regex, GRegex *cached_regex, ReplaceProgressCallback callback, void *user_data)
-{
-    if (!doc || !matches || matches->len == 0) return NULL;
-    
-    ReplaceTask *task = g_new0(ReplaceTask, 1);
-    task->doc = doc;
-    task->matches = matches;
-    g_array_ref(matches);
-    
-    /* Normalize replacement string (handles $1, \1, \n, \t, etc.) */
-    task->replacement = normalize_replacement_string(replacement, regex);
-    task->regex = regex;
-    task->cached_regex = cached_regex; 
-    if (cached_regex) g_regex_ref(cached_regex);
-    
-    /* For literal (non-regex), reuse normalized string */
-    if (!regex && task->replacement) {
-        task->literal_replacement = g_strdup(task->replacement);
-    }
-    
-    task->total_count = matches->len;
-    task->current_idx = 0; /* Forward Iteration for Bulk Build */
-    task->processed_count = 0;
-    
-    task->new_content_buffer = NULL; /* Allocated in idle step */
-    task->last_copied_offset = 0;
-    
-    task->callback = callback;
-    task->user_data = user_data;
-    
-    /* Record starting version to detect concurrent modifications */
-    task->start_change_count = doc->pt->change_count;
-    
-    /* Do NOT suspend callbacks or begin undo group yet. 
-       We are just building the string in background. 
-       We will do the actual replace (and suspend/undo) in the final step.
-       
-       Wait, if the user edits the document WHILE we are building the string?
-       That would invalidate our matches and our buffer building!
-       
-       We MUST block user input or lock the document.
-       Currently ViTE is single threaded (GLib Main Loop).
-       The idle function runs on main thread.
-       User events (keypresses) also run on main thread.
-       
-       If we yield (return G_SOURCE_CONTINUE), GMainLoop handles other events (like keypresses!).
-       So the user CAN type while we are yielding.
-       
-       This is dangerous.
-       If the user types, offsets change, matches become invalid.
-       
-       Solution:
-       1. Lock the editor (Set ReadOnly? Show Modal Progress Dialog?).
-       2. Or listen for changes and Cancel the task if document changes.
-       
-       The `find-replace-bar.c` has `on_document_changed`.
-       However, we need to ensure we don't apply a stale buffer.
-       
-       If `Find` is fast, `Replace All` shouldn't take long enough for user to be annoyed by a lock, 
-       BUT if it takes 2 seconds, they might type.
-       
-       Best practice: Cancel Replace if document modified.
-       The existing `on_document_changed` in `find-replace-bar.c` likely handles logic?
-       
-       Let's assume for now we must handle the risk.
-       If we suspend callbacks for the *duration of the task*, the UI won't update, but user might still type?
-       No, `document_suspend_callbacks` just stops specialized listeners.
-       
-       If we want to be safe, `Replace All` should act as a modal operation or faster enough.
-       Given the speedup, it should be fast.
-    */
-    
-    task->idle_id = g_idle_add(replace_idle_step, task);
-    return task;
-}
-
-void document_replace_async_cancel(ReplaceTask *task) {
-    if (!task) return;
-    
-    if (task->idle_id) {
-        /* Note: We no longer suspend/undo in start(), so we don't need to resume/end here. */
-        g_source_remove(task->idle_id);
-        task->idle_id = 0;
-    }
-    
-    replace_task_free(task);
-}
 /* --- Streaming Replace Implementation (File-Backed, Buffered) --- */
 
 struct _StreamingReplaceTask {
     Document *doc;
-    char *query;           /* For literal fast path */
+    Matcher matcher;
     char *replacement;     /* Normalized replacement string */
     size_t replacement_len;
-    size_t query_len;      /* Length of literal query */
-    GRegex *pattern;       /* Compiled pattern for regex */
     
-    gboolean regex;
-    gboolean case_sensitive;
-    gboolean is_multiline;
-    char *full_text;
-    
-    /* Line-by-line processing */
     PieceTableIter iter;
     GString *line_buf;
     size_t current_line;
     size_t total_lines;
     int replace_count;
-    size_t lf_count;
+    
+    /* The text being processed and how much of it has been written */
+    const char *text;
+    size_t text_pos;
     
     /* Temp file for output (buffered I/O) */
     FILE *output_file;
-    char *output_path;
     size_t output_size;
     
     guint idle_id;
     ReplaceProgressCallback callback;
     void *user_data;
     
-    uint64_t start_change_count; /* Fix for Race Condition */
+    uint64_t start_change_count;
 };
 
 static void streaming_replace_task_free(StreamingReplaceTask *task) {
     if (!task) return;
     if (task->idle_id) g_source_remove(task->idle_id);
-    if (task->query) g_free(task->query);
-    if (task->replacement) g_free(task->replacement);
-    if (task->pattern) g_regex_unref(task->pattern);
+    matcher_clear(&task->matcher);
+    g_free(task->replacement);
     if (task->line_buf) g_string_free(task->line_buf, TRUE);
-    if (task->full_text) g_free(task->full_text);
     if (task->output_file) fclose(task->output_file);
-    if (task->output_path) {
-        unlink(task->output_path);
-        g_free(task->output_path);
-    }
+    document_end_task(task->doc);
     g_free(task);
 }
 
-static gboolean streaming_replace_idle_step(gpointer user_data) {
-    StreamingReplaceTask *task = (StreamingReplaceTask *)user_data;
-    if (!task) return G_SOURCE_REMOVE;
-    
-    Document *doc = task->doc;
-    
-    /* Race Condition Check */
-    if (doc->pt && doc->pt->change_count != task->start_change_count) {
-        /* Document modified externally! Cancel and notify? */
-        g_warning("Streaming replace aborted: Document modified concurrently.");
-        if (task->callback) {
-            task->callback(0, task->total_lines, FALSE, task->user_data); 
-        }
-        task->idle_id = 0;
-        streaming_replace_task_free(task);
-        return G_SOURCE_REMOVE;
-    }
-    
-    /* Time Budget: 50ms (increased for speed) */
-    gint64 start_time = g_get_monotonic_time();
-    gint64 budget_micros = 50000;
-    
-    size_t repl_len = task->replacement_len;
-    size_t query_len = task->query_len;
-    
-    if (task->is_multiline && task->full_text) {
-        /* Full in-memory replace for multiline blocks */
-        char *new_text = NULL;
-        
-        if (task->regex && task->pattern) {
-            new_text = g_regex_replace(task->pattern, task->full_text, -1, 0, task->replacement, 0, NULL);
+/* Errors are sticky in the FILE and checked once at the end */
+static void
+replace_write(StreamingReplaceTask *task, const char *data, size_t len)
+{
+    fwrite(data, 1, len, task->output_file);
+    task->output_size += len;
+}
+
+static void
+replace_one_match(size_t start, size_t end, GMatchInfo *info, gpointer user_data)
+{
+    StreamingReplaceTask *task = user_data;
+    replace_write(task, task->text + task->text_pos, start - task->text_pos);
+    if (info) {
+        char *expanded = g_match_info_expand_references(info, task->replacement, NULL);
+        if (expanded) {
+            replace_write(task, expanded, strlen(expanded));
+            task->replace_count++;
+            g_free(expanded);
         } else {
-            /* Literal string replace */
-            GString *res = resource_safe_g_string_sized_new(strlen(task->full_text));
-            char *haystack = task->full_text;
-            char *found = NULL;
-            while (haystack && *haystack) {
-                if (task->case_sensitive) found = strstr(haystack, task->query);
-                else found = strcasestr(haystack, task->query);
-                
-                if (!found) {
-                    g_string_append(res, haystack);
-                    break;
-                }
-                
-                g_string_append_len(res, haystack, found - haystack);
-                g_string_append_len(res, task->replacement, task->replacement_len);
-                task->replace_count++;
-                haystack = found + task->query_len;
-            }
-            new_text = g_string_free(res, FALSE);
+            replace_write(task, task->text + start, end - start); /* keep the match */
         }
-        
-        if (new_text) {
-            size_t new_len = strlen(new_text);
-            fwrite(new_text, 1, new_len, task->output_file);
-            task->output_size += new_len;
-            task->lf_count += count_lf(new_text, new_len);
-            g_free(new_text);
-        } else {
-            /* Fallback if replace fails - just write original text */
-            size_t len = strlen(task->full_text);
-            fwrite(task->full_text, 1, len, task->output_file);
-            task->output_size += len;
-            task->lf_count += count_lf(task->full_text, len);
-        }
-        
-        /* Jump to end logic to finalize file and replace */
-        task->current_line = task->total_lines; 
+    } else {
+        replace_write(task, task->replacement, task->replacement_len);
+        task->replace_count++;
     }
-    
-    /* Process lines - write to temp file */
-    while (task->current_line < task->total_lines) {
-        /* Check budget every 1000 lines (less frequent checks) */
-        if (task->current_line % 1000 == 0 && task->current_line > 0) {
-            if (g_get_monotonic_time() - start_time > budget_micros) {
-                /* Report progress and yield */
-                if (task->callback) {
-                    int progress_pct = (int)((task->current_line * 100) / task->total_lines);
-                    task->callback(progress_pct, task->replace_count, FALSE, task->user_data);
-                }
-                return G_SOURCE_CONTINUE;
-            }
-        }
-        
-        /* Get next line */
-        g_string_truncate(task->line_buf, 0);
-        size_t len = piece_table_iter_get_next_line_string(&task->iter, task->line_buf);
-        
-        if (len == 0 && task->line_buf->len == 0) {
-            break; /* EOF */
-        }
-        
-        char *line = task->line_buf->str;
-        size_t line_len = task->line_buf->len;
-        
-        /* Process this line - write transformed content to temp file */
-        if (task->regex && task->pattern) {
-            /* Regex replacement with manual iteration for safe backref expansion */
-            GMatchInfo *mi = NULL;
-            GError *err = NULL;
-            
-            if (g_regex_match_full(task->pattern, line, line_len, 0, 0, &mi, &err)) {
-                size_t current_pos = 0;
-                while (g_match_info_matches(mi)) {
-                    gint start_pos, end_pos;
-                    g_match_info_fetch_pos(mi, 0, &start_pos, &end_pos);
-                    
-                    /* Write text before match */
-                    if ((size_t)start_pos > current_pos) {
-                        size_t gap = (size_t)start_pos - current_pos;
-                        fwrite(line + current_pos, 1, gap, task->output_file);
-                        task->output_size += gap;
-                        task->lf_count += count_lf(line + current_pos, gap);
-                    }
-                    
-                    /* Expand replacement */
-                    GError *expand_err = NULL;
-                    char *expanded = g_match_info_expand_references(mi, task->replacement, &expand_err);
-                    if (expanded) {
-                        size_t exp_len = strlen(expanded);
-                        fwrite(expanded, 1, exp_len, task->output_file);
-                        task->output_size += exp_len;
-                        task->lf_count += count_lf(expanded, exp_len);
-                        g_free(expanded);
-                    } else {
-                         /* Should not happen, but safe fallback? */
-                         if (expand_err) g_error_free(expand_err);
-                    }
-                    
-                    current_pos = (size_t)end_pos;
-                    task->replace_count++;
-                    g_match_info_next(mi, NULL);
-                }
-                
-                /* Write remaining text after last match */
-                if (current_pos < line_len) {
-                    size_t rest = line_len - current_pos;
-                    fwrite(line + current_pos, 1, rest, task->output_file);
-                    task->output_size += rest;
-                    task->lf_count += count_lf(line + current_pos, rest);
-                }
-                g_match_info_free(mi);
-            } else {
-                /* No match - write original */
-                fwrite(line, 1, line_len, task->output_file);
-                task->output_size += line_len;
-                task->lf_count += count_lf(line, line_len);
-                if (err) g_error_free(err);
-            }
-        } else if (task->query && query_len > 0) {
-            /* Literal replacement - fast path */
-            const char *ptr = line;
-            const char *line_end = line + line_len;
-            
-            while (ptr < line_end) {
-                const char *found;
-                if (task->case_sensitive) {
-                    found = strstr(ptr, task->query);
-                } else {
-                    found = strcasestr(ptr, task->query);
-                }
-                
-                if (!found || found >= line_end) {
-                    /* No more matches - write rest of line */
-                    size_t rest = line_end - ptr;
-                    fwrite(ptr, 1, rest, task->output_file);
-                    task->output_size += rest;
-                    task->lf_count += count_lf(ptr, rest);
-                    break;
-                }
-                
-                /* Write text before match */
-                if (found > ptr) {
-                    size_t before = found - ptr;
-                    fwrite(ptr, 1, before, task->output_file);
-                    task->output_size += before;
-                    task->lf_count += count_lf(ptr, before);
-                }
-                
-                /* Write replacement */
-                if (repl_len > 0) {
-                    fwrite(task->replacement, 1, repl_len, task->output_file);
-                    task->output_size += repl_len;
-                    task->lf_count += count_lf(task->replacement, repl_len);
-                }
-                
-                task->replace_count++;
-                ptr = found + query_len;
-            }
-        } else {
-            /* No query - just write line */
-            fwrite(line, 1, line_len, task->output_file);
-            task->output_size += line_len;
-            task->lf_count += count_lf(line, line_len);
-        }
-        
-        task->current_line++;
+    task->text_pos = end;
+}
+
+/* Replace in the first match_len bytes of text and write all len bytes */
+static void
+replace_in_text(StreamingReplaceTask *task, const char *text, size_t match_len, size_t len)
+{
+    task->text = text;
+    task->text_pos = 0;
+    matcher_foreach(&task->matcher, text, match_len, replace_one_match, task);
+    replace_write(task, text + task->text_pos, len - task->text_pos);
+}
+
+/* Replace the document content with the finished output file, as one undo step.
+ * Returns FALSE, with the document untouched, if the output is incomplete. */
+static gboolean
+commit_output_file(Document *doc, FILE *output, size_t size)
+{
+    struct stat st;
+    int fd = fileno(output);
+    if (fflush(output) != 0 || ferror(output) || fstat(fd, &st) != 0 || (size_t)st.st_size != size) {
+        g_warning("Failed to write the new content: %s", strerror(errno));
+        return FALSE;
     }
-    
-    /* All lines processed - replace document from temp file */
-    if (fflush(task->output_file) != 0) {
-        g_warning("Streaming replace failed during fflush");
-        if (task->callback) task->callback(0, task->replace_count, FALSE, task->user_data);
-        task->idle_id = 0;
-        streaming_replace_task_free(task);
-        return G_SOURCE_REMOVE;
-    }
-    int fd = fileno(task->output_file);
-    if (fsync(fd) < 0) {
-        g_warning("Streaming replace failed during fsync: %s", strerror(errno));
-        if (task->callback) task->callback(0, task->replace_count, FALSE, task->user_data);
-        task->idle_id = 0;
-        streaming_replace_task_free(task);
-        return G_SOURCE_REMOVE;
-    }
-    
-    /* Snapshot BEFORE replacing - for undo support */
+
     int undo_fd = document_snapshot_to_fd(doc);
-    
-    /* Push Undo Command - use output file fd as redo_fd */
     int redo_fd = (undo_fd >= 0) ? dup(fd) : -1;
     if (undo_fd >= 0 && redo_fd >= 0) {
         undo_stack_push_restore_fd(doc->undo_stack, undo_fd, redo_fd);
     } else {
         if (undo_fd >= 0) close(undo_fd);
-        undo_stack_discard_history(doc->undo_stack, "could not snapshot the document for Replace All");
+        undo_stack_discard_history(doc->undo_stack, "could not snapshot the document");
     }
     
-    /* mmap the temp file and replace document content */
-    piece_table_replace_from_fd(doc->pt, fd, task->output_size, task->lf_count);
+    size_t old_lines = piece_table_get_line_count(doc->pt);
+    piece_table_replace_from_fd(doc->pt, fd, size, 0);
+    size_t new_lines = piece_table_get_line_count(doc->pt);
     
-    /* Mark document as modified */
     check_modification_state(doc);
+    document_emit_update(doc, 0, (int)new_lines - (int)old_lines);
+    return TRUE;
+}
+
+static gboolean streaming_replace_idle_step(gpointer user_data) {
+    StreamingReplaceTask *task = (StreamingReplaceTask *)user_data;
+    Document *doc = task->doc;
+    gboolean ok = FALSE;
     
-    /* Report completion */
-    if (task->callback) {
-        task->callback(100, task->replace_count, TRUE, task->user_data);
+    if (doc->pt->change_count != task->start_change_count) {
+        g_warning("Streaming replace aborted: Document modified concurrently.");
+    } else if (task->matcher.multiline) {
+        size_t len = 0;
+        char *text = get_full_text(doc, &len);
+        if (text) {
+            replace_in_text(task, text, len, len);
+            g_free(text);
+            ok = TRUE;
+        }
+    } else {
+        gint64 start_time = g_get_monotonic_time();
+        const gint64 budget_micros = 50000;
+        for (size_t n = 1;; n++) {
+            g_string_truncate(task->line_buf, 0);
+            size_t len = piece_table_iter_get_next_line_string(&task->iter, task->line_buf);
+            if (len == 0) break; /* EOF */
+            
+            /* The matcher needs a NUL where the content ends */
+            char *line = task->line_buf->str;
+            size_t content = line_content_length(line, len);
+            char eol[2] = { line[content], content < len ? line[content + 1] : 0 };
+            line[content] = '\0';
+            replace_in_text(task, line, content, content);
+            replace_write(task, eol, len - content);
+            task->current_line++;
+            
+            if ((n & 255) == 0 && g_get_monotonic_time() - start_time > budget_micros) {
+                if (task->callback) {
+                    int shift = task->total_lines > G_MAXINT ? 16 : 0;
+                    task->callback((int)(task->current_line >> shift), (int)(task->total_lines >> shift),
+                                   FALSE, task->user_data);
+                }
+                return G_SOURCE_CONTINUE;
+            }
+        }
+        ok = TRUE;
     }
     
     task->idle_id = 0;
+    int count = task->replace_count;
+    /* Without a match there is nothing to change (and nothing to undo) */
+    if (ok && count > 0) ok = commit_output_file(doc, task->output_file, task->output_size);
+    
+    ReplaceProgressCallback callback = task->callback;
+    void *callback_data = task->user_data;
     streaming_replace_task_free(task);
+    if (callback) callback(ok ? count : -1, ok ? count : 0, TRUE, callback_data);
     return G_SOURCE_REMOVE;
 }
 
@@ -3146,101 +2056,38 @@ document_replace_streaming_start(Document *doc, const char *raw_query, const cha
 {
     if (!doc || !raw_query || !*raw_query) return NULL;
     
+    size_t total_size = document_get_length(doc);
+    if (!check_disk_space(document_temp_dir(), total_size + (total_size / 20) + (10 * 1024 * 1024))) {
+        return NULL;
+    }
+    
     StreamingReplaceTask *task = g_new0(StreamingReplaceTask, 1);
-    task->doc = doc;
-    task->regex = regex;
-    task->case_sensitive = case_sensitive;
+    task->doc = document_begin_task(doc);
     task->callback = callback;
     task->user_data = user_data;
-    task->output_file = NULL;
+    task->replacement = normalize_replacement_string(replacement ? replacement : "", regex);
+    task->replacement_len = strlen(task->replacement);
     
-    /* Normalize replacement string */
-    task->replacement = normalize_replacement_string(replacement, regex);
-    task->replacement_len = task->replacement ? strlen(task->replacement) : 0;
-    
-    /* Compile pattern or prepare query */
-    if (regex || whole_word) {
-        char *query = NULL;
-        size_t query_len = 0;
-        
-        if (!regex) {
-            char *unescaped = unescape_string(raw_query);
-            query_len = strlen(unescaped);
-            char *safe_query = g_regex_escape_string(unescaped, -1);
-            g_free(unescaped);
-            if (whole_word) {
-                query = g_strdup_printf("\\b%s\\b", safe_query);
-                g_free(safe_query);
-            } else {
-                query = safe_query;
-            }
-        } else {
-            if (whole_word) {
-                query = g_strdup_printf("\\b(?:%s)\\b", raw_query);
-            } else {
-                query = g_strdup(raw_query);
-            }
-            query_len = strlen(raw_query);
-        }
-        
-        GRegexCompileFlags flags = G_REGEX_OPTIMIZE;
-        if (!case_sensitive) flags |= G_REGEX_CASELESS;
-        
-        GError *err = NULL;
-        task->pattern = g_regex_new(query, flags, 0, &err);
-        g_free(query);
-        
-        if (!task->pattern) {
-            if (err) g_error_free(err);
-            streaming_replace_task_free(task);
-            return NULL;
-        }
-        
-        task->query_len = query_len;
-    } else {
-        /* Literal search - use fast path */
-        char *unescaped = unescape_string(raw_query);
-        task->query = unescaped;
-        task->query_len = strlen(unescaped);
-    }
-    
-    task->is_multiline = (strchr(raw_query, '\n') != NULL || strchr(raw_query, '\r') != NULL);
-    if (regex && (strstr(raw_query, "\\n") != NULL || strstr(raw_query, "\\r") != NULL)) {
-        task->is_multiline = TRUE;
-    }
-    
-    if (task->is_multiline) {
-        task->full_text = document_get_text_range(doc, 0, document_get_length(doc));
-    }
-    
-    /* Create temp file for output */
-    task->output_path = g_strdup_printf("%s/vite_replace_XXXXXX", document_temp_dir());
-    int fd = mkstemp(task->output_path);
-    if (fd < 0) {
-        g_warning("Failed to create temp file for replace: %s", strerror(errno));
+    int fd = -1;
+    if (!matcher_init(&task->matcher, doc, raw_query, regex, case_sensitive, whole_word) ||
+        (fd = create_temp_file("vite_replace")) < 0 ||
+        !(task->output_file = fdopen(fd, "w+"))) {
+        if (fd >= 0) close(fd);
         streaming_replace_task_free(task);
         return NULL;
     }
     
-    unlink(task->output_path);
-    
-    /* Convert to FILE* for buffered I/O */
-    task->output_file = fdopen(fd, "w+");
-    if (!task->output_file) {
-        close(fd);
-        streaming_replace_task_free(task);
-        return NULL;
+    if (!regex && !task->matcher.literal) {
+        /* A literal replacement that goes through the regex engine */
+        GString *escaped = g_string_new(task->replacement);
+        g_string_replace(escaped, "\\", "\\\\", 0);
+        g_free(task->replacement);
+        task->replacement = g_string_free(escaped, FALSE);
     }
     
-    /* Initialize iterator for line processing */
     piece_table_iter_init(doc->pt, &task->iter);
     task->line_buf = resource_safe_g_string_sized_new(4096);
     task->total_lines = document_get_line_count(doc);
-    task->current_line = 0;
-    task->replace_count = 0;
-    task->output_size = 0;
-    task->lf_count = 0;
-    
     task->start_change_count = doc->pt->change_count;
     
     task->idle_id = g_idle_add(streaming_replace_idle_step, task);
@@ -3248,16 +2095,8 @@ document_replace_streaming_start(Document *doc, const char *raw_query, const cha
 }
 
 void document_replace_streaming_cancel(StreamingReplaceTask *task) {
-    if (!task) return;
-    
-    if (task->idle_id) {
-        g_source_remove(task->idle_id);
-        task->idle_id = 0;
-    }
-    
     streaming_replace_task_free(task);
 }
-
 
 
 /* Async Loading Wrapper */
@@ -3319,6 +2158,7 @@ on_pt_loaded(GObject *source G_GNUC_UNUSED, GAsyncResult *res, gpointer user_dat
        We can do that inside document_load_file_finish.
     */
     
+    document_free(ctx->doc);
     g_free(ctx->filename);
     g_free(ctx);
 }
@@ -3332,7 +2172,7 @@ document_load_file_async(Document *doc, const char *filename, GCancellable *canc
     doc->pending_file_path = filename ? g_strdup(filename) : NULL;
     
     DocLoadCtx *ctx = g_new0(DocLoadCtx, 1);
-    ctx->doc = doc;
+    ctx->doc = document_ref(doc);
     ctx->callback = callback;
     ctx->user_data = user_data;
     ctx->filename = g_strdup(filename);
@@ -3360,7 +2200,7 @@ document_load_file_finish(Document *doc, GAsyncResult *res, GError **error)
             g_free(loaded_path);
         }
         
-        doc->saved_command = NULL;
+        doc->saved_serial = undo_stack_state_serial(doc->undo_stack);
         doc->callbacks_suspended = FALSE;
         
         /* Notify change */
@@ -3391,90 +2231,12 @@ void filter_result_free(FilterResult *res) {
     g_free(res);
 }
 
-FilterResult *document_filter_lines(Document *doc, const char *pattern, gboolean regex, gboolean case_sensitive) {
-    /* Synchronous wrapper around async implementation for backward compatibility if needed, 
-       or just keep original for small files? 
-       Actually, let's keep the original sync implementation for now or redirect?
-       For now, let's keep the original implementation but maybe optimized?
-       No, the plan is to use async entirely in the UI. 
-       Let's leave this existing sync function as is for now, or minimal update.
-    */
-    if (!doc || !pattern || !*pattern) return NULL;
-
-    GRegex *reg = NULL;
-    if (regex) {
-        GError *err = NULL;
-        GRegexCompileFlags flags = G_REGEX_OPTIMIZE;
-        if (!case_sensitive) flags |= G_REGEX_CASELESS;
-        
-        reg = g_regex_new(pattern, flags, 0, &err);
-        if (err) {
-            g_warning("Invalid regex for filter: %s", err->message);
-            g_error_free(err);
-            return NULL; 
-        }
-    }
-
-    size_t total_lines = document_get_line_count(doc);
-    /* Use 0 match length for line indices */
-    CompactMatches *matches_storage = compact_matches_new(0);
-
-    char *lower_pattern = NULL;
-    if (!regex && !case_sensitive) {
-        lower_pattern = g_utf8_strdown(pattern, -1);
-    }
-
-    /* Stack optimization for non-regex search? */
-    /* Implementation kept simple for sync version */
-
-    for (size_t i = 0; i < total_lines; i++) {
-        size_t len;
-        char *line = document_get_line(doc, i, &len);
-        if (!line) continue;
-        
-        gboolean match = FALSE;
-        if (regex) {
-            match = g_regex_match(reg, line, 0, NULL);
-        } else {
-            if (case_sensitive) {
-                match = (strstr(line, pattern) != NULL);
-            } else {
-                char *lower_line = g_utf8_strdown(line, -1);
-                match = (strstr(lower_line, lower_pattern) != NULL);
-                g_free(lower_line);
-            }
-        }
-        
-        if (match) {
-            compact_matches_append(matches_storage, i);
-        }
-        
-        g_free(line);
-    }
-
-    if (reg) g_regex_unref(reg);
-    if (lower_pattern) g_free(lower_pattern);
-
-    FilterResult *res = g_new0(FilterResult, 1);
-    res->matches = matches_storage;
-    res->count = compact_matches_count(res->matches);
-    
-    return res;
-}
-
 struct _DocumentFilterTask {
     Document *doc;
     PieceTableIter iter;
-    GArray *matches;
-    
-    char *pattern;
-    GRegex *regex_pattern;
-    gboolean is_regex;
-    gboolean is_multiline;
-    char *full_text;
-    gboolean case_sensitive;
-    
-    char *lower_pattern; /* For case-insensitive string search */
+    uint64_t start_change_count;
+    Matcher matcher;
+    GString *line_buf;
     
     size_t total_lines;
     size_t processed_lines;
@@ -3482,36 +2244,20 @@ struct _DocumentFilterTask {
     CompactMatches *matches_storage;
 };
 
-DocumentFilterTask *document_filter_async_start(Document *doc, const char *pattern, gboolean regex, gboolean case_sensitive) {
-    if (!doc || !pattern) return NULL;
+DocumentFilterTask *document_filter_async_start(Document *doc, const char *pattern, gboolean regex, gboolean case_sensitive, gboolean whole_word) {
+    if (!doc || !pattern || !*pattern) return NULL;
     
     DocumentFilterTask *task = g_new0(DocumentFilterTask, 1);
-    task->doc = doc;
-    task->pattern = g_strdup(pattern);
-    task->is_regex = regex;
-    task->case_sensitive = case_sensitive;
-    
-    if (regex) {
-        GError *err = NULL;
-        GRegexCompileFlags flags = G_REGEX_OPTIMIZE;
-        if (!case_sensitive) flags |= G_REGEX_CASELESS;
-        task->regex_pattern = g_regex_new(pattern, flags, 0, &err);
-        if (err) {
-            g_warning("Invalid regex: %s", err->message);
-            g_error_free(err);
-            /* Continue anyway, will just match nothing */
-        }
-    } else {
-        if (!case_sensitive) {
-            task->lower_pattern = g_utf8_strdown(pattern, -1);
-        }
+    task->doc = document_ref(doc);
+    if (!matcher_init(&task->matcher, doc, pattern, regex, case_sensitive, whole_word)) {
+        document_filter_async_cancel(task);
+        return NULL;
     }
-    
+    task->line_buf = g_string_sized_new(4096);
     task->total_lines = document_get_line_count(doc);
+    task->start_change_count = doc->pt->change_count;
     /* Initialize with match_length=0 since we store line indices */
     task->matches_storage = compact_matches_new(0);
-    
-    /* Initialize Iterator */
     piece_table_iter_init(doc->pt, &task->iter);
     
     return task;
@@ -3520,65 +2266,23 @@ DocumentFilterTask *document_filter_async_start(Document *doc, const char *patte
 gboolean document_filter_async_step(DocumentFilterTask *task, gint64 time_budget_us) {
     if (!task) return TRUE;
     
+    /* The iterator is not valid any more after an edit: stop with what was found */
+    if (task->doc->pt->change_count != task->start_change_count) return TRUE;
+    
     gint64 start_time = g_get_monotonic_time();
-    char buf[4096]; /* 4KB stack buffer for line checking */
     
     while (task->processed_lines < task->total_lines) {
-        /* Check time budget */
         if ((g_get_monotonic_time() - start_time) > time_budget_us) {
             return FALSE; /* Yield */
         }
         
-        /* Get next line into buffer without malloc if possible */
-        /* Note: piece_table_iter_get_next_line handles the traversal */
-        size_t len = piece_table_iter_get_next_line(&task->iter, buf, sizeof(buf) - 1);
+        g_string_truncate(task->line_buf, 0);
+        size_t len = piece_table_iter_get_next_line_string(&task->iter, task->line_buf);
+        g_string_truncate(task->line_buf, line_content_length(task->line_buf->str, len));
         
-        /* IMPORTANT: Iter returns FULL line length, which might exceed buffer. Clamp it! */
-        if (len >= sizeof(buf)) len = sizeof(buf) - 1;
-        
-        buf[len] = '\0'; /* Null terminate for regex/strstr */
-        
-        /* If line was truncated (len == sizeof(buf)-1), we might miss matches at the end.
-           For filter, this is an acceptable trade-off for speed vs correctness on extremely long lines.
-           Or we could alloc only for long lines. let's stick to stack for speed. 
-           Most code lines are < 4KB. */
-           
-        gboolean match = FALSE;
-        
-        if (task->is_regex) {
-            if (task->regex_pattern) {
-                match = g_regex_match(task->regex_pattern, buf, 0, NULL);
-            }
-            /* If invalid regex, match remains FALSE */
-        } else {
-            if (task->case_sensitive) {
-                match = (strstr(buf, task->pattern) != NULL);
-            } else {
-                /* Optimization: Avoid full lowercasing if not needed? 
-                   We do need to lowercase the line to search case-insensitively. */
-                char *lower_line = NULL;
-                if (g_utf8_validate(buf, len, NULL)) {
-                    lower_line = g_utf8_strdown(buf, len);
-                } else {
-                    /* Fallback for binary/invalid data: ASCII lowercasing */
-                    lower_line = g_strdup(buf);
-                    for (size_t i = 0; i < len; ++i) {
-                        lower_line[i] = g_ascii_tolower(lower_line[i]);
-                    }
-                }
-                
-                if (task->lower_pattern && lower_line) {
-                    /* Note: strstr might not be ideal for binary, but it's safe enough if null-terminated */
-                    match = (strstr(lower_line, task->lower_pattern) != NULL);
-                }
-                g_free(lower_line);
-            }
-        }
-        
-        if (match) {
+        if (matcher_matches(&task->matcher, task->line_buf->str, task->line_buf->len)) {
             compact_matches_append(task->matches_storage, task->processed_lines);
         }
-        
         task->processed_lines++;
     }
     
@@ -3602,11 +2306,10 @@ FilterResult *document_filter_async_finish(DocumentFilterTask *task) {
 void document_filter_async_cancel(DocumentFilterTask *task) {
     if (!task) return;
     
-    if (task->pattern) g_free(task->pattern);
-    if (task->lower_pattern) g_free(task->lower_pattern);
-    if (task->regex_pattern) g_regex_unref(task->regex_pattern);
+    matcher_clear(&task->matcher);
+    if (task->line_buf) g_string_free(task->line_buf, TRUE);
     if (task->matches_storage) compact_matches_free(task->matches_storage);
-    
+    document_free(task->doc);
     g_free(task);
 }
 
@@ -3636,14 +2339,11 @@ struct _StreamingChangeCaseTask {
     void *user_data;
     
     FILE *output_file;
-    char *output_path;
     
     PieceTableIter iter;
+    uint64_t start_change_count;
     size_t current_offset;
     size_t total_size;
-    
-    size_t output_size;
-    size_t lf_count;
     
     guint idle_id;
     
@@ -3656,66 +2356,10 @@ streaming_change_case_task_free(StreamingChangeCaseTask *task)
 {
     if (!task) return;
     
+    if (task->idle_id) g_source_remove(task->idle_id);
     if (task->output_file) fclose(task->output_file);
-    if (task->output_path) {
-        unlink(task->output_path);
-        g_free(task->output_path);
-    }
-    
+    document_end_task(task->doc);
     g_free(task);
-}
-
-
-
-/* Helper to snapshot current document state to a temp file (Returns FD) */
-static int
-document_snapshot_to_fd(Document *doc)
-{
-    char *path = g_strdup_printf("%s/vite_snapshot_XXXXXX", document_temp_dir());
-    int fd = mkstemp(path);
-    if (fd == -1) {
-        g_free(path);
-        return -1;
-    }
-    
-    unlink(path);
-    g_free(path);
-    
-    FILE *f = fdopen(fd, "w+");
-    if (!f) {
-        close(fd);
-        return -1;
-    }
-    
-    /* Stream entire document to file */
-    PieceTableIter iter;
-    piece_table_iter_init(doc->pt, &iter);
-    
-    size_t chunk_len;
-    const char *chunk;
-    gboolean success = TRUE;
-    
-    while ((chunk = piece_table_iter_get_chunk(&iter, &chunk_len))) {
-        if (chunk_len > 0) {
-            if (fwrite(chunk, 1, chunk_len, f) != chunk_len) {
-                g_warning("document_snapshot_to_fd: fwrite failed");
-                success = FALSE;
-                break;
-            }
-        }
-        piece_table_iter_advance(&iter, chunk_len);
-    }
-    
-    if (!success) {
-        fclose(f);
-        return -1;
-    }
-    
-    fflush(f);
-    int ret_fd = dup(fileno(f));
-    fclose(f);
-    
-    return ret_fd; /* Caller owns fd */
 }
 
 static gboolean
@@ -3724,18 +2368,20 @@ streaming_change_case_idle_step(gpointer user_data)
     StreamingChangeCaseTask *task = user_data;
     Document *doc = task->doc;
     
-    /* Process a chunk of time (e.g. 2-5ms) or fixed bytes */
-    /* Let's process 64KB per step to yield to UI */
-    const size_t BYTES_PER_STEP = 65536;
-    size_t processed_this_step = 0;
+    gboolean aborted = (doc->pt->change_count != task->start_change_count);
+    if (aborted) g_warning("Change case aborted: Document modified concurrently.");
     
+    gint64 start_time = g_get_monotonic_time();
     char buf[4096];
     
-    while (processed_this_step < BYTES_PER_STEP) {
+    while (!aborted && g_get_monotonic_time() - start_time < 10000) {
         size_t available = 0;
         const char *ptr = piece_table_iter_get_chunk(&task->iter, &available);
         
-        if (!ptr || available == 0) break;
+        if (!ptr || available == 0) {
+            aborted = (task->current_offset < task->total_size); /* could not read everything */
+            break;
+        }
         
         size_t chunk_len = MIN(available, sizeof(buf));
         
@@ -3792,66 +2438,23 @@ streaming_change_case_idle_step(gpointer user_data)
         
         /* Write to output */
         fwrite(buf, 1, chunk_len, task->output_file);
-        task->output_size += chunk_len;
-        task->lf_count += count_lf(buf, chunk_len);
-        
         task->current_offset += chunk_len;
-        processed_this_step += chunk_len;
-        
-        /* Report progress */
-        if (task->callback && (task->current_offset % 65536 == 0)) {
-            task->callback(task->current_offset, task->total_size, FALSE, task->user_data);
-        }
     }
     
-    if (task->current_offset >= task->total_size) {
-        /* Done */
-        if (fflush(task->output_file) != 0) {
-            g_warning("Streaming change case failed during fflush");
-            if (task->callback) task->callback(0, task->total_size, FALSE, task->user_data);
-            task->idle_id = 0;
-            streaming_change_case_task_free(task);
-            return G_SOURCE_REMOVE;
-        }
-        int fd = fileno(task->output_file);
-        if (fsync(fd) < 0) {
-            g_warning("Streaming change case failed during fsync: %s", strerror(errno));
-            if (task->callback) task->callback(0, task->total_size, FALSE, task->user_data);
-            task->idle_id = 0;
-            streaming_change_case_task_free(task);
-            return G_SOURCE_REMOVE;
-        }
-        
-        /* Snapshot BEFORE replacing logic */
-        int undo_fd = document_snapshot_to_fd(doc);
-        
-        /* Replace document content */
-        piece_table_replace_from_fd(doc->pt, fd, task->output_size, task->lf_count);
-
-        /* Snapshot AFTER replacing logic */
-        int redo_fd = document_snapshot_to_fd(doc);
-
-        /* Push Undo CMD */
-        if (undo_fd >= 0 && redo_fd >= 0) {
-             undo_stack_push_restore_fd(doc->undo_stack, undo_fd, redo_fd);
-        } else {
-             if (undo_fd >= 0) close(undo_fd);
-             if (redo_fd >= 0) close(redo_fd);
-             undo_stack_discard_history(doc->undo_stack, "could not snapshot the document for Change Case");
-        }
-        
-        /* Mark document as modified */
-        check_modification_state(doc);
-        
-        if (task->callback) {
-            task->callback(task->total_size, task->total_size, TRUE, task->user_data);
-        }
-        
+    if (aborted || task->current_offset >= task->total_size) {
+        gboolean ok = !aborted && commit_output_file(doc, task->output_file, task->total_size);
+        ReplaceProgressCallback callback = task->callback;
+        void *callback_data = task->user_data;
         task->idle_id = 0;
         streaming_change_case_task_free(task);
+        if (callback) callback(ok ? 1000 : -1, 1000, TRUE, callback_data);
         return G_SOURCE_REMOVE;
     }
     
+    /* Per mille: the offsets may not fit into the int parameters */
+    if (task->callback) {
+        task->callback((int)((double)task->current_offset / task->total_size * 1000), 1000, FALSE, task->user_data);
+    }
     return G_SOURCE_CONTINUE;
 }
 
@@ -3874,7 +2477,8 @@ document_change_case_streaming_start(Document *doc,
     }
     
     StreamingChangeCaseTask *task = g_new0(StreamingChangeCaseTask, 1);
-    task->doc = doc;
+    task->doc = document_begin_task(doc);
+    task->start_change_count = doc->pt->change_count;
     task->start = MIN(start, end);
     task->end = MAX(start, end);
     task->simple_func = simple_func;
@@ -3883,20 +2487,9 @@ document_change_case_streaming_start(Document *doc,
     task->user_data = user_data;
     task->new_word = TRUE; /* Default start state */
     
-    /* Create temp file */
-    task->output_path = g_strdup_printf("%s/vite_case_XXXXXX", document_temp_dir());
-    int fd = mkstemp(task->output_path);
-    if (fd < 0) {
-        g_warning("Failed to create temp file: %s", strerror(errno));
-        streaming_change_case_task_free(task);
-        return NULL;
-    }
-    
-    unlink(task->output_path);
-    
-    task->output_file = fdopen(fd, "w+");
-    if (!task->output_file) {
-        close(fd);
+    int fd = create_temp_file("vite_case");
+    if (fd < 0 || !(task->output_file = fdopen(fd, "w+"))) {
+        if (fd >= 0) close(fd);
         streaming_change_case_task_free(task);
         return NULL;
     }
@@ -3913,11 +2506,6 @@ document_change_case_streaming_start(Document *doc,
 void
 document_change_case_streaming_cancel(StreamingChangeCaseTask *task)
 {
-    if (!task) return;
-    if (task->idle_id) {
-        g_source_remove(task->idle_id);
-        task->idle_id = 0;
-    }
     streaming_change_case_task_free(task);
 }
 
@@ -3932,239 +2520,114 @@ document_check_encoding_lossy(Document *doc)
     return piece_table_check_encoding_lossy(doc->pt);
 }
 
-gboolean
-document_save_as(Document *doc, const char *path, GError **error)
-{
-    if (!doc) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT, "NULL document");
-        return FALSE;
-    }
-    
-    if (!path || *path == '\0') {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT, "Invalid path");
-        return FALSE;
-    }
-    
-    /* Create temp file in same directory as target for atomic rename */
-    char *dir = g_path_get_dirname(path);
-    char *temp_path = g_strdup_printf("%s/.vite_save_XXXXXX", dir);
-    g_free(dir);
-    
-    struct stat st;
-    gboolean has_stat = (stat(path, &st) == 0);
-
-    int fd = mkstemp(temp_path);
-    if (fd < 0) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                    "Failed to create temp file: %s", strerror(errno));
-        g_free(temp_path);
-        return FALSE;
-    }
-    
-    if (has_stat) {
-        fchmod(fd, st.st_mode & 07777);
-    } else {
-        mode_t mask = umask(0);
-        umask(mask);
-        fchmod(fd, 0666 & ~mask);
-    }
-    
-    /* Stream content to temp file */
-    if (!piece_table_save_to_fd(doc->pt, fd, error)) {
-        close(fd);
-        unlink(temp_path);
-        g_free(temp_path);
-        return FALSE;
-    }
-    
-    /* Ensure data is on disk before rename */
-    if (fsync(fd) < 0) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                    "fsync failed: %s", strerror(errno));
-        close(fd);
-        unlink(temp_path);
-        g_free(temp_path);
-        return FALSE;
-    }
-    
-    close(fd);
-    
-    /* Atomic rename */
-    if (rename(temp_path, path) < 0) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                    "Rename failed: %s", strerror(errno));
-        unlink(temp_path);
-        g_free(temp_path);
-        return FALSE;
-    }
-    
-    g_free(temp_path);
-    
-    /* Provide changes done hint to trigger external change monitor immediately on save if not monitored */
-    GFile *gfile = g_file_new_for_path(path);
-    GFileInfo *info = g_file_query_info(gfile,
-                                        G_FILE_ATTRIBUTE_TIME_MODIFIED "," G_FILE_ATTRIBUTE_TIME_MODIFIED_USEC,
-                                        G_FILE_QUERY_INFO_NONE, NULL, NULL);
-    if (info) {
-        document_set_last_mtime_from_info(doc, info);
-        g_object_unref(info);
-    }
-    g_object_unref(gfile);
-
-    /* Update document state */
-    document_set_file_path(doc, path);
-    document_mark_saved(doc);
-    
-    return TRUE;
-}
-
-void
-document_reload_from_disk(Document *doc)
-{
-    if (!doc || !doc->file_path) return;
-
-    /* Suspend callbacks to prevent partial UI updates */
-    document_suspend_callbacks(doc);
-
-    size_t old_line_count = piece_table_get_line_count(doc->pt);
-
-    /* Close old piece table and open fresh from disk */
-    piece_table_free(doc->pt);
-    doc->pt = piece_table_new(doc->file_path);
-
-    /* Clear undo stack */
-    undo_stack_clear(doc->undo_stack);
-    doc->saved_command = NULL;
-
-    /* Update last_mtime after reload */
-    GFile *file = g_file_new_for_path(doc->file_path);
-    GFileInfo *info = g_file_query_info(file,
-                                        G_FILE_ATTRIBUTE_TIME_MODIFIED "," G_FILE_ATTRIBUTE_TIME_MODIFIED_USEC,
-                                        G_FILE_QUERY_INFO_NONE, NULL, NULL);
-    if (info) {
-        document_set_last_mtime_from_info(doc, info);
-        g_object_unref(info);
-    }
-    g_object_unref(file);
-
-    /* Compute changes */
-    size_t new_line_count = piece_table_get_line_count(doc->pt);
-    int line_delta = (int)new_line_count - (int)old_line_count;
-
-    /* Resume and trigger updates */
-    document_resume_callbacks(doc);
-
-    /* Force trigger the edit callback to notify it has been replaced from 0 length */
-    size_t current_len = document_get_length(doc);
-    for (GList *l = doc->edit_callbacks; l != NULL; l = l->next) {
-        EditCallbackNode *cb = l->data;
-        /* Technically the whole file was replaced, but sending delta of new length provides a hint to recompute length etc */
-        cb->func(doc, 0, current_len, cb->user_data);
-    }
-
-    document_emit_update(doc, 0, line_delta);
-}
-
-gboolean
-document_save(Document *doc, GError **error)
-{
-    if (!doc) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT, "NULL document");
-        return FALSE;
-    }
-    
-    const char *current_path = document_get_file_path(doc);
-    if (!current_path) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
-                    "Document has no file path. Use Save As.");
-        return FALSE;
-    }
-    
-    /* IMPORTANT: Make a copy of the path because document_save_as() will
-     * call document_set_file_path() which frees doc->file_path.
-     * If we pass doc->file_path directly, it becomes a use-after-free. */
-    char *path_copy = g_strdup(current_path);
-    gboolean result = document_save_as(doc, path_copy, error);
-    g_free(path_copy);
-    
-    return result;
-}
-
 /* Async Save Task */
 struct _DocumentSaveTask {
     Document *doc;
-    char *path;
+    char *path;        /* as the user knows it; may be a symlink */
+    char *target_path; /* the real file that gets replaced */
     char *temp_path;
     int fd;
     PieceTableSaveTask *pt_task;
-    gboolean cancelled;
-    GError *error;
 };
 
-DocumentSaveTask *
-document_save_async_start(Document *doc, const char *path)
+/* Saving replaces the file with rename(). For a symlink that has to happen to the
+ * file it points to, or the link would turn into a regular file. */
+static char *
+resolve_save_target(const char *path)
 {
-    if (!doc || !path) return NULL;
-    
-    /* Disk Space Check */
-    size_t total_size = document_get_length(doc);
-    size_t required = total_size + (total_size / 20) + (10 * 1024 * 1024);
-    
-    char *dir = g_path_get_dirname(path);
-    /* Check disk space in the TARGET directory, not /tmp */
-    if (!check_disk_space(dir, required)) {
+    char *real = realpath(path, NULL);
+    if (real) {
+        char *copy = g_strdup(real);
+        free(real);
+        return copy;
+    }
+    char *link = g_file_read_link(path, NULL);
+    if (link) {
+        /* Dangling link: create what it points to */
+        char *dir = g_path_get_dirname(path);
+        char *target = g_canonicalize_filename(link, dir);
         g_free(dir);
-        return NULL;
+        g_free(link);
+        return target;
     }
-    
-    /* Create temp file */
-    char *temp_path = g_strdup_printf("%s/.vite_save_XXXXXX", dir);
-    g_free(dir);
-    
-    struct stat st;
-    gboolean has_stat = (stat(path, &st) == 0);
+    return g_strdup(path);
+}
 
-    int fd = mkstemp(temp_path);
-    if (fd < 0) {
-        g_warning("Failed to create temp file: %s", strerror(errno));
-        g_free(temp_path);
+static void
+document_save_task_free(DocumentSaveTask *task)
+{
+    if (!task) return;
+    if (task->pt_task) piece_table_save_async_finalize(task->pt_task);
+    if (task->fd >= 0) close(task->fd);
+    if (task->temp_path) unlink(task->temp_path); /* no-op after the rename */
+    g_free(task->temp_path);
+    g_free(task->target_path);
+    g_free(task->path);
+    document_free(task->doc);
+    g_free(task);
+}
+
+DocumentSaveTask *
+document_save_async_start(Document *doc, const char *path, GError **error)
+{
+    if (!doc || !path || !*path) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT, "Invalid path");
         return NULL;
-    }
-    
-    if (has_stat) {
-        fchmod(fd, st.st_mode & 07777);
-    } else {
-        mode_t mask = umask(0);
-        umask(mask);
-        fchmod(fd, 0666 & ~mask);
     }
     
     DocumentSaveTask *task = g_new0(DocumentSaveTask, 1);
     task->doc = document_ref(doc); /* Keep doc alive during async save */
     task->path = g_strdup(path);
-    task->temp_path = temp_path;
-    task->fd = fd;
-    task->pt_task = piece_table_save_async_start(doc->pt, fd);
-    task->cancelled = FALSE;
-    task->error = NULL;
+    task->target_path = resolve_save_target(path);
+    task->fd = -1;
     
-    if (!task->pt_task) {
-        close(fd);
-        unlink(temp_path);
-        g_free(temp_path);
-        g_free(task->path);
-        document_free(task->doc); /* Cleanup ref if start fails */
-        g_free(task);
+    char *dir = g_path_get_dirname(task->target_path);
+    size_t total_size = document_get_length(doc);
+    if (!check_disk_space(dir, total_size + (total_size / 20) + (1024 * 1024))) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_NO_SPACE, "Not enough disk space in %s", dir);
+        g_free(dir);
+        document_save_task_free(task);
         return NULL;
     }
     
+    /* Temp file in the same directory, for an atomic rename */
+    char *temp_path = g_strdup_printf("%s/.vite_save_XXXXXX", dir);
+    task->fd = mkstemp(temp_path);
+    if (task->fd < 0) {
+        int err = errno;
+        g_set_error(error, G_IO_ERROR, g_io_error_from_errno(err),
+                    "Cannot write to the folder %s: %s", dir, strerror(err));
+        g_free(temp_path);
+        g_free(dir);
+        document_save_task_free(task);
+        return NULL;
+    }
+    g_free(dir);
+    task->temp_path = temp_path;
+    
+    struct stat st;
+    if (stat(task->target_path, &st) == 0) {
+        /* Keep owner and mode. chown() clears setuid bits, so it goes first; the
+           owner can only be kept by root, but the group often can. */
+        if (fchown(task->fd, st.st_uid, st.st_gid) != 0 &&
+            fchown(task->fd, (uid_t)-1, st.st_gid) != 0) {
+            g_debug("Could not keep the owner of %s", task->target_path);
+        }
+        fchmod(task->fd, st.st_mode & 07777);
+    } else {
+        mode_t mask = umask(0);
+        umask(mask);
+        fchmod(task->fd, 0666 & ~mask);
+    }
+    
+    task->pt_task = piece_table_save_async_start(doc->pt, task->fd);
     return task;
 }
 
 gboolean
 document_save_async_step(DocumentSaveTask *task, gint64 budget_us, double *progress_out)
 {
-    if (!task || task->cancelled) {
+    if (!task) {
         if (progress_out) *progress_out = 1.0;
         return TRUE;
     }
@@ -4177,89 +2640,25 @@ document_save_async_finish(DocumentSaveTask *task, GError **error)
 {
     if (!task) return;
     
-    if (task->cancelled) {
-        /* Clean up temp file */
-        if (task->fd >= 0) close(task->fd);
-        if (task->temp_path) {
-            unlink(task->temp_path);
-            g_free(task->temp_path);
-        }
-        g_free(task->path);
-        if (task->pt_task) piece_table_save_async_cancel(task->pt_task);
-        document_free(task->doc);
-        g_free(task);
-        return;
-    }
-    
-    /* Check for write errors */
     GError *write_err = piece_table_save_async_get_error(task->pt_task);
     if (write_err) {
         g_propagate_error(error, write_err);
-        
-        piece_table_save_async_finalize(task->pt_task);
-        if (task->fd >= 0) close(task->fd);
-        unlink(task->temp_path); /* Delete partial file */
-        
-        g_free(task->temp_path);
-        g_free(task->path);
-        document_free(task->doc);
-        g_free(task);
-        return;
-    }
-    
-    /* Finalize stream */
-    piece_table_save_async_finalize(task->pt_task);
-    
-    /* fsync and close */
-    int fsync_err = 0;
-    if (task->fd >= 0) {
-        if (fsync(task->fd) < 0) {
-            fsync_err = errno;
-        }
-        close(task->fd);
-    }
-    
-    if (fsync_err != 0) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                    "fsync failed: %s", strerror(fsync_err));
-        unlink(task->temp_path);
-    } else if (rename(task->temp_path, task->path) < 0) {
-        /* Atomic rename */
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                    "Rename failed: %s", strerror(errno));
-        unlink(task->temp_path);
+    } else if (rename(task->temp_path, task->target_path) < 0) {
+        int err = errno;
+        g_set_error(error, G_IO_ERROR, g_io_error_from_errno(err),
+                    "Rename failed: %s", strerror(err));
     } else {
-        /* Provide changes done hint after async save */
-        GFile *gfile = g_file_new_for_path(task->path);
-        GFileInfo *info = g_file_query_info(gfile,
-                                            G_FILE_ATTRIBUTE_TIME_MODIFIED "," G_FILE_ATTRIBUTE_TIME_MODIFIED_USEC,
-                                            G_FILE_QUERY_INFO_NONE, NULL, NULL);
-        if (info) {
-            document_set_last_mtime_from_info(task->doc, info);
-            g_object_unref(info);
-        }
-        g_object_unref(gfile);
-
-        /* Success - update document state */
-        document_set_file_path(task->doc, task->path);
+        g_clear_pointer(&task->temp_path, g_free);
+        document_set_file_path(task->doc, task->path); /* also records the new mtime */
         document_mark_saved(task->doc);
     }
-    
-    g_free(task->temp_path);
-    g_free(task->path);
-    document_free(task->doc);
-    g_free(task);
+    document_save_task_free(task);
 }
 
 void
 document_save_async_cancel(DocumentSaveTask *task)
 {
-    if (task) {
-        task->cancelled = TRUE;
-        if (task->pt_task) {
-            piece_table_save_async_cancel(task->pt_task);
-        }
-    }
+    document_save_task_free(task);
 }
 
 gboolean

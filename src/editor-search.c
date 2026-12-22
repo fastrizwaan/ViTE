@@ -342,108 +342,29 @@ editor_widget_anchor_search(EditorWidget *self, gboolean strict_after)
     }
 }
 
-void 
-editor_widget_replace_current(EditorWidget *self, const char *replacement, gboolean regex, const char *regex_text)
+gboolean
+editor_widget_replace_current(EditorWidget *self, const char *query, const char *replacement,
+                              gboolean regex, gboolean case_sensitive, gboolean whole_word)
 {
     SearchMatch m;
-    gboolean found = FALSE;
-    
-    if (self->active_search) {
-        size_t total = document_search_task_get_match_count(self->active_search);
-        if (self->global_match_idx < total) {
-            if (document_search_task_get_match_at(self->active_search, self->global_match_idx, &m)) {
-                found = TRUE;
-            }
-        }
-    } else if (self->search_matches && self->current_match_idx != -1) {
-        if (self->current_match_idx < (int)self->search_matches->len) {
-            m = g_array_index(self->search_matches, SearchMatch, self->current_match_idx);
-            found = TRUE;
-        }
-    }
-    
-    if (!found) return;
-    
-    char *final_replacement = NULL;
-    
-    if (regex && regex_text && *regex_text) {
-        GError *err = NULL;
-        GRegex *pattern = g_regex_new(regex_text, G_REGEX_OPTIMIZE | G_REGEX_CASELESS, 0, &err); 
-        
-        if (pattern) {
-             /* Need context for Lookarounds/Anchors! */
-             size_t len = 0;
-             size_t line_idx = document_get_line_of_offset(self->doc, m.start);
-             char *line_text = document_get_line(self->doc, line_idx, &len);
-             size_t line_start = document_get_offset_of_line(self->doc, line_idx);
-             size_t offset_in_line = m.start - line_start;
-             
-             if (line_text) {
-                 GMatchInfo *info = NULL;
-                 /* N.B. We use match_full to find the specific instance at offset */
-                 /* This requires the pattern to match exactly at offset? 
-                    Or we scan line and find the one intersecting offset?
-                    Since we know `m` comes from a search, it should match.
-                 */
-                 
-                 /* Normalize replacement */
-                 char *norm = normalize_replacement_string(replacement, TRUE);
-                 
-                 if (g_regex_match_full(pattern, line_text, len, offset_in_line, 0, &info, NULL)) {
-                     gint s, e;
-                     g_match_info_fetch_pos(info, 0, &s, &e);
-                     /* Verify it is the correct match (starts at offset_in_line) 
-                        Note: g_regex_match_full finds *first* match after start_position.
-                        If multiple matches, we might get one *after* offset?
-                        We need checks.
-                     */
-                     if ((size_t)s == offset_in_line) {
-                         final_replacement = g_match_info_expand_references(info, norm, NULL);
-                     }
-                 }
-                 g_match_info_free(info);
-                 g_free(norm);
-                 g_free(line_text);
-             }
-             g_regex_unref(pattern);
-        }
-        if (err) g_error_free(err);
-    } 
-    
-    if (!final_replacement) {
-        /* Literal or fallback */
-        if (regex) {
-            /* If regex failed (e.g. compile error), use literal normalized? 
-               Or just use raw replacement?
-               If regex, we probably expect expanding.
-               But if expanding failed, use literal to avoid data loss?
-            */
-            char *norm = normalize_replacement_string(replacement, TRUE);
-            final_replacement = norm ? norm : g_strdup(replacement);
-        } else {
-            /* Literal mode: normalize handles standard escapes \n \t if we want?
-               Usually literal replace supports \n? 
-               Yes, normalize(..., FALSE) handles \n \t but not $1.
-            */
-            final_replacement = normalize_replacement_string(replacement, FALSE);
-        }
-    }
+    if (!editor_widget_can_edit(self) || !self->active_search) return FALSE;
+    if (!document_search_task_get_match_at(self->active_search, self->global_match_idx, &m)) return FALSE;
 
-    /* Check if current selection matches the match (safety) */
-    // EditorCursor *c = editor_widget_get_primary_cursor(self);
-    /* Strict check: cursor must wrap the match */
-    /* Relaxed check: just replace at location */
-    
-    size_t new_pos = document_replace(self->doc, m, final_replacement);
-    g_free(final_replacement);
-    
-    /* Update cursor to end of replacement */
+    /* NULL: the text there has changed and does not match any more */
+    char *text = document_expand_replacement(self->doc, m, query, replacement, regex, case_sensitive, whole_word);
+    if (!text) return FALSE;
+
+    editor_widget_finish_typing_undo_group(self);
+    size_t new_pos = document_replace(self->doc, m, text);
+    g_free(text);
+
+    /* Leave a single caret after the replacement; the caller searches again */
     editor_widget_clear_cursors(self);
-    editor_widget_add_cursor(self, new_pos);
-    
-    /* We must now REFRESH the search because offsets shifted! 
-       The caller (FindBar) is responsible for re-triggering search. 
-    */
+    EditorCursor *c = editor_widget_get_primary_cursor(self);
+    c->cursor_offset = c->selection_anchor = new_pos;
+    c->target_x = -1;
+    self->cursor_offset = self->selection_anchor = new_pos;
+    return TRUE;
 }
 
 int

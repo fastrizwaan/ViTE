@@ -22,6 +22,17 @@
 #define INITIAL_CAPACITY (64 * 1024)  /* 64K entries = 512KB initial file */
 #define GROWTH_FACTOR 2
 
+/* Reserve real disk blocks: writing to a hole of a mapped file on a full disk would
+ * kill the process. */
+static gboolean
+allocate_file(int fd, size_t size)
+{
+    int err = posix_fallocate(fd, 0, (off_t)size);
+    if (err == 0) return TRUE;
+    errno = err;
+    return (err == EOPNOTSUPP || err == EINVAL) && ftruncate(fd, (off_t)size) == 0;
+}
+
 CompactMatches *compact_matches_new(size_t match_length) {
     CompactMatches *cm = g_new0(CompactMatches, 1);
     cm->match_length = match_length;
@@ -57,7 +68,7 @@ CompactMatches *compact_matches_new(size_t match_length) {
         return NULL;
     }
     
-    if (ftruncate(cm->fd, file_size) < 0) {
+    if (!allocate_file(cm->fd, file_size)) {
         g_warning("Failed to resize temp file: %s", strerror(errno));
         close(cm->fd);
         g_free(cm);
@@ -116,8 +127,8 @@ static gboolean compact_matches_grow(CompactMatches *cm) {
     }
 
     /* Resize file */
-    if (ftruncate(cm->fd, new_size) < 0) {
-        g_warning("ftruncate failed: %s", strerror(errno));
+    if (!allocate_file(cm->fd, new_size)) {
+        g_warning("allocation failed: %s", strerror(errno));
         return FALSE;
     }
     

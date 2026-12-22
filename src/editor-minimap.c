@@ -211,14 +211,20 @@ editor_minimap_draw(EditorWidget *self, GtkSnapshot *snapshot, double x, double 
         }
 
         text = document_get_line_truncated(self->doc, physical_line_idx, &len, 1024, NULL);
-        if (!text) continue;
+        if (!text) {
+            current_y += map_line_h;
+            continue;
+        }
 
         while (len > 0 && (text[len-1] == '\n' || text[len-1] == '\r')) len--;
 
         if (len > 0) {
             size_t line_start_off = document_get_offset_of_line(self->doc, physical_line_idx);
             PangoAttrList *attrs = syntax_highlight_line(self->syntax_ctx, physical_line_idx, line_start_off, text);
+            if (!attrs) attrs = pango_attr_list_new();
             PangoAttrIterator *iter = pango_attr_list_get_iterator(attrs);
+
+            double draw_x = 2;
 
             do {
                 int start, end;
@@ -236,16 +242,16 @@ editor_minimap_draw(EditorWidget *self, GtkSnapshot *snapshot, double x, double 
                 }
                 fg.alpha = 0.6;
 
-                double draw_x = 2;
-
                 for (int c = start; c < end; c++) {
                     char ch = text[c];
                     if (ch == ' ' || ch == '\t') {
                         draw_x += (ch == '\t' ? (self->tab_width * 2) : 2);
                         continue;
                     }
+                    if (((unsigned char)ch & 0xC0) == 0x80) continue; /* inside a UTF-8 character */
 
-                    double char_x = draw_x + (c * 2);
+                    double char_x = draw_x;
+                    draw_x += 2;
 
                     if (char_x < w) {
                         gtk_snapshot_append_color(snapshot, &fg,
@@ -255,9 +261,9 @@ editor_minimap_draw(EditorWidget *self, GtkSnapshot *snapshot, double x, double 
             } while (pango_attr_iterator_next(iter));
 
             pango_attr_iterator_destroy(iter);
-            if (attrs) pango_attr_list_unref(attrs);
-            g_free(text);
+            pango_attr_list_unref(attrs);
         }
+        g_free(text);
         current_y += map_line_h;
     }
 

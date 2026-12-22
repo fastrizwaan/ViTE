@@ -53,6 +53,7 @@ sources = files(
   'src/tab.c',
   'src/tab-bar.c',
   'src/fading-label.c',
+  'src/popover-utils.c',
   'src/compact-matches.c',
   'src/syntax-c.c',
   'src/syntax-python.c',

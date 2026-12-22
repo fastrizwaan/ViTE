@@ -24,11 +24,6 @@ Welcome to the ViTE codebase! This document provides essential guidance for AI c
     ```bash
     ./run.sh
     ```
-- **Testing:**
-  - Tests are located in the `tests/` directory. Run them using:
-    ```bash
-    ./build.sh && ./tests/test_executable
-    ```
 
 ## Project-Specific Conventions
 - **File Organization:**
@@ -50,12 +45,10 @@ Welcome to the ViTE codebase! This document provides essential guidance for AI c
 - `src/`: Core C source files.
 - `svite/`: Python scripts for auxiliary tasks.
 - `flatpak/`: Files for Flatpak packaging.
-- `tests/`: Contains test cases.
 
 ## Examples
 - **Adding a New Feature:**
   - Modify the relevant `src/` file (e.g., `src/editor-widget.c` for UI changes).
-  - Add tests in `tests/`.
 - **Debugging:**
   - Use `gdb` for debugging C code.
   - Add debug prints with `g_print()`.

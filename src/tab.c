@@ -1,5 +1,7 @@
 #include "tab.h"
 #include "tab-bar.h"
+#include "popover-utils.h"
+#include <glib/gi18n.h>
 #include <math.h>
 
 static void on_context_menu (GtkGestureClick *gesture, int n_press, double x, double y, gpointer user_data);
@@ -215,6 +217,7 @@ vite_tab_finalize (GObject *object)
     if (self->cancellable) {
         g_object_unref(self->cancellable);
     }
+    vite_tab_set_last_focused_child(self, NULL);
     g_weak_ref_clear(&self->active_dialog_ref);
     g_free(self->title);
     g_free(self->original_title);
@@ -854,7 +857,9 @@ static void
 on_context_menu_move_new_window (GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNUC_UNUSED, gpointer user_data)
 {
     ViteTab *self = VITE_TAB(user_data);
+    g_object_ref(self);
     g_signal_emit_by_name(self, "move-to-new-window");
+    g_object_unref(self);
 }
 
 static void
@@ -960,21 +965,21 @@ on_close_clicked (GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
             AdwAlertDialog *dialog = NULL;
             
             if (self->op_type == VITE_OP_LOADING) {
-                dialog = ADW_ALERT_DIALOG(adw_alert_dialog_new("Load in Progress", 
-                                                              "Choose how to proceed with the active operation."));
-                adw_alert_dialog_add_response(dialog, "cancel-close", "Cancel & Close");
-                adw_alert_dialog_add_response(dialog, "cancel-load", "Cancel Loading");
-                adw_alert_dialog_add_response(dialog, "continue", "Continue Loading");
+                dialog = ADW_ALERT_DIALOG(adw_alert_dialog_new(_("Load in Progress"),
+                                                              _("Choose how to proceed with the active operation.")));
+                adw_alert_dialog_add_response(dialog, "cancel-close", _("Cancel & Close"));
+                adw_alert_dialog_add_response(dialog, "cancel-load", _("Cancel Loading"));
+                adw_alert_dialog_add_response(dialog, "continue", _("Continue Loading"));
                 adw_alert_dialog_set_response_appearance(dialog, "cancel-close", ADW_RESPONSE_DESTRUCTIVE);
             } else {
                 /* Default to Saving logic */
-                dialog = ADW_ALERT_DIALOG(adw_alert_dialog_new("Save in Progress", 
-                                                              "Choose how to proceed with the active operation."));
+                dialog = ADW_ALERT_DIALOG(adw_alert_dialog_new(_("Save in Progress"),
+                                                              _("Choose how to proceed with the active operation.")));
                 
-                adw_alert_dialog_add_response(dialog, "cancel-close", "Cancel & Close");
-                adw_alert_dialog_add_response(dialog, "wait-close", "Close after Save");
-                adw_alert_dialog_add_response(dialog, "cancel-save", "Cancel Saving");
-                adw_alert_dialog_add_response(dialog, "continue", "Continue Saving");
+                adw_alert_dialog_add_response(dialog, "cancel-close", _("Cancel & Close"));
+                adw_alert_dialog_add_response(dialog, "wait-close", _("Close after Save"));
+                adw_alert_dialog_add_response(dialog, "cancel-save", _("Cancel Saving"));
+                adw_alert_dialog_add_response(dialog, "continue", _("Continue Saving"));
                 
                 adw_alert_dialog_set_response_appearance(dialog, "cancel-close", ADW_RESPONSE_DESTRUCTIVE);
             }
@@ -984,7 +989,7 @@ on_close_clicked (GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
             /* Track dialog for auto-close */
             vite_tab_set_active_dialog(self, dialog);
             
-            g_signal_connect(dialog, "response", G_CALLBACK(on_close_response), self);
+            g_signal_connect_object(dialog, "response", G_CALLBACK(on_close_response), self, 0);
             adw_alert_dialog_choose(dialog, GTK_WIDGET(root), NULL, NULL, NULL);
             return;
         }
@@ -1005,18 +1010,20 @@ on_context_menu (GtkGestureClick *gesture G_GNUC_UNUSED, int n_press G_GNUC_UNUS
     
     /* Section 1: Movement */
     GMenu *s1 = g_menu_new();
-    g_menu_append(s1, "Move Left", "ctx.move-left");
-    g_menu_append(s1, "Move Right", "ctx.move-right");
+    g_menu_append(s1, _("Move Left"), "ctx.move-left");
+    g_menu_append(s1, _("Move Right"), "ctx.move-right");
     g_menu_append_section(menu, NULL, G_MENU_MODEL(s1));
     g_object_unref(s1);
     
     GSimpleAction *act_ml = g_simple_action_new("move-left", NULL);
     g_signal_connect(act_ml, "activate", G_CALLBACK(on_context_menu_move_left), self);
     g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(act_ml));
+    g_object_unref(act_ml);
     
     GSimpleAction *act_mr = g_simple_action_new("move-right", NULL);
     g_signal_connect(act_mr, "activate", G_CALLBACK(on_context_menu_move_right), self);
     g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(act_mr));
+    g_object_unref(act_mr);
     
     /* Section 2: Split View & New Window */
     /* Section 2: Split View & New Window */
@@ -1024,7 +1031,7 @@ on_context_menu (GtkGestureClick *gesture G_GNUC_UNUSED, int n_press G_GNUC_UNUS
     
 
     
-    g_menu_append(s2, "Move to New Window", "ctx.new-window");
+    g_menu_append(s2, _("Move to New Window"), "ctx.new-window");
     
     g_menu_append_section(menu, NULL, G_MENU_MODEL(s2));
     g_object_unref(s2);
@@ -1034,31 +1041,36 @@ on_context_menu (GtkGestureClick *gesture G_GNUC_UNUSED, int n_press G_GNUC_UNUS
     GSimpleAction *act_nw = g_simple_action_new("new-window", NULL);
     g_signal_connect(act_nw, "activate", G_CALLBACK(on_context_menu_move_new_window), self);
     g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(act_nw));
+    g_object_unref(act_nw);
 
     /* Section 3: Closing */
     GMenu *s3 = g_menu_new();
-    g_menu_append(s3, "Close Tabs to Left", "ctx.close-left");
-    g_menu_append(s3, "Close Tabs to Right", "ctx.close-right");
-    g_menu_append(s3, "Close Other Tabs", "ctx.close-other");
-    g_menu_append(s3, "Close", "ctx.close");
+    g_menu_append(s3, _("Close Tabs to Left"), "ctx.close-left");
+    g_menu_append(s3, _("Close Tabs to Right"), "ctx.close-right");
+    g_menu_append(s3, _("Close Other Tabs"), "ctx.close-other");
+    g_menu_append(s3, _("Close"), "ctx.close");
     g_menu_append_section(menu, NULL, G_MENU_MODEL(s3));
     g_object_unref(s3);
     
     GSimpleAction *act_cl = g_simple_action_new("close-left", NULL);
     g_signal_connect(act_cl, "activate", G_CALLBACK(on_context_menu_close_left), self);
     g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(act_cl));
+    g_object_unref(act_cl);
     
     GSimpleAction *act_cr = g_simple_action_new("close-right", NULL);
     g_signal_connect(act_cr, "activate", G_CALLBACK(on_context_menu_close_right), self);
     g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(act_cr));
+    g_object_unref(act_cr);
     
     GSimpleAction *act_co = g_simple_action_new("close-other", NULL);
     g_signal_connect(act_co, "activate", G_CALLBACK(on_context_menu_close_other), self);
     g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(act_co));
+    g_object_unref(act_co);
     
     GSimpleAction *act_c = g_simple_action_new("close", NULL);
     g_signal_connect(act_c, "activate", G_CALLBACK(on_context_menu_close), self);
     g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(act_c));
+    g_object_unref(act_c);
 
     GtkWidget *popover = gtk_popover_menu_new_from_model(G_MENU_MODEL(menu));
     gtk_widget_set_parent(popover, GTK_WIDGET(self));
@@ -1068,10 +1080,27 @@ on_context_menu (GtkGestureClick *gesture G_GNUC_UNUSED, int n_press G_GNUC_UNUS
     gtk_popover_set_pointing_to(GTK_POPOVER(popover), &rect);
     
     gtk_widget_insert_action_group(popover, "ctx", G_ACTION_GROUP(group));
+    popover_destroy_on_close(GTK_POPOVER(popover));
     gtk_popover_popup(GTK_POPOVER(popover));
     
     g_object_unref(menu);
     g_object_unref(group);
+}
+
+static void
+update_label(ViteTab *self)
+{
+    /* Update label with bullet if modified */
+    if (self->is_modified) {
+        char *safe_title = g_markup_escape_text(self->title, -1);
+        /* Use smaller font size for the dot U+25CF */
+        char *markup = g_strdup_printf("<span size='smaller'>●</span> %s", safe_title);
+        gtk_label_set_markup(GTK_LABEL(self->label), markup);
+        g_free(markup);
+        g_free(safe_title);
+    } else {
+        gtk_label_set_text(GTK_LABEL(self->label), self->title);
+    }
 }
 
 GtkWidget *
@@ -1097,11 +1126,8 @@ vite_tab_set_title (ViteTab *self, const char *title)
     } else {
         self->title = g_utf8_make_valid(title, -1);
     }
-    gtk_label_set_text(GTK_LABEL(self->label), self->title);
-    gtk_widget_set_tooltip_text(GTK_WIDGET(self), title);
-    
-    /* Re-apply modification state to update label */
-    vite_tab_set_modified(self, self->is_modified);
+    gtk_widget_set_tooltip_text(GTK_WIDGET(self), self->title);
+    update_label(self);
 }
 
 gboolean
@@ -1158,18 +1184,7 @@ vite_tab_set_modified(ViteTab *self, gboolean modified)
     if (self->is_modified == modified) return;
     self->is_modified = modified;
     
-    /* Update label with bullet if modified */
-    if (modified) {
-        char *safe_title = g_markup_escape_text(self->title, -1);
-        /* Use smaller font size for the dot U+25CF */
-        char *markup = g_strdup_printf("<span size='smaller'>●</span> %s", safe_title);
-        gtk_label_set_markup(GTK_LABEL(self->label), markup);
-        g_free(markup);
-        g_free(safe_title);
-    } else {
-        gtk_label_set_text(GTK_LABEL(self->label), self->title);
-    }
-    
+    update_label(self);
     update_close_button_state(self);
 }
 

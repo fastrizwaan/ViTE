@@ -13,8 +13,6 @@
 
 /* Zero-RAM strategy: No RAM threshold, always disk. */
 
-/* Zero-RAM strategy: No RAM threshold, always disk. */
-
 static const char *
 undo_temp_dir(void)
 {
@@ -72,9 +70,9 @@ undo_stack_new(void)
     
     /* Create log file for text storage */
     if (!undo_stack_open_log_file(s)) {
+        /* Editing still works; undo_log_ready() tries again and drops the
+           history if there is no log. */
         g_warning("Failed to open undo log file: %s", strerror(errno));
-        g_free(s);
-        return NULL;
     }
     
     return s;
@@ -123,6 +121,7 @@ free_command(gpointer data)
 void
 undo_stack_free(UndoStack *stack)
 {
+    if (!stack) return;
     g_list_free_full(stack->undo_stack, free_command);
     g_list_free_full(stack->redo_stack, free_command);
     if (stack->current_group) {
@@ -162,6 +161,7 @@ undo_stack_clear(UndoStack *stack)
     stack->group_depth = 0;
     stack->current_group_size = 0;
     stack->history_discarded = FALSE;
+    stack->base_serial = ++stack->last_serial;
     
     /* No command references the log any more: start a fresh (unlinked) log file so the
      * disk space of the old one is released instead of growing forever. Pieces that
@@ -197,6 +197,7 @@ undo_stack_discard_history(UndoStack *stack, const char *reason)
     }
     stack->current_group_size = 0;
     stack->history_discarded = TRUE;
+    stack->base_serial = ++stack->last_serial;
 
     if (stack->log_file && !undo_stack_open_log_file(stack)) {
         g_warning("undo_stack_discard_history: Failed to recreate undo log");
@@ -216,6 +217,8 @@ maybe_prune_undo_history(UndoStack *stack)
         GList *tail = g_list_last(stack->undo_stack);
         while (tail && to_prune > 0) {
             GList *prev = tail->prev;
+            /* Undoing everything now leads back to this state, not to the original */
+            stack->base_serial = ((UndoCommand *)tail->data)->serial;
             free_command(tail->data);
             stack->undo_stack = g_list_delete_link(stack->undo_stack, tail);
             stack->undo_count--;
@@ -236,6 +239,7 @@ maybe_prune_undo_history(UndoStack *stack)
         g_list_free_full(stack->redo_stack, free_command);
         stack->redo_stack = NULL;
         stack->history_discarded = TRUE; /* saved state can no longer be recognised */
+        stack->base_serial = ++stack->last_serial;
         
         /* Truncate log file by unlinking/recreating so we don't corrupt existing mmaps */
         if (!undo_stack_open_log_file(stack)) {
@@ -248,7 +252,10 @@ maybe_prune_undo_history(UndoStack *stack)
 void
 undo_stack_push_command(UndoStack *stack, UndoCommand *cmd)
 {
+    /* A finished group keeps the serial of its last edit */
+    if (cmd->serial == 0) cmd->serial = ++stack->last_serial;
     if (stack->current_group) {
+        stack->current_group->serial = cmd->serial;
         /* O(1) prepend - list is reversed in undo_stack_end_group() */
         stack->current_group->group_commands = g_list_prepend(stack->current_group->group_commands, cmd);
     } else {
@@ -262,6 +269,22 @@ undo_stack_push_command(UndoStack *stack, UndoCommand *cmd)
     }
 }
 
+/* Commands store their text in the log. Without one, a command could not be undone
+ * correctly, so the history is dropped instead. */
+static gboolean
+undo_log_ready(UndoStack *stack)
+{
+    if (stack->log_file) return TRUE;
+    if (undo_stack_open_log_file(stack)) {
+        /* Older commands point into the lost log */
+        if (stack->undo_stack || stack->redo_stack)
+            undo_stack_discard_history(stack, "the undo log was lost");
+        return stack->log_file != NULL;
+    }
+    undo_stack_discard_history(stack, "the undo log is not available");
+    return FALSE;
+}
+
 void
 undo_stack_push_insert(UndoStack *stack, size_t start, const char *text, size_t len)
 {
@@ -272,6 +295,7 @@ undo_stack_push_insert(UndoStack *stack, size_t start, const char *text, size_t 
         g_warning("undo_stack_push_insert: Invalid size %zu (possible overflow)", len);
         return;
     }
+    if (!undo_log_ready(stack)) return;
     
     UndoCommand *cmd = undo_command_new();
     cmd->type = UNDO_OP_INSERT;
@@ -316,6 +340,7 @@ undo_stack_push_insert_from_fd(UndoStack *stack, size_t start, int fd, size_t le
         g_warning("undo_stack_push_insert_from_fd: Invalid size %zu", len);
         return;
     }
+    if (!undo_log_ready(stack)) return;
 
     UndoCommand *cmd = undo_command_new();
     cmd->type = UNDO_OP_INSERT;
@@ -396,7 +421,7 @@ undo_stack_push_insert_from_fd_async(UndoStack *stack, size_t start, int fd, siz
         stack->current_group_size += len;
     }
     
-    if (stack->log_file && len > 0) {
+    if (undo_log_ready(stack) && len > 0) {
         fseeko(stack->log_file, 0, SEEK_END);
         task->cmd->log_offset = ftello(stack->log_file);
         
@@ -405,6 +430,7 @@ undo_stack_push_insert_from_fd_async(UndoStack *stack, size_t start, int fd, siz
              task->total_len = 0;
         }
     } else {
+        task->failed = (len > 0);
         task->total_len = 0; /* Nothing to write */
     }
     
@@ -486,6 +512,7 @@ undo_stack_push_delete(UndoStack *stack, size_t start, const char *deleted_text,
          g_warning("undo_stack_push_delete: Invalid size %zu (possible overflow)", len);
          return;
     }
+    if (!undo_log_ready(stack)) return;
     
     UndoCommand *cmd = undo_command_new();
     cmd->type = UNDO_OP_DELETE;
@@ -528,6 +555,7 @@ undo_stack_push_delete_streaming(UndoStack *stack, size_t start, PieceTable *pt,
         g_warning("undo_stack_push_delete_streaming: Invalid size %zu", len);
         return;
     }
+    if (!undo_log_ready(stack)) return;
     
     UndoCommand *cmd = undo_command_new();
     cmd->type = UNDO_OP_DELETE;
@@ -863,6 +891,13 @@ undo_stack_peek(UndoStack *stack)
     return stack->undo_stack->data;
 }
 
+uint64_t
+undo_stack_state_serial(UndoStack *stack)
+{
+    UndoCommand *cmd = undo_stack_peek(stack);
+    return cmd ? cmd->serial : stack->base_serial;
+}
+
 void *
 undo_stack_peek_redo(UndoStack *stack)
 {
@@ -879,6 +914,7 @@ undo_stack_undo_skip_execute(UndoStack *stack)
     UndoCommand *cmd = stack->undo_stack->data;
     stack->undo_stack = g_list_remove(stack->undo_stack, cmd);
     stack->redo_stack = g_list_prepend(stack->redo_stack, cmd);
+    if (stack->undo_count > 0) stack->undo_count--;
     
     get_command_info(cmd, TRUE, &info);
     return info;
@@ -893,6 +929,7 @@ undo_stack_redo_skip_execute(UndoStack *stack)
     UndoCommand *cmd = stack->redo_stack->data;
     stack->redo_stack = g_list_remove(stack->redo_stack, cmd);
     stack->undo_stack = g_list_prepend(stack->undo_stack, cmd);
+    stack->undo_count++;
     
     get_command_info(cmd, FALSE, &info);
     return info;

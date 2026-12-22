@@ -185,6 +185,7 @@ struct _EditorWidget {
     
     /* Async Undo/Redo */
     UndoRedoTask *undo_redo_task; /* Active undo/redo operation */
+    StreamingChangeCaseTask *change_case_task;
     
     /* UI State */
     gboolean mouse_in_gutter;
@@ -224,6 +225,8 @@ EditorCursor *editor_widget_get_primary_cursor(EditorWidget *self);
 void editor_widget_clear_cursors(EditorWidget *self);
 void editor_widget_adjust_cursors(EditorWidget *self, guint edited, size_t start, size_t deleted, size_t inserted);
 void editor_widget_merge_cursors(EditorWidget *self);
+/* FALSE while an undo, paste, replace or similar task is rewriting the document */
+gboolean editor_widget_can_edit(EditorWidget *self);
 void editor_widget_begin_edit(EditorWidget *self);
 void editor_widget_record_carets_after(EditorWidget *self);
 void editor_widget_end_edit(EditorWidget *self);
@@ -258,10 +261,14 @@ void editor_widget_cut(EditorWidget *self);
 void editor_widget_paste_primary(EditorWidget *self);
 void editor_widget_paste(EditorWidget *self);
 size_t editor_widget_delete_selection(EditorWidget *self);
+/* While lines are filtered: delete the visible part of the selections.
+ * Returns FALSE if that does not apply or nothing is selected. */
+gboolean editor_widget_delete_visible_selection(EditorWidget *self);
 void editor_widget_undo(EditorWidget *self);
 void editor_widget_redo(EditorWidget *self);
 void editor_widget_select_all(EditorWidget *self);
 void editor_widget_change_case(EditorWidget *self, int type);
+void editor_widget_show_error(EditorWidget *self, const char *heading, const char *body);
 void editor_widget_finish_typing_undo_group(EditorWidget *self);
 
 void editor_widget_update_adjustments(EditorWidget *self, int width, int height);

@@ -77,6 +77,15 @@ settings_init(void)
         if (g_key_file_has_key(kf, "Indentation", "indent_width", NULL))
             global_settings.indent_width = g_key_file_get_integer(kf, "Indentation", "indent_width", NULL);
 
+        /* The file can be edited by hand */
+        if (!global_settings.font_name || !*global_settings.font_name) {
+            g_free(global_settings.font_name);
+            global_settings.font_name = g_strdup("Monospace 11");
+        }
+        global_settings.right_margin_position = CLAMP(global_settings.right_margin_position, 1, 200);
+        global_settings.indent_style = CLAMP(global_settings.indent_style, 0, 1);
+        global_settings.tab_width = CLAMP(global_settings.tab_width, 1, 16);
+        global_settings.indent_width = CLAMP(global_settings.indent_width, 1, 16);
     } else {
         if (!g_error_matches(error, G_FILE_ERROR, G_FILE_ERROR_NOENT)) {
             g_warning("Could not load settings file: %s", error->message);

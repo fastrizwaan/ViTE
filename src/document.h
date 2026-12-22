@@ -22,6 +22,11 @@ typedef enum {
 Document *document_new(const char *filename);
 Document *document_new_empty(void);
 Document *document_ref(Document *doc);
+/* TRUE while an undo, paste, replace or similar task is rewriting the document in steps.
+ * The user must not edit, save or reload it then. */
+gboolean document_is_busy(Document *doc);
+Document *document_begin_task(Document *doc); /* returns a new reference */
+void document_end_task(Document *doc);         /* releases it */
 void document_load_file_async(Document *doc, const char *filename, GCancellable *cancellable, GAsyncReadyCallback callback, gpointer user_data);
 gboolean document_load_file_finish(Document *doc, GAsyncResult *res, GError **error);
 
@@ -47,12 +52,6 @@ void document_remove_modification_callback(Document *doc, void (*func)(Document 
  * Save API - File saving with atomic writes
  * ============================================================================ */
 
-/* Save document to its current file path (returns FALSE if no path set) */
-gboolean document_save(Document *doc, GError **error);
-
-/* Save document to a new path (Save As) - Updates document's file_path on success */
-gboolean document_save_as(Document *doc, const char *path, GError **error);
-
 /* Pre-save encoding compatibility probe (sync, read-only, no disk writes).
    Returns TRUE if saving to the current encoding would lose characters. */
 gboolean document_check_encoding_lossy(Document *doc);
@@ -61,11 +60,11 @@ gboolean document_check_encoding_lossy(Document *doc);
 typedef struct _DocumentSaveTask DocumentSaveTask;
 typedef void (*DocumentSaveProgressCallback)(double progress, gboolean finished, gpointer user_data);
 
-DocumentSaveTask *document_save_async_start(Document *doc, const char *path);
+DocumentSaveTask *document_save_async_start(Document *doc, const char *path, GError **error);
 gboolean document_save_async_step(DocumentSaveTask *task, gint64 budget_us, double *progress_out);
 void document_save_async_finish(DocumentSaveTask *task, GError **error);
 gboolean document_save_async_had_lossy(DocumentSaveTask *task);
-void document_save_async_cancel(DocumentSaveTask *task);
+void document_save_async_cancel(DocumentSaveTask *task); /* also frees it */
 
 /* Content Observation Listeners */
 typedef void (*DocumentContentCallback)(Document *doc, void *user_data);
@@ -149,7 +148,6 @@ void document_set_redo_group_carets(Document *doc, GArray *carets);
 
 void document_push_custom_undo(Document *doc, void *data, void (*exec_func)(void *, gboolean), void (*free_func)(void *));
 
-void document_clear_undo_redo(Document *doc);
 
 /* Async Undo/Redo with Progress */
 typedef void (*UndoRedoProgressCallback)(double progress, gboolean finished, UndoInfo *info, gpointer user_data);
@@ -160,7 +158,6 @@ UndoRedoTask *document_undo_async(Document *doc, UndoRedoProgressCallback callba
 UndoRedoTask *document_redo_async(Document *doc, UndoRedoProgressCallback callback, gpointer user_data);
 void document_undo_redo_cancel(UndoRedoTask *task);
 
-void document_reload_from_disk(Document *doc);
 
 typedef struct {
     size_t start;
@@ -169,15 +166,13 @@ typedef struct {
 
 /* Async Search API */
 typedef struct _SearchTask SearchTask;
-typedef struct _ReplaceTask ReplaceTask;
 typedef void (*SearchCallback)(GArray *matches, gboolean finished, void *user_data);
+/* finished: "processed" is -1 if the operation failed and the document is unchanged */
 typedef void (*ReplaceProgressCallback)(int processed, int total, gboolean finished, void *user_data);
 
 SearchTask *document_search_async_start(Document *doc, const char *raw_query, gboolean regex, gboolean case_sensitive, gboolean whole_word, SearchCallback callback, void *user_data);
 void document_search_async_cancel(SearchTask *task);
 
-ReplaceTask *document_replace_async_start(Document *doc, GArray *matches, const char *replacement, gboolean regex, GRegex *cached_regex, ReplaceProgressCallback callback, void *user_data);
-void document_replace_async_cancel(ReplaceTask *task);
 
 /* Streaming Replace All - doesn't store matches, scans and replaces in one pass.
  * Use this for huge files to avoid memory explosion from storing millions of matches. */
@@ -186,8 +181,6 @@ StreamingReplaceTask *document_replace_streaming_start(Document *doc, const char
                                                         gboolean regex, gboolean case_sensitive, gboolean whole_word,
                                                         ReplaceProgressCallback callback, void *user_data);
 void document_replace_streaming_cancel(StreamingReplaceTask *task);
-GArray *document_search_task_get_matches(SearchTask *task);
-GRegex *document_search_task_get_pattern(SearchTask *task);
 size_t document_search_task_get_total_lines(SearchTask *task);
 size_t document_search_task_get_lines_searched(SearchTask *task);
 size_t document_search_task_get_match_count(SearchTask *task);
@@ -195,27 +188,14 @@ GArray *document_search_task_get_viewport_matches(SearchTask *task, size_t start
 gboolean document_search_task_get_match_at(SearchTask *task, size_t idx, SearchMatch *out);
 void document_search_task_apply_edit(SearchTask *task, size_t offset, int64_t delta_len);
 
-GArray *document_search(Document *doc, const char *raw_query, gboolean regex, gboolean case_sensitive, gboolean whole_word);
-gboolean document_find_next(Document *doc, SearchMatch *result, size_t start_pos, const char *raw_query, gboolean regex, gboolean case_sensitive, gboolean whole_word);
-gboolean document_find_prev(Document *doc, SearchMatch *result, size_t start_pos, const char *raw_query, gboolean regex, gboolean case_sensitive, gboolean whole_word);
-
-/* Viewport-only search for huge files - searches only within specified line range */
-GArray *document_search_viewport(Document *doc, const char *raw_query, 
-                                  gboolean regex, gboolean case_sensitive, 
-                                  gboolean whole_word,
-                                  size_t start_line, size_t end_line);
-
-/* Targeted replace - only processes specified lines for efficiency */
-int document_replace_targeted_lines(Document *doc, GArray *target_lines,
-                                     const char *query, const char *replacement,
-                                     gboolean regex, gboolean case_sensitive);
 
 /* Replace APIs */
 /* Replace single match. Returns new cursor position (end of replacement). */
 size_t document_replace(Document *doc, SearchMatch match, const char *replacement);
-/* Replace all matches. Returns number of replacements. */
-/* Replace all matches. Returns number of replacements. */
-int document_replace_all(Document *doc, const char *raw_query, const char *replacement, gboolean regex, gboolean case_sensitive, gboolean whole_word);
+/* The text that replaces one match: escapes and, for a regex, group references are
+ * expanded. NULL if the query does not match there (any more). */
+char *document_expand_replacement(Document *doc, SearchMatch match, const char *raw_query, const char *replacement,
+                                  gboolean regex, gboolean case_sensitive, gboolean whole_word);
 
 StreamingChangeCaseTask *document_change_case_streaming_start(Document *doc, 
                                      size_t start, size_t end,
@@ -223,14 +203,6 @@ StreamingChangeCaseTask *document_change_case_streaming_start(Document *doc,
                                      int type,
                                      ReplaceProgressCallback callback, void *user_data);
 void document_change_case_streaming_cancel(StreamingChangeCaseTask *task);
-
-/* Efficiently replace pre-calculated matches (skips re-search). matches must be valid. */
-int document_replace_known_matches(Document *doc, GArray *matches, const char *replacement, gboolean regex, GRegex *cached_regex);
-
-const char *document_search_task_get_query(SearchTask *task);
-gboolean document_search_task_get_regex(SearchTask *task);
-gboolean document_search_task_get_case_sensitive(SearchTask *task);
-gboolean document_search_task_get_whole_word(SearchTask *task);
 
 char *normalize_replacement_string(const char *replacement, gboolean for_regex);
 
@@ -244,12 +216,11 @@ typedef struct {
 } FilterResult;
 
 void filter_result_free(FilterResult *res);
-FilterResult *document_filter_lines(Document *doc, const char *pattern, gboolean regex, gboolean case_sensitive);
 
 /* Async Filtering */
 typedef struct _DocumentFilterTask DocumentFilterTask;
 
-DocumentFilterTask *document_filter_async_start(Document *doc, const char *pattern, gboolean regex, gboolean case_sensitive);
+DocumentFilterTask *document_filter_async_start(Document *doc, const char *pattern, gboolean regex, gboolean case_sensitive, gboolean whole_word);
 /* Returns TRUE if finished, FALSE if should continue yielding */
 gboolean document_filter_async_step(DocumentFilterTask *task, gint64 time_budget_us);
 FilterResult *document_filter_async_finish(DocumentFilterTask *task);

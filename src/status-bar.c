@@ -281,6 +281,7 @@ static const FileTypeEntry file_types[] = {
     { "XML", "xml" },
     { "JavaScript", "javascript" },
     { "Desktop Entry", "desktop" },
+    { "Markdown", "markdown" },
     { NULL, NULL }
 };
 

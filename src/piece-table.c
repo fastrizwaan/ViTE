@@ -1,3 +1,6 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE /* fallocate() */
+#endif
 #include "piece-table.h"
 #include "resource-check.h"
 #include <sys/mman.h>
@@ -8,6 +11,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <errno.h>
+#include <signal.h>
 #ifdef HAVE_UCHARDET
 #include <uchardet.h>
 #endif
@@ -44,6 +48,116 @@ utf16_convert_throttle(size_t total_size, gint64 *work_budget_us)
     }
 }
 
+/* -- Guarded mappings of the user's file --
+ *
+ * The opened file stays mapped while it is being edited. If another program
+ * truncates it in place, touching a page past the new end raises SIGBUS, which
+ * would kill the editor together with all unsaved work. For such mappings the
+ * handler replaces the lost page with zeros and remembers that it happened, so
+ * that saving can refuse to write the damaged content. */
+#define MAX_GUARDED_MAPS 256
+
+typedef struct {
+    size_t base; /* 0: free slot */
+    size_t len;
+    int faulted;
+} GuardedMap;
+
+static GuardedMap guarded_maps[MAX_GUARDED_MAPS];
+static GMutex guarded_maps_lock; /* writers only; the handler reads atomically */
+static struct sigaction old_sigbus_action;
+static size_t guard_page_size;
+
+static void
+on_sigbus(int sig, siginfo_t *info, void *context)
+{
+    (void)context;
+    size_t addr = (size_t)info->si_addr;
+    for (int i = 0; i < MAX_GUARDED_MAPS; i++) {
+        size_t base = __atomic_load_n(&guarded_maps[i].base, __ATOMIC_ACQUIRE);
+        if (!base || addr < base || addr - base >= guarded_maps[i].len) continue;
+
+        int saved_errno = errno;
+        void *page = (void *)(addr & ~(guard_page_size - 1));
+        void *res = mmap(page, guard_page_size, PROT_READ,
+                         MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+        errno = saved_errno;
+        if (res == MAP_FAILED) break;
+        __atomic_store_n(&guarded_maps[i].faulted, 1, __ATOMIC_RELEASE);
+        return;
+    }
+    /* Not ours: put the previous handler back and let the access fault again. */
+    sigaction(sig, &old_sigbus_action, NULL);
+}
+
+static void
+guarded_map_add(const void *base, size_t len)
+{
+    static gsize installed = 0;
+    if (!base || len == 0) return;
+    if (g_once_init_enter(&installed)) {
+        guard_page_size = (size_t)sysconf(_SC_PAGESIZE);
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_sigaction = on_sigbus;
+        sa.sa_flags = SA_SIGINFO;
+        sigemptyset(&sa.sa_mask);
+        sigaction(SIGBUS, &sa, &old_sigbus_action);
+        g_once_init_leave(&installed, 1);
+    }
+    g_mutex_lock(&guarded_maps_lock);
+    for (int i = 0; i < MAX_GUARDED_MAPS; i++) {
+        if (guarded_maps[i].base) continue;
+        guarded_maps[i].len = len;
+        guarded_maps[i].faulted = 0;
+        __atomic_store_n(&guarded_maps[i].base, (size_t)base, __ATOMIC_RELEASE);
+        break;
+    }
+    g_mutex_unlock(&guarded_maps_lock);
+}
+
+/* munmap() for a mapping that may be guarded */
+static void
+guarded_munmap(void *base, size_t len)
+{
+    if (!base || len == 0) return;
+    g_mutex_lock(&guarded_maps_lock);
+    for (int i = 0; i < MAX_GUARDED_MAPS; i++) {
+        if (guarded_maps[i].base == (size_t)base) {
+            __atomic_store_n(&guarded_maps[i].base, 0, __ATOMIC_RELEASE);
+            break;
+        }
+    }
+    g_mutex_unlock(&guarded_maps_lock);
+    munmap(base, len);
+}
+
+/* TRUE if part of the mapping was lost because the file shrank */
+static gboolean
+guarded_map_faulted(const void *base)
+{
+    if (!base) return FALSE;
+    for (int i = 0; i < MAX_GUARDED_MAPS; i++) {
+        if (__atomic_load_n(&guarded_maps[i].base, __ATOMIC_ACQUIRE) == (size_t)base)
+            return __atomic_load_n(&guarded_maps[i].faulted, __ATOMIC_ACQUIRE) != 0;
+    }
+    return FALSE;
+}
+
+/* Grow a file and reserve its disk blocks. A sparse file would raise SIGBUS when
+   a mapped page is written on a full disk; this fails cleanly instead. */
+static gboolean
+reserve_file_space(int fd, size_t old_size, size_t new_size)
+{
+    int rc;
+    do {
+        rc = fallocate(fd, 0, (off_t)old_size, (off_t)(new_size - old_size));
+    } while (rc == -1 && errno == EINTR);
+    if (rc == 0) return TRUE;
+    if (errno != EOPNOTSUPP && errno != ENOSYS) return FALSE;
+    return ftruncate(fd, (off_t)new_size) == 0;
+}
+
 static DiskBuffer *
 disk_buffer_new(void)
 {
@@ -78,8 +192,8 @@ disk_buffer_new(void)
     }
     
     /* Pre-allocate initial capacity */
-    if (ftruncate(buf->fd, buf->capacity) == -1) {
-        g_warning("disk_buffer_new: ftruncate failed: %s", strerror(errno));
+    if (!reserve_file_space(buf->fd, 0, buf->capacity)) {
+        g_warning("disk_buffer_new: allocation failed: %s", strerror(errno));
         close(buf->fd);
         g_free(buf->path);
         g_free(buf);
@@ -164,8 +278,8 @@ disk_buffer_append(DiskBuffer *buf, const char *data, size_t len)
         }
         
         /* Extend file */
-        if (ftruncate(buf->fd, new_cap) == -1) {
-            g_warning("disk_buffer_append: ftruncate failed: %s", strerror(errno));
+        if (!reserve_file_space(buf->fd, buf->capacity, new_cap)) {
+            g_warning("disk_buffer_append: allocation failed: %s", strerror(errno));
             return FALSE;
         }
         
@@ -444,8 +558,33 @@ uchardet_charset_to_encoding(const char *charset)
     if (g_ascii_strcasecmp(charset, "KOI8-R") == 0)        return ENCODING_KOI8_R;
     if (g_ascii_strcasecmp(charset, "KOI8-U") == 0)        return ENCODING_KOI8_U;
 
+    /* DOS code pages */
+    if (g_ascii_strcasecmp(charset, "IBM852") == 0)        return ENCODING_CP852;
+    if (g_ascii_strcasecmp(charset, "IBM855") == 0)        return ENCODING_CP855;
+    if (g_ascii_strcasecmp(charset, "IBM862") == 0)        return ENCODING_CP862;
+    if (g_ascii_strcasecmp(charset, "IBM866") == 0)        return ENCODING_CP866;
+
     /* Try as a raw charset id in our table */
     return file_encoding_from_id(charset);
+}
+
+/* TRUE if data has non-ASCII characters and all of them are well-formed UTF-8.
+   Legacy encodings practically never pass this by accident. 'truncated' allows
+   the last character to be cut off. */
+static gboolean
+looks_like_utf8(const char *data, size_t len, gboolean truncated)
+{
+    const char *p = data, *end = data + len;
+    gboolean non_ascii = FALSE;
+    while (p < end) {
+        if (!((unsigned char)*p & 0x80)) { p++; continue; }
+        gunichar ch = g_utf8_get_char_validated(p, end - p);
+        if (ch == (gunichar)-2 && truncated && end - p < 4) return non_ascii;
+        if (ch == (gunichar)-1 || ch == (gunichar)-2) return FALSE;
+        non_ascii = TRUE;
+        p = g_utf8_next_char(p);
+    }
+    return non_ascii;
 }
 
 static void
@@ -522,6 +661,7 @@ detect_encoding(const char *data, size_t size, FileEncoding *enc, gboolean *has_
 #ifdef HAVE_UCHARDET
     {
         size_t probe_len = (size > 65536) ? 65536 : size;
+        if (looks_like_utf8(data, probe_len, probe_len < size)) return;
         uchardet_t ud = uchardet_new();
         if (ud) {
             int rc = uchardet_handle_data(ud, data, probe_len);
@@ -792,7 +932,7 @@ adjust_chunk_boundary(const char *data, size_t remaining)
 static PieceNode*
 node_new(Piece piece)
 {
-    PieceNode *n = malloc(sizeof(PieceNode));
+    PieceNode *n = g_malloc(sizeof(PieceNode));
     n->piece = piece;
     n->left = n->right = n->parent = NULL;
     n->size_subtree = piece.length;
@@ -1043,6 +1183,129 @@ build_balanced_tree_recursive(PieceNode **nodes, int start, int end, PieceTable 
     return node;
 }
 
+typedef void (*ConvertProgressFunc)(double fraction, gpointer user_data);
+
+typedef enum { CONVERT_OK, CONVERT_FAILED, CONVERT_CANCELLED } ConvertResult;
+
+/* Convert a whole file to UTF-8. The result is kept in an unlinked temp file and
+ * mapped (*out_mapped), so huge files do not use RAM; stateful and multi-byte
+ * encodings, and temp file problems, go through memory instead (free with g_free).
+ * Fails if any byte cannot be converted: the caller then shows the raw bytes, so
+ * nothing is lost. The source mapping is left alone. */
+static ConvertResult
+convert_to_utf8(const char *src, size_t src_len, FileEncoding enc, GCancellable *cancellable,
+                ConvertProgressFunc progress, gpointer progress_data,
+                char **out, size_t *out_len, gboolean *out_mapped)
+{
+    const char *from_codeset = file_encoding_to_charset(enc);
+    const size_t unit = file_encoding_is_utf16(enc) ? 2 : file_encoding_is_utf32(enc) ? 4 : 1;
+    const size_t tail = src_len % unit; /* truncated last code unit */
+    const char *const start = src;
+    const size_t total = src_len - tail;
+    static const char replacement[] = "\xEF\xBF\xBD";
+
+    *out = NULL;
+    *out_len = 0;
+    *out_mapped = FALSE;
+
+    int fd = -1;
+    if (file_encoding_is_stream_safe(enc)) {
+        /* Not g_get_tmp_dir(): /tmp is often tmpfs, so the "disk-backed"
+           converted copy of a huge file would really sit in RAM. */
+        char *path = g_strdup_printf("%s/vite-utf8-XXXXXX", resource_get_vite_cache_dir());
+        fd = mkstemp(path);
+        if (fd >= 0) unlink(path); /* cleaned up even after a crash */
+        g_free(path);
+    }
+
+    if (fd >= 0) {
+        size_t remaining = total, written_total = 0;
+        gint64 last_progress = 0, work_budget_us = 0;
+        gboolean io_ok = TRUE;
+
+        while (remaining > 0 && io_ok) {
+            gint64 chunk_start = g_get_monotonic_time();
+            if (g_cancellable_is_cancelled(cancellable)) {
+                close(fd);
+                return CONVERT_CANCELLED;
+            }
+
+            size_t n = MIN(remaining, (size_t)UTF16_CONVERT_CHUNK_SIZE);
+            if (unit == 2 && n < remaining) {
+                /* Keep surrogate pairs together */
+                guint16 last;
+                memcpy(&last, src + n - 2, 2);
+                last = (enc == ENCODING_UTF16BE) ? GUINT16_FROM_BE(last) : GUINT16_FROM_LE(last);
+                if (last >= 0xD800 && last <= 0xDBFF) n -= 2;
+            }
+
+            gsize bytes_read = 0, bytes_written = 0;
+            char *utf8 = g_convert(src, n, "UTF-8", from_codeset, &bytes_read, &bytes_written, NULL);
+            /* An incomplete sequence at the end is not an error for g_convert(), it
+               just reads less. Chunks end on whole characters, so that is bad data. */
+            if (!utf8 || bytes_read != n) {
+                g_free(utf8);
+                close(fd);
+                return CONVERT_FAILED;
+            }
+            for (size_t done = 0; done < bytes_written;) {
+                ssize_t w = write(fd, utf8 + done, bytes_written - done);
+                if (w < 0 && errno == EINTR) continue;
+                if (w <= 0) { io_ok = FALSE; break; }
+                done += w;
+            }
+            g_free(utf8);
+
+            written_total += bytes_written;
+            src += n;
+            remaining -= n;
+            work_budget_us += g_get_monotonic_time() - chunk_start;
+            utf16_convert_throttle(src_len, &work_budget_us);
+
+            gint64 now = g_get_monotonic_time();
+            if (progress && now - last_progress > 100 * 1000) {
+                progress((double)(total - remaining) / (double)total, progress_data);
+                last_progress = now;
+            }
+        }
+        if (io_ok && tail) {
+            if (write(fd, replacement, 3) == 3) written_total += 3;
+            else io_ok = FALSE;
+        }
+        if (io_ok && written_total == 0) {
+            close(fd);
+            return CONVERT_OK;
+        }
+        if (io_ok) {
+            char *map = mmap(NULL, written_total, PROT_READ, MAP_PRIVATE, fd, 0);
+            if (map != MAP_FAILED) {
+                close(fd);
+                *out = map;
+                *out_len = written_total;
+                *out_mapped = TRUE;
+                return CONVERT_OK;
+            }
+        }
+        close(fd);
+    }
+
+    /* In memory */
+    gsize bytes_read = 0, bytes_written = 0;
+    char *utf8 = g_convert(start, total, "UTF-8", from_codeset, &bytes_read, &bytes_written, NULL);
+    if (!utf8 || bytes_read != total) {
+        g_free(utf8);
+        return CONVERT_FAILED;
+    }
+    if (tail) {
+        utf8 = g_realloc(utf8, bytes_written + 4);
+        memcpy(utf8 + bytes_written, replacement, 4);
+        bytes_written += 3;
+    }
+    *out = utf8;
+    *out_len = bytes_written;
+    return CONVERT_OK;
+}
+
 PieceTable *
 piece_table_new(const char *filename)
 {
@@ -1052,208 +1315,59 @@ piece_table_new(const char *filename)
     
     /* Only attempt to open if filename is provided */
     if (filename) {
-        fd = open(filename, O_RDONLY);
+        fd = open(filename, O_RDONLY | O_CLOEXEC);
     }
     
     if (fd != -1) {
         struct stat sb;
-        fstat(fd, &sb);
-        size = sb.st_size;
-        if (size > 0)
+        if (fstat(fd, &sb) == 0 && sb.st_size > 0) {
+            size = sb.st_size;
             mmap_ptr = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+            if (mmap_ptr == MAP_FAILED) {
+                mmap_ptr = NULL;
+                size = 0;
+            }
+        }
         close(fd);
     }
 
     PieceTable *pt = g_new0(PieceTable, 1);
     pt->mmap_base = mmap_ptr;
     pt->mmap_size = size;
-    pt->is_mmapped = TRUE;
+    pt->is_mmapped = (mmap_ptr != NULL);
     pt->orig_data = mmap_ptr;
     pt->orig_size = size;
+    guarded_map_add(mmap_ptr, size);
 
-    if (mmap_ptr == MAP_FAILED) {
-        pt->mmap_base = NULL;
-        pt->orig_data = NULL;
-        pt->orig_size = 0;
-        pt->is_mmapped = FALSE;
-    }
-
-    size_t bom_len = 0;
     if (pt->orig_data) {
+        size_t bom_len = 0;
         detect_encoding(pt->orig_data, pt->orig_size, &pt->encoding, &pt->has_bom, &bom_len);
         
         if (pt->encoding != ENCODING_UTF8) {
-            /* Disk-backed conversion to UTF-8 for zero-RAM storage. */
-            const char *from_codeset = file_encoding_to_charset(pt->encoding);
-            
-            /* Create temp file for converted UTF-8 data */
-            /* Not g_get_tmp_dir(): /tmp is often tmpfs, so the "disk-backed"
-               converted copy of a huge file would really sit in RAM. */
-            const char *tmp_dir = resource_get_vite_cache_dir();
-            char *temp_template = g_strdup_printf("%s/vite-utf8-XXXXXX", tmp_dir);
-            int temp_fd = mkstemp(temp_template);
-            if (temp_fd >= 0) {
-                unlink(temp_template); /* Unlink immediately for automatic crash cleanup */
+            char *utf8;
+            size_t utf8_len;
+            gboolean mapped;
+            if (convert_to_utf8(pt->orig_data + bom_len, pt->orig_size - bom_len, pt->encoding,
+                                NULL, NULL, NULL, &utf8, &utf8_len, &mapped) == CONVERT_OK) {
+                guarded_munmap(pt->mmap_base, pt->mmap_size);
+                pt->mmap_base = mapped ? utf8 : NULL;
+                pt->mmap_size = mapped ? utf8_len : 0;
+                pt->is_mmapped = mapped;
+                pt->orig_data = utf8;
+                pt->orig_size = utf8_len;
             } else {
-                g_warning("Failed to create temp file for UTF-16 conversion: %s", strerror(errno));
-                /* Fall back to RAM-based conversion */
-                g_free(temp_template);
-                goto ram_fallback;
-            }
-            g_free(temp_template);
-            
-            /* For stateful/multibyte encodings, prefer one-shot fallback conversion
-               to avoid split-sequence artifacts in chunked conversion. */
-            if (!file_encoding_is_stream_safe(pt->encoding)) {
-                close(temp_fd);
-                goto ram_fallback;
-            }
-            
-            /* Stream-convert chunks from UTF-16 to UTF-8 */
-            const char *src = pt->orig_data + bom_len;
-            size_t src_remaining = pt->orig_size - bom_len;
-            size_t chunk_size = UTF16_CONVERT_CHUNK_SIZE;
-            size_t total_written = 0;
-
-
-            
-            gint64 work_budget_us = 0;
-            while (src_remaining > 0) {
-                gint64 chunk_start = g_get_monotonic_time();
-                size_t to_convert = (src_remaining < chunk_size) ? src_remaining : chunk_size;
-                if (file_encoding_is_utf16(pt->encoding)) {
-                    /* Keep UTF-16 code units aligned. */
-                    if (to_convert < src_remaining && (to_convert % 2) != 0) {
-                        to_convert--;
-                    }
-                    /* Check for split surrogate pair at end of chunk */
-                    if (to_convert < src_remaining && to_convert >= 2) {
-                        guint16 last_unit;
-                        memcpy(&last_unit, src + to_convert - 2, 2);
-                        if (pt->encoding == ENCODING_UTF16BE) {
-                            last_unit = GUINT16_FROM_BE(last_unit);
-                        } else {
-                            last_unit = GUINT16_FROM_LE(last_unit);
-                        }
-                        
-                        /* High surrogate range: 0xD800 - 0xDBFF */
-                        if (last_unit >= 0xD800 && last_unit <= 0xDBFF) {
-                            to_convert -= 2;
-                        }
-                    }
-                } else if (file_encoding_is_utf32(pt->encoding)) {
-                    /* Keep UTF-32 code units aligned. */
-                    if (to_convert < src_remaining && (to_convert % 4) != 0) {
-                        to_convert -= (to_convert % 4);
-                    }
-                }
-                if (to_convert == 0) {
-                    close(temp_fd);
-                    goto ram_fallback;
-                }
-                
-                gsize bytes_read, bytes_written;
-                GError *conv_error = NULL;
-                char *utf8_chunk = g_convert(src, to_convert, "UTF-8", from_codeset,
-                                             &bytes_read, &bytes_written, &conv_error);
-                
-                if (!utf8_chunk) {
-                    g_warning("UTF-16 conversion failed: %s", conv_error ? conv_error->message : "Unknown");
-                    g_clear_error(&conv_error);
-                    close(temp_fd);
-                    goto ram_fallback;
-                }
-                
-                /* Write to temp file */
-                ssize_t written = write(temp_fd, utf8_chunk, bytes_written);
-                g_free(utf8_chunk);
-                
-                if (written != (ssize_t)bytes_written) {
-                    g_warning("Failed to write to temp file: %s", strerror(errno));
-                    close(temp_fd);
-                    goto ram_fallback;
-                }
-                
-                total_written += bytes_written;
-                src += bytes_read;
-                src_remaining -= bytes_read;
-                work_budget_us += (g_get_monotonic_time() - chunk_start);
-                utf16_convert_throttle(pt->orig_size, &work_budget_us);
-            }
-            
-            /* Sync and get file size */
-            /* Munmap original UTF-16 file - no longer needed */
-            if (pt->mmap_base && pt->mmap_size > 0) {
-                munmap(pt->mmap_base, pt->mmap_size);
-            }
-            pt->mmap_base = NULL;
-            pt->mmap_size = 0;
-            
-            /* mmap the temp file */
-            if (total_written > 0) {
-                char *utf8_mmap = mmap(NULL, total_written, PROT_READ, MAP_PRIVATE, temp_fd, 0);
-                close(temp_fd);
-                
-                if (utf8_mmap == MAP_FAILED) {
-                    g_warning("Failed to mmap temp file: %s", strerror(errno));
-                    pt->orig_data = g_strdup("");
-                    pt->orig_size = 0;
-                    pt->is_mmapped = FALSE;
-                } else {
-                    pt->mmap_base = utf8_mmap;
-                    pt->mmap_size = total_written;
-                    pt->orig_data = utf8_mmap;
-                    pt->orig_size = total_written;
-                    pt->is_mmapped = TRUE;
-                }
-            } else {
-                close(temp_fd);
-                pt->orig_data = NULL;
-                pt->orig_size = 0;
-                pt->is_mmapped = FALSE;
+                /* Not valid in that encoding: keep the raw bytes */
+                pt->encoding = ENCODING_UTF8;
+                pt->has_bom = FALSE;
             }
         } else if (bom_len > 0) {
             /* UTF-8 with BOM - just skip the BOM bytes */
             pt->orig_data += bom_len;
             pt->orig_size -= bom_len;
         }
-        /* UTF-8 without BOM: no changes needed, use mmap directly */
         
         detect_newline_style(pt->orig_data, pt->orig_size, &pt->newline_style);
     }
-
-    /* Skip to tree building - non-UTF8 conversion may use ram_fallback */
-    goto build_tree;
-        
-ram_fallback:
-    /* RAM-based fallback for when temp file conversion fails */
-    if (pt->encoding != ENCODING_UTF8) {
-        const char *from_codeset = file_encoding_to_charset(pt->encoding);
-        gsize bytes_read, bytes_written;
-        GError *error = NULL;
-        char *utf8_data = g_convert(pt->orig_data + bom_len, pt->orig_size - bom_len, 
-                                     "UTF-8", from_codeset, &bytes_read, &bytes_written, &error);
-        if (utf8_data) {
-            /* Munmap original since we're using RAM now */
-            if (pt->mmap_base && pt->mmap_size > 0) {
-                munmap(pt->mmap_base, pt->mmap_size);
-            }
-            pt->mmap_base = NULL;
-            pt->mmap_size = 0;
-            pt->orig_data = utf8_data;
-            pt->orig_size = bytes_written;
-            pt->is_mmapped = FALSE;
-        } else {
-            g_warning("Failed to convert file: %s", error->message);
-            g_clear_error(&error);
-            pt->orig_data = g_strdup("");
-            pt->orig_size = 0;
-            pt->is_mmapped = FALSE;
-        }
-        detect_newline_style(pt->orig_data, pt->orig_size, &pt->newline_style);
-    }
-        
-build_tree:
 
     pt->add_buffer = disk_buffer_new();
     pt->external_sources = g_ptr_array_new_full(0, g_free); /* We need custom free func, see piece_table_free */
@@ -1282,13 +1396,23 @@ build_tree:
     return pt;
 }
 
+/* Iterative: a splay tree can be as deep as it has nodes. */
 static void
 free_tree(PieceNode *node)
 {
-    if (!node) return;
-    free_tree(node->left);
-    free_tree(node->right);
-    g_free(node);
+    while (node) {
+        PieceNode *left = node->left;
+        if (left) {
+            /* Rotate right until there is no left child */
+            node->left = left->right;
+            left->right = node;
+            node = left;
+        } else {
+            PieceNode *right = node->right;
+            g_free(node);
+            node = right;
+        }
+    }
 }
 
 static void
@@ -1318,7 +1442,7 @@ piece_table_free(PieceTable *pt)
     /* Free all tree nodes recursively */
     free_tree(pt->root);
     if (pt->is_mmapped) {
-        if (pt->mmap_base && pt->mmap_size > 0) munmap(pt->mmap_base, pt->mmap_size);
+        if (pt->mmap_base && pt->mmap_size > 0) guarded_munmap(pt->mmap_base, pt->mmap_size);
     } else {
         g_free(pt->orig_data);
     }
@@ -1370,6 +1494,8 @@ piece_table_insert(PieceTable *pt, size_t offset, const char *text, size_t len)
     */
     
     /* Add text to buffer */
+    if (!pt->add_buffer) pt->add_buffer = disk_buffer_new();
+    if (!pt->add_buffer) return FALSE;
     size_t start_in_add = pt->add_buffer->len;
     if (!disk_buffer_append(pt->add_buffer, text, len)) return FALSE;
     
@@ -1399,6 +1525,15 @@ piece_table_replace_all(PieceTable *pt, const char *new_content, size_t len, siz
 {
     (void)lf_count; /* Not used - we count per chunk */
     
+    /* Store the text first: if that fails, the old content stays. */
+    size_t start_in_add = 0;
+    if (len > 0) {
+        if (!pt->add_buffer) pt->add_buffer = disk_buffer_new();
+        if (!pt->add_buffer) return;
+        start_in_add = pt->add_buffer->len;
+        if (!disk_buffer_append(pt->add_buffer, new_content, len)) return;
+    }
+    
     pt->change_count++;
     
     free_tree(pt->root);
@@ -1406,10 +1541,6 @@ piece_table_replace_all(PieceTable *pt, const char *new_content, size_t len, siz
     piece_table_clear_external_sources(pt);
     
     if (len == 0) return;
-    
-    /* Add text to buffer */
-    size_t start_in_add = pt->add_buffer->len;
-    disk_buffer_append(pt->add_buffer, new_content, len);
     
     /* Chunking strategy */
     size_t chunk_size = 64 * 1024;
@@ -1461,7 +1592,7 @@ piece_table_replace_from_fd(PieceTable *pt, int fd, size_t len, size_t lf_count)
     /* 3. Free old backing store */
     if (pt->is_mmapped) {
         if (pt->mmap_base && pt->mmap_size > 0)
-            munmap(pt->mmap_base, pt->mmap_size);
+            guarded_munmap(pt->mmap_base, pt->mmap_size);
     } else {
         if (pt->orig_data)
             g_free(pt->orig_data);
@@ -1474,10 +1605,11 @@ piece_table_replace_from_fd(PieceTable *pt, int fd, size_t len, size_t lf_count)
     pt->orig_data = map;
     pt->orig_size = len; /* Use passed length (should match file size mostly) */
     
-    if (len > size) pt->orig_size = size; /* Safety cap */
+    if (len > (size_t)st.st_size) len = st.st_size; /* Safety cap */
+    pt->orig_size = len;
     
     /* 5. Reset add buffer */
-    pt->add_buffer->len = 0;
+    if (pt->add_buffer) pt->add_buffer->len = 0;
     
     /* 6. Rebuild tree (Chunking strategy for O(log N) access) */
     if (len == 0) return;
@@ -1512,6 +1644,7 @@ struct _PieceTableReplaceTask {
     size_t chunk_size;
     size_t total_chunks;
     size_t current_chunk;
+    size_t position; /* start of the next chunk */
     
     PieceNode **nodes;
 };
@@ -1527,6 +1660,8 @@ piece_table_replace_async_start(PieceTable *pt, int fd, size_t len)
     
     char *map = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
     if (map == MAP_FAILED) return NULL;
+    
+    if (len > size) len = size;
     
     PieceTableReplaceTask *task = g_new0(PieceTableReplaceTask, 1);
     task->pt = pt;
@@ -1550,19 +1685,14 @@ piece_table_replace_async_step(PieceTableReplaceTask *task, gint64 budget_us, do
     gint64 start_time = g_get_monotonic_time();
     
     int processed_chunks = 0;
-    while (task->current_chunk < task->total_chunks) {
-        size_t i = task->current_chunk;
-        size_t chunk_start = i * task->chunk_size;
-        size_t chunk_len = task->chunk_size;
-        if (chunk_start + chunk_len > task->len) chunk_len = task->len - chunk_start;
+    while (task->position < task->len) {
+        /* Same boundaries as everywhere else: never inside CRLF or a character */
+        size_t chunk_len = adjust_chunk_boundary(task->map + task->position, task->len - task->position);
+        size_t chunk_lf = count_newlines(task->map + task->position, chunk_len);
         
-        /* Count newlines in this chunk */
-        size_t chunk_lf = count_newlines(task->map + chunk_start, chunk_len);
-        
-        Piece p = { SOURCE_ORIGINAL, chunk_start, chunk_len, chunk_lf };
-        task->nodes[i] = node_new(p);
-        
-        task->current_chunk++;
+        Piece p = { SOURCE_ORIGINAL, task->position, chunk_len, chunk_lf };
+        task->nodes[task->current_chunk++] = node_new(p);
+        task->position += chunk_len;
         processed_chunks++;
         
         /* Check budget every 20 chunks */
@@ -1575,10 +1705,10 @@ piece_table_replace_async_step(PieceTableReplaceTask *task, gint64 budget_us, do
     g_debug("piece_table_replace_async_step processed %d chunks in %f seconds", processed_chunks, (end_time - start_time) / 1000000.0);
     
     if (progress_out) {
-        *progress_out = (double)task->current_chunk / task->total_chunks;
+        *progress_out = task->len > 0 ? (double)task->position / task->len : 1.0;
     }
     
-    return (task->current_chunk >= task->total_chunks);
+    return (task->position >= task->len);
 }
 
 void
@@ -1591,11 +1721,12 @@ piece_table_replace_async_finalize(PieceTableReplaceTask *task)
     /* 1. Free old tree */
     free_tree(pt->root);
     pt->root = NULL;
+    piece_table_clear_external_sources(pt);
 
     /* 2. Free old backing store */
     if (pt->is_mmapped) {
         if (pt->mmap_base && pt->mmap_size > 0)
-            munmap(pt->mmap_base, pt->mmap_size);
+            guarded_munmap(pt->mmap_base, pt->mmap_size);
     } else {
         if (pt->orig_data)
             g_free(pt->orig_data);
@@ -1608,13 +1739,11 @@ piece_table_replace_async_finalize(PieceTableReplaceTask *task)
     pt->orig_data = task->map;
     pt->orig_size = task->len;
     
-    if (task->len > task->map_size) pt->orig_size = task->map_size;
-    
     /* 4. Reset add buffer */
-    pt->add_buffer->len = 0;
+    if (pt->add_buffer) pt->add_buffer->len = 0;
     
     /* 5. Finalize tree build */
-    pt->root = build_balanced_tree_recursive(task->nodes, 0, (int)task->total_chunks - 1, pt);
+    pt->root = build_balanced_tree_recursive(task->nodes, 0, (int)task->current_chunk - 1, pt);
     
     /* Free task container */
     g_free(task->nodes);
@@ -2237,57 +2366,19 @@ piece_table_get_offset_of_line(PieceTable *pt, size_t line_index)
 
 /* -- Traversal -- */
 
-static void
-traverse_node_for_lines(PieceTable *pt, PieceNode *node, void (*func)(size_t len, void *user_data), void *user_data, size_t *acc_len)
-{
-    if (!node) return;
-    
-    traverse_node_for_lines(pt, node->left, func, user_data, acc_len);
-    
-    /* Process current piece */
-    const char *data = get_piece_data(pt, &node->piece);
-    const char *ptr = data + node->piece.start;
-    const char *end = ptr + node->piece.length;
-    
-    const char *scan = ptr;
-    int nl_len;
-    while (scan < end) {
-        const char *nl = find_next_newline(scan, end, &nl_len);
-        if (nl) {
-            size_t seg_len = nl - scan;
-            size_t full_len = *acc_len + seg_len + nl_len;
-            
-            func(full_len, user_data);
-            
-            *acc_len = 0;
-            scan = nl + nl_len;
-        } else {
-            *acc_len += (end - scan);
-            break;
-        }
-    }
-    
-    traverse_node_for_lines(pt, node->right, func, user_data, acc_len);
-}
-
 void
 piece_table_foreach_line(PieceTable *pt, void (*func)(size_t line_len, void *user_data), void *user_data)
 {
     if (!pt || !pt->root) return;
     
-    size_t acc_len = 0;
-    traverse_node_for_lines(pt, pt->root, func, user_data, &acc_len);
-    
-    /* If there is leftover text (file doesn't end in newline), emit it as final line */
-    if (acc_len > 0) {
-        func(acc_len, user_data);
+    /* A final line without a newline is reported; the empty line after a trailing
+       newline is not. */
+    PieceTableIter iter;
+    piece_table_iter_init(pt, &iter);
+    size_t len;
+    while ((len = piece_table_iter_get_next_line(&iter, NULL, 0)) > 0) {
+        func(len, user_data);
     }
-    /* Note: If file ends in newline, we don't emit an empty line here to avoid confusing line counting
-       unless the editor logic specifically expects it. 
-       Usually "A\n" -> 2 lines. 
-       If we iterate, we emit 1 for "A\n". The second line is empty and implicit.
-       Our loop in editor_widget expects total_lines.
-       If total_lines > emitted_lines, we know the last one is empty. */
 }
 
 /* -- Iterator Implementation -- */
@@ -2439,59 +2530,14 @@ piece_table_iter_init_at_line(PieceTable *pt, PieceTableIter *iter, size_t line_
     memset(iter, 0, sizeof(PieceTableIter));
     iter->pt = pt;
     
-    PieceNode *curr = pt->root;
-    if (!curr) return;
+    if (!pt->root) return;
     
-    /* Clamp */
-    if (line_index >= curr->lf_subtree) {
-         /* Set to end */
-         iter->current_node = NULL;
-         /* We don't really have a 'total_lines' field in iter, but current_line_index can hint */
-         iter->current_line_index = curr->lf_subtree;
-         return;
-    }
+    /* Lines are numbered 0..lf_subtree; the last one has no newline and may be empty,
+       in which case the iterator is at the end. */
+    if (line_index > pt->root->lf_subtree) line_index = pt->root->lf_subtree;
     
-    size_t accumulated_lines = 0;
-    
-    while (curr) {
-        size_t left_lf = curr->left ? curr->left->lf_subtree : 0;
-        
-        if (line_index < accumulated_lines + left_lf) {
-            curr = curr->left;
-        } else {
-            accumulated_lines += left_lf;
-            size_t node_lf = curr->piece.cached_lf;
-            
-            if (line_index <= accumulated_lines + node_lf) {
-                /* Found */
-                iter->current_node = curr;
-                iter->current_line_index = line_index;
-                
-                size_t lines_to_skip = line_index - accumulated_lines;
-                
-                const char *data = get_piece_data(pt, &curr->piece);
-                data += curr->piece.start;
-                const char *ptr = data;
-                const char *end = data + curr->piece.length;
-                
-                for (size_t i = 0; i < lines_to_skip; i++) {
-                    int nl_len;
-                    const char *nl = find_next_newline(ptr, end, &nl_len);
-                    if (nl) {
-                        ptr = nl + nl_len;
-                    } else {
-                        break; 
-                    }
-                }
-                iter->offset_in_node = ptr - data;
-                return;
-            }
-            
-            accumulated_lines += node_lf;
-            curr = curr->right;
-        }
-    }
-    iter->current_node = NULL;
+    piece_table_iter_init_at_offset(pt, iter, piece_table_get_offset_of_line(pt, line_index));
+    iter->current_line_index = line_index;
 }
 
 void
@@ -2763,7 +2809,7 @@ load_result_free(LoadResult *res)
     }
     
     if (res->is_mmapped && res->mmap_base && res->mmap_size > 0) {
-         munmap(res->mmap_base, res->mmap_size);
+         guarded_munmap(res->mmap_base, res->mmap_size);
     } else if (res->data && !res->is_mmapped) {
         g_free(res->data);
     }
@@ -2805,6 +2851,20 @@ queue_load_progress(PieceTableLoadData *data, double progress, FileEncoding enco
     g_idle_add_full(G_PRIORITY_HIGH, dispatch_progress_idle, info, g_free);
 }
 
+typedef struct {
+    PieceTableLoadData *data;
+    LoadResult *res;
+} ConvertProgress;
+
+#define LOAD_CONVERSION_SHARE 0.2
+
+static void
+on_convert_progress(double fraction, gpointer user_data)
+{
+    ConvertProgress *cp = user_data;
+    queue_load_progress(cp->data, LOAD_CONVERSION_SHARE * fraction, cp->res->encoding, cp->res->newline_style);
+}
+
 /* Thread worker */
 static void
 load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer task_data, GCancellable *cancellable)
@@ -2812,7 +2872,7 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
     PieceTableLoadData *data = task_data;
     const char *filename = data->filename;
     
-    int fd = open(filename, O_RDONLY);
+    int fd = open(filename, O_RDONLY | O_CLOEXEC);
     if (fd == -1) {
         g_task_return_new_error(task, G_FILE_ERROR, g_file_error_from_errno(errno), 
                                 "Failed to open file: %s", strerror(errno));
@@ -2840,6 +2900,7 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
         return;
     }
 
+    guarded_map_add(mmap_ptr, size);
     LoadResult *res = g_new0(LoadResult, 1);
     res->mmap_base = mmap_ptr;
     res->mmap_size = size;
@@ -2850,7 +2911,6 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
     /* Detect Encoding */
     size_t bom_len = 0;
     gboolean did_conversion = FALSE;
-    const double conversion_share = 0.2;
     if (res->data && res->size > 0) {
         detect_encoding(res->data, res->size, &res->encoding, &res->has_bom, &bom_len);
         
@@ -2868,180 +2928,33 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
         }
 
         if (res->encoding != ENCODING_UTF8) {
-            did_conversion = TRUE;
-            /* Disk-backed conversion to UTF-8 for zero-RAM storage. */
-            const char *from_codeset = file_encoding_to_charset(res->encoding);
-            
-            /* Create temp file for converted UTF-8 data */
-            /* Not g_get_tmp_dir(): /tmp is often tmpfs, so the "disk-backed"
-               converted copy of a huge file would really sit in RAM. */
-            const char *tmp_dir = resource_get_vite_cache_dir();
-            char *temp_template = g_strdup_printf("%s/vite-utf8-XXXXXX", tmp_dir);
-            int temp_fd = mkstemp(temp_template);
-            if (temp_fd >= 0) {
-                unlink(temp_template); /* Crash safety */
+            char *utf8;
+            size_t utf8_len;
+            gboolean mapped;
+            ConvertProgress cp = { data, res };
+            ConvertResult cr = convert_to_utf8(res->data + bom_len, res->size - bom_len, res->encoding,
+                                               cancellable, on_convert_progress, &cp,
+                                               &utf8, &utf8_len, &mapped);
+            if (cr == CONVERT_CANCELLED) {
+                load_result_free(res);
+                g_task_return_error_if_cancelled(task);
+                return;
+            }
+            if (cr == CONVERT_OK) {
+                did_conversion = TRUE;
+                guarded_munmap(res->mmap_base, res->mmap_size);
+                res->mmap_base = mapped ? utf8 : NULL;
+                res->mmap_size = mapped ? utf8_len : 0;
+                res->is_mmapped = mapped;
+                res->data = utf8;
+                res->size = utf8_len;
             } else {
-                /* Fall back to RAM-based conversion */
-                g_free(temp_template);
-                goto ram_fallback;
+                /* Damaged file or wrong guess: open the raw bytes instead of refusing.
+                   They are kept exactly as they are when saving. */
+                res->encoding = ENCODING_UTF8;
+                res->has_bom = FALSE;
             }
-            g_free(temp_template);
-
-            /* For stateful/multibyte encodings, prefer one-shot fallback conversion
-               to avoid split-sequence artifacts in chunked conversion. */
-            if (!file_encoding_is_stream_safe(res->encoding)) {
-                close(temp_fd);
-                goto ram_fallback;
-            }
-            
-            /* Stream-convert chunks from UTF-16 to UTF-8 */
-            const char *src = res->data + bom_len;
-            size_t src_remaining = res->size - bom_len;
-            size_t conv_chunk_size = UTF16_CONVERT_CHUNK_SIZE; /* 64KB chunks */
-            size_t total_written = 0;
-            const size_t convert_total = res->size > bom_len ? (res->size - bom_len) : 0;
-            gint64 last_progress = 0;
-            
-            gint64 work_budget_us = 0;
-            while (src_remaining > 0) {
-                gint64 chunk_start = g_get_monotonic_time();
-                if (g_cancellable_is_cancelled(cancellable)) {
-                    close(temp_fd);
-                    load_result_free(res);
-                    g_task_return_error_if_cancelled(task);
-                    return;
-                }
-                
-                size_t to_convert = (src_remaining < conv_chunk_size) ? src_remaining : conv_chunk_size;
-                
-                if (file_encoding_is_utf16(res->encoding)) {
-                    /* Ensure strictly even bytes for UTF-16 */
-                    if ((to_convert % 2) != 0) {
-                        to_convert--;
-                    }
-                    
-                    /* Check for split surrogate pair at end of chunk */
-                    if (to_convert < src_remaining && to_convert >= 2) {
-                        guint16 last_unit;
-                        memcpy(&last_unit, src + to_convert - 2, 2);
-                        if (res->encoding == ENCODING_UTF16BE) {
-                            last_unit = GUINT16_FROM_BE(last_unit);
-                        } else {
-                            last_unit = GUINT16_FROM_LE(last_unit);
-                        }
-                        
-                        /* High surrogate range: 0xD800 - 0xDBFF */
-                        if (last_unit >= 0xD800 && last_unit <= 0xDBFF) {
-                            /* Last unit is a high surrogate, and we know we have more data 
-                                (because to_convert < src_remaining).
-                                The low surrogate is in the next chunk.
-                                We must exclude this high surrogate from this chunk. */
-                            to_convert -= 2;
-                        }
-                    }
-                } else if (file_encoding_is_utf32(res->encoding)) {
-                    /* Ensure UTF-32 code-point alignment */
-                    if ((to_convert % 4) != 0) {
-                        to_convert -= (to_convert % 4);
-                    }
-                }
-                if (to_convert == 0) {
-                    close(temp_fd);
-                    goto ram_fallback;
-                }
-                
-                gsize bytes_read, bytes_written;
-                GError *conv_error = NULL;
-                char *utf8_chunk = g_convert(src, to_convert, "UTF-8", from_codeset,
-                                             &bytes_read, &bytes_written, &conv_error);
-                
-                if (!utf8_chunk) {
-                    g_clear_error(&conv_error);
-                    close(temp_fd);
-                    goto ram_fallback;
-                }
-                
-                /* Write to temp file */
-                ssize_t written = write(temp_fd, utf8_chunk, bytes_written);
-                g_free(utf8_chunk);
-                
-                if (written != (ssize_t)bytes_written) {
-                    close(temp_fd);
-                    goto ram_fallback;
-                }
-                
-                total_written += bytes_written;
-                src += bytes_read;
-                src_remaining -= bytes_read;
-                work_budget_us += (g_get_monotonic_time() - chunk_start);
-                utf16_convert_throttle(res->size, &work_budget_us);
-
-                if (data->progress_cb && convert_total > 0) {
-                    gint64 now = g_get_monotonic_time();
-                    if (now - last_progress > 100 * 1000) {
-                        double p = (double)(convert_total - src_remaining) / (double)convert_total;
-                        queue_load_progress(data, conversion_share * p, res->encoding, res->newline_style);
-                        last_progress = now;
-                    }
-                }
-            }
-            if (data->progress_cb) {
-                queue_load_progress(data, conversion_share, res->encoding, res->newline_style);
-            }
-            
-            /* Munmap original UTF-16 file */
-            if (res->mmap_base && res->mmap_size > 0) {
-                munmap(res->mmap_base, res->mmap_size);
-            }
-            
-            /* mmap the temp file */
-            if (total_written > 0) {
-                char *utf8_mmap = mmap(NULL, total_written, PROT_READ, MAP_PRIVATE, temp_fd, 0);
-                close(temp_fd);
-                
-                if (utf8_mmap == MAP_FAILED) {
-                    goto ram_fallback;
-                } else {
-                    res->mmap_base = utf8_mmap;
-                    res->mmap_size = total_written;
-                    res->data = utf8_mmap;
-                    res->size = total_written;
-                    res->is_mmapped = TRUE;
-                }
-            } else {
-                close(temp_fd);
-                res->mmap_base = NULL;
-                res->mmap_size = 0;
-                res->data = NULL;
-                res->size = 0;
-                res->is_mmapped = FALSE;
-            }
-            goto conversion_done;
-            
-ram_fallback:
-            /* RAM-based fallback */
-            {
-                gsize bytes_read, bytes_written;
-                GError *error = NULL;
-                char *utf8_data = g_convert(res->data + bom_len, res->size - bom_len, "UTF-8", from_codeset, &bytes_read, &bytes_written, &error);
-                
-                if (utf8_data) {
-                    if (res->is_mmapped) munmap(res->mmap_base, res->mmap_size);
-                    res->mmap_base = NULL;
-                    res->mmap_size = 0;
-                    res->is_mmapped = FALSE;
-                    res->data = utf8_data;
-                    res->size = bytes_written;
-                    queue_load_progress(data, conversion_share, res->encoding, res->newline_style);
-                } else {
-                    load_result_free(res);
-                    g_task_return_new_error(task, G_IO_ERROR, G_IO_ERROR_FAILED, "Encoding conversion failed: %s", error->message);
-                    g_error_free(error);
-                    return;
-                }
-            }
-conversion_done:
-            (void)0; /* Empty statement for label */
+            queue_load_progress(data, did_conversion ? LOAD_CONVERSION_SHARE : 0.0, res->encoding, res->newline_style);
         } else if (bom_len > 0) {
             res->data += bom_len;
             res->size -= bom_len;
@@ -3061,7 +2974,7 @@ conversion_done:
         /* Optimization: Hint OS that we are scanning sequentially.
            This allows the kernel to discard pages aggressively after we read them, keeps RSS low. */
 #ifdef MADV_SEQUENTIAL
-        madvise(res->mmap_base, res->mmap_size, MADV_SEQUENTIAL);
+        if (res->is_mmapped) madvise(res->mmap_base, res->mmap_size, MADV_SEQUENTIAL);
 #endif
         
         /* 1. Create nodes */
@@ -3076,8 +2989,8 @@ conversion_done:
              
              if ((actual_count % 4) == 0 && data->progress_cb) {
                  double p = (double)actual_count / count;
-                 double base = did_conversion ? conversion_share : 0.0;
-                 double scale = did_conversion ? (1.0 - conversion_share) : 1.0;
+                 double base = did_conversion ? LOAD_CONVERSION_SHARE : 0.0;
+                 double scale = did_conversion ? (1.0 - LOAD_CONVERSION_SHARE) : 1.0;
                  queue_load_progress(data, base + (scale * p), res->encoding, res->newline_style);
              }
 
@@ -3091,7 +3004,7 @@ conversion_done:
 
 #ifdef MADV_NORMAL
         /* Restore normal access pattern for interactive use */
-        madvise(res->mmap_base, res->mmap_size, MADV_NORMAL);
+        if (res->is_mmapped) madvise(res->mmap_base, res->mmap_size, MADV_NORMAL);
 #endif
          
         /* 2. Build Tree */
@@ -3144,8 +3057,8 @@ piece_table_load_finish(PieceTable *pt, GAsyncResult *res, GError **error)
     
     /* Clean up old state */
     if (pt->is_mmapped && pt->mmap_base && pt->mmap_size > 0) {
-        munmap(pt->mmap_base, pt->mmap_size);
-    } else if (pt->orig_data) {
+        guarded_munmap(pt->mmap_base, pt->mmap_size);
+    } else if (!pt->is_mmapped) {
         g_free(pt->orig_data);
     }
     if (pt->temp_path) {
@@ -3182,7 +3095,7 @@ piece_table_load_finish(PieceTable *pt, GAsyncResult *res, GError **error)
     /* Reset add buffer */
     disk_buffer_free(pt->add_buffer);
     pt->add_buffer = disk_buffer_new();
-    pt->change_count = 0;
+    pt->change_count++; /* never reuse a revision number */
     
     load_result_free(lr);
     return TRUE;
@@ -3514,20 +3427,13 @@ piece_table_check_encoding_lossy(PieceTable *pt)
         }
 
         if (safe_len > 0) {
-            /* Ensure the chunk is valid UTF-8 first */
-            if (!g_utf8_validate(working_data, (gssize)safe_len, NULL)) {
-                g_free(combined);
-                return TRUE; /* Invalid UTF-8 bytes = will need substitution */
-            }
-
-            /* Try strict conversion with no fallback */
-            GError *conv_error = NULL;
-            gsize bytes_read, bytes_written;
+            /* Strict conversion, which also rejects invalid UTF-8 */
+            gsize bytes_read = 0, bytes_written = 0;
             char *converted = g_convert(working_data, (gssize)safe_len,
                                         target_charset, "UTF-8",
-                                        &bytes_read, &bytes_written, &conv_error);
-            if (!converted) {
-                g_clear_error(&conv_error);
+                                        &bytes_read, &bytes_written, NULL);
+            if (!converted || bytes_read != safe_len) {
+                g_free(converted);
                 g_free(combined);
                 return TRUE; /* This chunk has unencodable characters */
             }
@@ -3550,236 +3456,6 @@ piece_table_check_encoding_lossy(PieceTable *pt)
  * Streaming Save Implementation - Zero-RAM file saving
  * ============================================================================ */
 
-gboolean
-piece_table_save_to_fd(PieceTable *pt, int fd, GError **error)
-{
-    if (!pt) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT, "NULL piece table");
-        return FALSE;
-    }
-    
-    PieceTableIter iter;
-    piece_table_iter_init(pt, &iter);
-    
-    gboolean need_crlf = (pt->newline_style == NEWLINE_CRLF);
-    gboolean need_conversion = (pt->encoding != ENCODING_UTF8);
-    const char *target_charset = file_encoding_to_charset(pt->encoding);
-    
-    /* Write BOM - for UTF-16 files, always write BOM; for UTF-8 only if original had it */
-    if (file_encoding_is_utf16(pt->encoding) || file_encoding_is_utf32(pt->encoding) || pt->has_bom) {
-        if (pt->encoding == ENCODING_UTF8 && pt->has_bom) {
-            const unsigned char bom[] = { 0xEF, 0xBB, 0xBF };
-            if (write(fd, bom, 3) != 3) {
-                g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "Failed to write BOM: %s", strerror(errno));
-                return FALSE;
-            }
-        } else if (pt->encoding == ENCODING_UTF16LE) {
-            const unsigned char bom[] = { 0xFF, 0xFE };
-            if (write(fd, bom, 2) != 2) {
-                g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "Failed to write BOM: %s", strerror(errno));
-                return FALSE;
-            }
-        } else if (pt->encoding == ENCODING_UTF16BE) {
-            const unsigned char bom[] = { 0xFE, 0xFF };
-            if (write(fd, bom, 2) != 2) {
-                g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "Failed to write BOM: %s", strerror(errno));
-                return FALSE;
-            }
-        } else if (pt->encoding == ENCODING_UTF32LE) {
-            const unsigned char bom[] = { 0xFF, 0xFE, 0x00, 0x00 };
-            if (write(fd, bom, 4) != 4) {
-                g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "Failed to write BOM: %s", strerror(errno));
-                return FALSE;
-            }
-        } else if (pt->encoding == ENCODING_UTF32BE) {
-            const unsigned char bom[] = { 0x00, 0x00, 0xFE, 0xFF };
-            if (write(fd, bom, 4) != 4) {
-                g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "Failed to write BOM: %s", strerror(errno));
-                return FALSE;
-            }
-        }
-    }
-    
-    /* Helper to write data with retry on EINTR */
-    #define WRITE_ALL(fd, buf, len) do { \
-        const char *_p = (buf); \
-        size_t _rem = (len); \
-        while (_rem > 0) { \
-            ssize_t _w = write((fd), _p, _rem); \
-            if (_w < 0) { \
-                if (errno == EINTR) continue; \
-                g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "Write failed: %s", strerror(errno)); \
-                return FALSE; \
-            } \
-            _p += _w; _rem -= _w; \
-        } \
-    } while(0)
-    
-    /* For UTF-16 conversion, we need to handle incomplete UTF-8 sequences at chunk boundaries.
-     * We use a small buffer to carry over incomplete bytes to the next chunk. */
-    char pending_bytes[6];  /* Max UTF-8 char is 4 bytes, but be safe */
-    size_t pending_len = 0;
-    
-    /* Stream chunks to file */
-    size_t chunk_len;
-    const char *chunk;
-    
-    while ((chunk = piece_table_iter_get_chunk(&iter, &chunk_len)) != NULL) {
-        if (chunk_len == 0) {
-            piece_table_iter_advance(&iter, 1);
-            continue;
-        }
-        
-        /* Combine pending bytes with current chunk */
-        char *combined = NULL;
-        const char *working_data = chunk;
-        size_t working_len = chunk_len;
-        
-        if (pending_len > 0) {
-            combined = resource_safe_malloc(pending_len + chunk_len);
-            memcpy(combined, pending_bytes, pending_len);
-            memcpy(combined + pending_len, chunk, chunk_len);
-            working_data = combined;
-            working_len = pending_len + chunk_len;
-            pending_len = 0;
-        }
-        
-        /* For UTF-16 conversion, find the last complete UTF-8 character */
-        size_t safe_len = working_len;
-        if (need_conversion) {
-            /* Check if the last few bytes form a complete UTF-8 sequence */
-            const char *p = working_data + working_len;
-            size_t trailing = 0;
-            
-            /* Scan backwards to find start of last UTF-8 character */
-            while (trailing < 4 && trailing < working_len) {
-                p--;
-                trailing++;
-                unsigned char c = (unsigned char)*p;
-                if ((c & 0x80) == 0) {
-                    /* ASCII - complete */
-                    trailing = 0;
-                    break;
-                } else if ((c & 0xC0) == 0xC0) {
-                    /* Start of multi-byte sequence - check if complete */
-                    size_t expected = 0;
-                    if ((c & 0xE0) == 0xC0) expected = 2;
-                    else if ((c & 0xF0) == 0xE0) expected = 3;
-                    else if ((c & 0xF8) == 0xF0) expected = 4;
-                    
-                    if (trailing < expected) {
-                        /* Incomplete sequence - save for next chunk */
-                        safe_len = working_len - trailing;
-                        memcpy(pending_bytes, working_data + safe_len, trailing);
-                        pending_len = trailing;
-                    } else {
-                        trailing = 0;  /* Complete */
-                    }
-                    break;
-                }
-                /* else continuation byte, keep scanning */
-            }
-        }
-        
-        /* Step 1: Handle CRLF conversion if needed (on UTF-8 data before encoding) */
-        char *crlf_data = NULL;
-        const char *data_to_encode = working_data;
-        size_t data_len = safe_len;
-        
-        if (need_crlf && safe_len > 0) {
-            /* Convert LF to CRLF */
-            GString *converted = resource_safe_g_string_sized_new(safe_len + 32);
-            const char *ptr = working_data;
-            const char *end = working_data + safe_len;
-            
-            while (ptr < end) {
-                if (*ptr == '\n' && (ptr == working_data || *(ptr - 1) != '\r')) {
-                    g_string_append(converted, "\r\n");
-                } else {
-                    g_string_append_c(converted, *ptr);
-                }
-                ptr++;
-            }
-            
-            data_len = converted->len;
-            crlf_data = g_string_free(converted, FALSE);
-            data_to_encode = crlf_data;
-        }
-        
-        /* Step 2: Handle encoding conversion */
-        if (need_conversion && data_len > 0) {
-            /* Sanitize: ensure input is valid UTF-8 before conversion;
-               invalid byte sequences are replaced with the UTF-8 replacement char. */
-            gchar *sanitized = NULL;
-            const char *src_utf8 = data_to_encode;
-            gsize src_len = data_len;
-            if (!g_utf8_validate(data_to_encode, (gssize)data_len, NULL)) {
-                GString *safe = resource_safe_g_string_sized_new(data_len);
-                const char *p = data_to_encode;
-                const char *end_p = data_to_encode + data_len;
-                while (p < end_p) {
-                    gunichar ch = g_utf8_get_char_validated(p, end_p - p);
-                    if (ch == (gunichar)-1 || ch == (gunichar)-2) {
-                        g_string_append(safe, "\xEF\xBF\xBD"); /* U+FFFD */
-                        p++;
-                    } else {
-                        gchar buf[6];
-                        gint n = g_unichar_to_utf8(ch, buf);
-                        g_string_append_len(safe, buf, n);
-                        p = g_utf8_next_char(p);
-                    }
-                }
-                src_len = safe->len;
-                sanitized = g_string_free(safe, FALSE);
-                src_utf8 = sanitized;
-            }
-
-            gsize bytes_written;
-            GError *conv_error = NULL;
-            char *converted_data = g_convert_with_fallback(src_utf8, (gssize)src_len,
-                                                            target_charset, "UTF-8",
-                                                            "?",
-                                                            NULL, &bytes_written, &conv_error);
-            g_free(sanitized);
-            g_free(crlf_data);
-            g_free(combined);
-            
-            if (!converted_data) {
-                g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                            "Encoding conversion failed: %s",
-                            conv_error ? conv_error->message : "Unknown error");
-                g_clear_error(&conv_error);
-                return FALSE;
-            }
-            
-            WRITE_ALL(fd, converted_data, bytes_written);
-            g_free(converted_data);
-        } else if (data_len > 0) {
-            /* UTF-8: Direct write */
-            WRITE_ALL(fd, data_to_encode, data_len);
-            g_free(crlf_data);
-            g_free(combined);
-        } else {
-            g_free(crlf_data);
-            g_free(combined);
-        }
-        
-        piece_table_iter_advance(&iter, chunk_len);
-    }
-    
-    /* Handle any remaining pending bytes (should not happen with valid UTF-8) */
-    if (pending_len > 0) {
-        /* Invalid UTF-8 at end - write as-is only when no conversion is requested. */
-        if (!need_conversion) {
-            WRITE_ALL(fd, pending_bytes, pending_len);
-        }
-    }
-    
-    #undef WRITE_ALL
-    return TRUE;
-}
-
-/* Async Save Task */
 struct _PieceTableSaveTask {
     PieceTable *pt;
     int fd;
@@ -3787,16 +3463,15 @@ struct _PieceTableSaveTask {
     size_t total_bytes;
     size_t bytes_written;
     uint64_t start_change_count;
-    gboolean need_crlf;
     gboolean bom_written;
-    gboolean cancelled;
+    gboolean finished; /* everything written and synced, or failed */
     GError *error;
     
-    /* Buffer for incomplete UTF-8 sequences at chunk boundaries */
+    /* Incomplete UTF-8 sequence at a chunk boundary (conversion only) */
     char pending_bytes[6];
     size_t pending_len;
     
-    /* State for newline normalization */
+    /* A '\r' at a chunk boundary: is it a lone CR or half of a CRLF? */
     gboolean saved_cr;
 
     /* Set when encoding conversion replaced chars with '?' (lossy save) */
@@ -3812,324 +3487,236 @@ piece_table_save_async_start(PieceTable *pt, int fd)
     task->pt = pt;
     task->fd = fd;
     task->total_bytes = piece_table_get_length(pt);
-    task->bytes_written = 0;
     task->start_change_count = pt->change_count;
-    task->need_crlf = (pt->newline_style == NEWLINE_CRLF);
-    
-    g_debug("SAVE START: newline_style = %d, need_crlf = %d", pt->newline_style, task->need_crlf);
-    
-    /* Calculate if BOM write is needed */
-    gboolean needs_bom = (file_encoding_is_utf16(pt->encoding) || file_encoding_is_utf32(pt->encoding) || pt->has_bom);
-    
-    task->bom_written = !needs_bom; /* If no BOM needed, mark as written/skipped */
-    task->cancelled = FALSE;
-    task->error = NULL;
-    
+    task->bom_written = !(file_encoding_is_utf16(pt->encoding) || file_encoding_is_utf32(pt->encoding) || pt->has_bom);
     piece_table_iter_init(pt, &task->iter);
-    
     return task;
 }
 
+static gboolean
+save_write(PieceTableSaveTask *task, const char *data, size_t len)
+{
+    while (len > 0) {
+        ssize_t w = write(task->fd, data, len);
+        if (w < 0) {
+            if (errno == EINTR) continue;
+            g_set_error(&task->error, G_IO_ERROR, g_io_error_from_errno(errno),
+                        "Write failed: %s", strerror(errno));
+            return FALSE;
+        }
+        data += w;
+        len -= (size_t)w;
+    }
+    return TRUE;
+}
+
+static gboolean
+save_write_bom(PieceTableSaveTask *task)
+{
+    switch (task->pt->encoding) {
+    case ENCODING_UTF8:    return save_write(task, "\xEF\xBB\xBF", 3);
+    case ENCODING_UTF16LE: return save_write(task, "\xFF\xFE", 2);
+    case ENCODING_UTF16BE: return save_write(task, "\xFE\xFF", 2);
+    case ENCODING_UTF32LE: return save_write(task, "\xFF\xFE\0\0", 4);
+    case ENCODING_UTF32BE: return save_write(task, "\0\0\xFE\xFF", 4);
+    default:               return TRUE;
+    }
+}
+
+/* Replace invalid UTF-8 with U+FFFD. NUL bytes are kept (GLib's validators
+   reject them, but they are valid characters in a file). */
+static GString *
+sanitize_utf8(const char *data, size_t len)
+{
+    GString *safe = resource_safe_g_string_sized_new(len + 16);
+    const char *p = data, *end = data + len;
+    while (p < end) {
+        if (*p == '\0') {
+            g_string_append_c(safe, '\0');
+            p++;
+            continue;
+        }
+        gunichar ch = g_utf8_get_char_validated(p, end - p);
+        if (ch == (gunichar)-1 || ch == (gunichar)-2) {
+            g_string_append(safe, "\xEF\xBF\xBD");
+            p++;
+        } else {
+            const char *next = g_utf8_next_char(p);
+            g_string_append_len(safe, p, next - p);
+            p = next;
+        }
+    }
+    return safe;
+}
+
+/* Convert (if needed) and write a run of whole characters */
+static gboolean
+save_encode_and_write(PieceTableSaveTask *task, const char *data, size_t len)
+{
+    if (len == 0) return TRUE;
+    if (task->pt->encoding == ENCODING_UTF8) return save_write(task, data, len);
+
+    const char *charset = file_encoding_to_charset(task->pt->encoding);
+    gsize bytes_read = 0, bytes_out = 0;
+    GError *conv_error = NULL;
+    char *out = g_convert(data, (gssize)len, charset, "UTF-8", &bytes_read, &bytes_out, NULL);
+    if (!out || bytes_read != len) {
+        /* Invalid input or characters the target cannot represent */
+        g_free(out);
+        task->had_lossy_conversion = TRUE;
+        GString *safe = sanitize_utf8(data, len);
+        out = g_convert_with_fallback(safe->str, (gssize)safe->len, charset, "UTF-8", "?",
+                                      NULL, &bytes_out, &conv_error);
+        g_string_free(safe, TRUE);
+    }
+    if (!out) {
+        g_set_error(&task->error, G_IO_ERROR, G_IO_ERROR_FAILED, "Encoding conversion failed: %s",
+                    conv_error ? conv_error->message : "Unknown error");
+        g_clear_error(&conv_error);
+        return FALSE;
+    }
+    gboolean ok = save_write(task, out, bytes_out);
+    g_free(out);
+    return ok;
+}
+
+/* Normalize newlines to the document's style, then convert and write.
+   'last' flushes what was held back for the next chunk. */
+static gboolean
+save_text(PieceTableSaveTask *task, const char *data, size_t len, gboolean last)
+{
+    const char *nl_str = "\n";
+    if (task->pt->newline_style == NEWLINE_CRLF) nl_str = "\r\n";
+    else if (task->pt->newline_style == NEWLINE_CR) nl_str = "\r";
+
+    GString *text = resource_safe_g_string_sized_new(len + 128);
+    const char *ptr = data, *end = data + len;
+    while (ptr < end) {
+        if (task->saved_cr) {
+            task->saved_cr = FALSE;
+            g_string_append(text, nl_str);
+            if (*ptr == '\n') {
+                ptr++;
+                continue;
+            }
+        }
+        const char *run = ptr;
+        while (ptr < end && *ptr != '\r' && *ptr != '\n') ptr++;
+        g_string_append_len(text, run, ptr - run);
+        if (ptr < end) {
+            if (*ptr == '\r') task->saved_cr = TRUE;
+            else g_string_append(text, nl_str);
+            ptr++;
+        }
+    }
+    if (last && task->saved_cr) {
+        task->saved_cr = FALSE;
+        g_string_append(text, nl_str);
+    }
+
+    /* text->len, not strlen(): the content may contain NUL bytes */
+    gboolean ok = save_encode_and_write(task, text->str, text->len);
+    g_string_free(text, TRUE);
+    return ok;
+}
+
+/* Length of the incomplete UTF-8 sequence at the end of data (0 if none) */
+static size_t
+incomplete_utf8_tail(const char *data, size_t len)
+{
+    for (size_t trailing = 1; trailing < 4 && trailing <= len; trailing++) {
+        unsigned char c = (unsigned char)data[len - trailing];
+        if ((c & 0x80) == 0) return 0;
+        if ((c & 0xC0) == 0xC0) {
+            size_t expected = (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
+            return trailing < expected ? trailing : 0;
+        }
+    }
+    return 0;
+}
+
+static gboolean
+save_chunk(PieceTableSaveTask *task, const char *chunk, size_t len)
+{
+    if (task->pt->encoding == ENCODING_UTF8) return save_text(task, chunk, len, FALSE);
+
+    char *combined = NULL;
+    if (task->pending_len > 0) {
+        combined = resource_safe_malloc(task->pending_len + len);
+        memcpy(combined, task->pending_bytes, task->pending_len);
+        memcpy(combined + task->pending_len, chunk, len);
+        chunk = combined;
+        len += task->pending_len;
+    }
+    task->pending_len = incomplete_utf8_tail(chunk, len);
+    len -= task->pending_len;
+    memcpy(task->pending_bytes, chunk + len, task->pending_len);
+
+    gboolean ok = save_text(task, chunk, len, FALSE);
+    g_free(combined);
+    return ok;
+}
+
+/* Returns TRUE when done; check piece_table_save_async_get_error() then. */
 gboolean
 piece_table_save_async_step(PieceTableSaveTask *task, gint64 budget_us, double *progress_out)
 {
-    if (!task || task->cancelled) {
+    if (!task || task->finished) {
         if (progress_out) *progress_out = 1.0;
-        return TRUE; /* Done */
+        return TRUE;
     }
 
     if (task->pt->change_count != task->start_change_count) {
-        if (!task->error) {
-            g_set_error(&task->error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                        "Document changed while saving. Please save again.");
-        }
-        if (progress_out) {
-            *progress_out = task->total_bytes > 0
-                            ? (double)task->bytes_written / task->total_bytes
-                            : 1.0;
-        }
+        g_set_error(&task->error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                    "Document changed while saving. Please save again.");
+        task->finished = TRUE;
         return TRUE;
     }
     
     gint64 start_us = g_get_monotonic_time();
-    
-    gboolean need_conversion = (task->pt->encoding != ENCODING_UTF8);
-    const char *target_charset = file_encoding_to_charset(task->pt->encoding);
+    gboolean ok = TRUE;
 
-    /* Write BOM if needed */
     if (!task->bom_written) {
-        gboolean bom_err = FALSE;
-        if (task->pt->encoding == ENCODING_UTF8 && task->pt->has_bom) {
-            const unsigned char bom[] = { 0xEF, 0xBB, 0xBF };
-            if (write(task->fd, bom, 3) != 3) bom_err = TRUE;
-        } else if (task->pt->encoding == ENCODING_UTF16LE) {
-            const unsigned char bom[] = { 0xFF, 0xFE };
-            if (write(task->fd, bom, 2) != 2) bom_err = TRUE;
-        } else if (task->pt->encoding == ENCODING_UTF16BE) {
-            const unsigned char bom[] = { 0xFE, 0xFF };
-            if (write(task->fd, bom, 2) != 2) bom_err = TRUE;
-        } else if (task->pt->encoding == ENCODING_UTF32LE) {
-            const unsigned char bom[] = { 0xFF, 0xFE, 0x00, 0x00 };
-            if (write(task->fd, bom, 4) != 4) bom_err = TRUE;
-        } else if (task->pt->encoding == ENCODING_UTF32BE) {
-            const unsigned char bom[] = { 0x00, 0x00, 0xFE, 0xFF };
-            if (write(task->fd, bom, 4) != 4) bom_err = TRUE;
-        }
-        if (bom_err) {
-            task->error = g_error_new(G_FILE_ERROR, g_file_error_from_errno(errno),
-                                      "Failed to write BOM: %s", strerror(errno));
-            task->cancelled = TRUE;
-        }
+        ok = save_write_bom(task);
         task->bom_written = TRUE;
     }
     
-    /* Process chunks within time budget */
-    size_t chunk_len;
-    const char *chunk;
-    
-    while ((chunk = piece_table_iter_get_chunk(&task->iter, &chunk_len)) != NULL) {
-        if (task->cancelled) break;
+    size_t chunk_len = 0;
+    const char *chunk = NULL;
+    while (ok && (chunk = piece_table_iter_get_chunk(&task->iter, &chunk_len)) != NULL) {
+        if (g_get_monotonic_time() - start_us >= budget_us) break;
         
-        /* Check time budget */
-        gint64 elapsed = g_get_monotonic_time() - start_us;
-        if (elapsed >= budget_us) {
-            g_debug("piece_table_save_async_step processed %.2f MB in %f seconds", (double)task->bytes_written / (1024.0 * 1024.0), elapsed / 1000000.0);
-            break;
-        }
-        
-        if (chunk_len == 0) {
-            piece_table_iter_advance(&task->iter, 1);
-            continue;
-        }
-        
-        /* Cap write size to 64KB to avoid blocking and allow throttling */
-        size_t bytes_to_process = chunk_len;
-        if (bytes_to_process > 65536) {
-            bytes_to_process = 65536;
-        }
-
-        /* Combine pending bytes with current chunk */
-        char *combined = NULL;
-        const char *working_data = chunk;
-        size_t working_len = bytes_to_process;
-        
-        if (task->pending_len > 0) {
-            combined = resource_safe_malloc(task->pending_len + bytes_to_process);
-            memcpy(combined, task->pending_bytes, task->pending_len);
-            memcpy(combined + task->pending_len, chunk, bytes_to_process);
-            working_data = combined;
-            working_len = task->pending_len + bytes_to_process;
-            task->pending_len = 0;
-        }
-        
-        /* For conversion, find the last complete UTF-8 character */
-        size_t safe_len = working_len;
-        if (need_conversion) {
-            /* Check if the last few bytes form a complete UTF-8 sequence */
-            const char *p = working_data + working_len;
-            size_t trailing = 0;
-            
-            /* Scan backwards to find start of last UTF-8 character */
-            while (trailing < 4 && trailing < working_len) {
-                p--;
-                trailing++;
-                unsigned char c = (unsigned char)*p;
-                if ((c & 0x80) == 0) {
-                    /* ASCII - complete */
-                    trailing = 0;
-                    break;
-                } else if ((c & 0xC0) == 0xC0) {
-                    /* Start of multi-byte sequence - check if complete */
-                    size_t expected = 0;
-                    if ((c & 0xE0) == 0xC0) expected = 2;
-                    else if ((c & 0xF0) == 0xE0) expected = 3;
-                    else if ((c & 0xF8) == 0xF0) expected = 4;
-                    
-                    if (trailing < expected) {
-                        /* Incomplete sequence - save for next chunk */
-                        safe_len = working_len - trailing;
-                        memcpy(task->pending_bytes, working_data + safe_len, trailing);
-                        task->pending_len = trailing;
-                    } else {
-                        trailing = 0;  /* Complete */
-                    }
-                    break;
-                }
-                /* else continuation byte, keep scanning */
-            }
-        }
-        
-        /* 1. Newline Normalization */
-        /* Targets: LF (\n), CRLF (\r\n), CR (\r) */
-        char *normalized_data = NULL;
-        const char *data_to_encode = working_data;
-        size_t data_len = safe_len;
-        
-        /* We perform normalization if any newline conversion is needed.
-           Since we support arbitrary conversion, we essentially always run this
-           unless target is "As Is" (which isn't an option, we have a style).
-           We assume the user wants the file to correspond to pt->newline_style.
-        */
-        
-        if (safe_len > 0 || task->saved_cr) {
-            GString *converted = resource_safe_g_string_sized_new(safe_len + 128);
-            const char *ptr = working_data;
-            const char *end = working_data + safe_len;
-            
-            const char *nl_str = "\n";
-            if (task->pt->newline_style == NEWLINE_CRLF) nl_str = "\r\n";
-            else if (task->pt->newline_style == NEWLINE_CR) nl_str = "\r";
-            
-            while (ptr < end) {
-                char c = *ptr;
-                
-                if (task->saved_cr) {
-                    if (c == '\n') {
-                        /* Case: \r\n -> Newline */
-                        g_string_append(converted, nl_str);
-                        task->saved_cr = FALSE;
-                        ptr++;
-                        continue;
-                    } else {
-                        /* Case: \r followed by non-\n -> Isolated \r -> Newline */
-                        g_string_append(converted, nl_str);
-                        task->saved_cr = FALSE;
-                        /* Fall through to process 'c' */
-                    }
-                }
-                
-                if (c == '\r') {
-                    task->saved_cr = TRUE;
-                } else if (c == '\n') {
-                    /* Case: Isolated \n -> Newline */
-                    g_string_append(converted, nl_str);
-                } else {
-                    g_string_append_c(converted, c);
-                }
-                
-                ptr++;
-            }
-            
-            normalized_data = g_string_free(converted, FALSE);
-            data_to_encode = normalized_data;
-            data_len = normalized_data ? strlen(normalized_data) : 0; /* ASCII-safe for UTF-8 */
-        }
-        
-        /* 2. Encoding Conversion */
-        if (need_conversion && data_len > 0) {
-            /* Sanitize: replace invalid UTF-8 bytes with U+FFFD before converting.
-               Any sanitization is itself lossy, so flag it. */
-            gchar *sanitized = NULL;
-            const char *src_utf8 = data_to_encode;
-            gsize src_len = data_len;
-            if (!g_utf8_validate(data_to_encode, (gssize)data_len, NULL)) {
-                task->had_lossy_conversion = TRUE; /* Bad bytes in input = lossy */
-                GString *safe = resource_safe_g_string_sized_new(data_len);
-                const char *p = data_to_encode;
-                const char *end_p = data_to_encode + data_len;
-                while (p < end_p) {
-                    gunichar ch = g_utf8_get_char_validated(p, end_p - p);
-                    if (ch == (gunichar)-1 || ch == (gunichar)-2) {
-                        g_string_append(safe, "\xEF\xBF\xBD"); /* U+FFFD */
-                        p++;
-                    } else {
-                        gchar buf[6];
-                        gint n = g_unichar_to_utf8(ch, buf);
-                        g_string_append_len(safe, buf, n);
-                        p = g_utf8_next_char(p);
-                    }
-                }
-                src_len = safe->len;
-                sanitized = g_string_free(safe, FALSE);
-                src_utf8 = sanitized;
-            }
-
-            /* First try strict conversion (no substitution). */
-            gsize bytes_conv_written;
-            GError *conv_error = NULL;
-            char *utf16_data = g_convert(src_utf8, (gssize)src_len,
-                                          target_charset, "UTF-8",
-                                          NULL, &bytes_conv_written, &conv_error);
-            if (!utf16_data) {
-                /* Strict conversion failed - some chars can't be represented.
-                   Fall back to lossy conversion with '?' replacement. */
-                g_clear_error(&conv_error);
-                task->had_lossy_conversion = TRUE;
-                utf16_data = g_convert_with_fallback(src_utf8, (gssize)src_len,
-                                                      target_charset, "UTF-8",
-                                                      "?",
-                                                      NULL, &bytes_conv_written, &conv_error);
-            }
-            g_free(sanitized);
-            
-            if (!utf16_data) {
-                if (task->error) g_error_free(task->error);
-                task->error = g_error_new(G_IO_ERROR, G_IO_ERROR_FAILED,
-                            "Encoding conversion failed: %s", 
-                            conv_error ? conv_error->message : "Unknown error");
-                g_clear_error(&conv_error);
-                g_free(normalized_data);
-                if (combined) g_free(combined);
-                
-                if (progress_out) *progress_out = 1.0;
-                return TRUE; /* Error */
-            }
-            
-            /* Write to FD */
-            const char *p_write = utf16_data;
-            size_t rem = bytes_conv_written;
-            while (rem > 0) {
-                ssize_t w = write(task->fd, p_write, rem);
-                if (w < 0) {
-                    if (errno == EINTR) continue;
-                    task->error = g_error_new(G_IO_ERROR, G_IO_ERROR_FAILED,
-                                              "Write failed: %s", strerror(errno));
-                    g_free(utf16_data);
-                    g_free(normalized_data);
-                    if (combined) g_free(combined);
-                    if (progress_out) *progress_out = 1.0;
-                    return TRUE;
-                }
-                p_write += w;
-                rem -= w;
-            }
-            g_free(utf16_data);
-            
-        } else if (data_len > 0) {
-            /* UTF-8 Direct Write */
-            const char *p_write = data_to_encode;
-            size_t rem = data_len;
-             while (rem > 0) {
-                ssize_t w = write(task->fd, p_write, rem);
-                if (w < 0) {
-                    if (errno == EINTR) continue;
-                    task->error = g_error_new(G_IO_ERROR, G_IO_ERROR_FAILED,
-                                              "Write failed: %s", strerror(errno));
-                    g_free(normalized_data);
-                    if (combined) g_free(combined);
-                    if (progress_out) *progress_out = 1.0;
-                    return TRUE;
-                }
-                p_write += w;
-                rem -= w;
-            }
-        }
-        
-        g_free(normalized_data);
-        if (combined) g_free(combined);
-        
-        task->bytes_written += bytes_to_process;
-        piece_table_iter_advance(&task->iter, bytes_to_process);
+        /* Cap the write size to avoid blocking */
+        if (chunk_len > 65536) chunk_len = 65536;
+        ok = save_chunk(task, chunk, chunk_len);
+        task->bytes_written += chunk_len;
+        piece_table_iter_advance(&task->iter, chunk_len);
     }
+    
+    if (ok && !chunk) {
+        /* End of the document: write what was held back and sync */
+        ok = save_text(task, task->pending_bytes, task->pending_len, TRUE);
+        task->pending_len = 0;
+        if (ok && fsync(task->fd) != 0 && errno != EINVAL && errno != ENOTSUP && errno != EINTR) {
+            g_set_error(&task->error, G_IO_ERROR, g_io_error_from_errno(errno),
+                        "Write failed: %s", strerror(errno));
+            ok = FALSE;
+        }
+        task->finished = TRUE;
+    }
+    if (ok && guarded_map_faulted(task->pt->mmap_base)) {
+        g_set_error(&task->error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                    "The file was truncated by another program and part of its content is lost.");
+        ok = FALSE;
+    }
+    if (!ok) task->finished = TRUE;
     
     if (progress_out) {
         *progress_out = task->total_bytes > 0 
                         ? (double)task->bytes_written / task->total_bytes 
                         : 1.0;
     }
-    
-    /* Check if done */
-    return (piece_table_iter_get_chunk(&task->iter, NULL) == NULL);
+    return task->finished;
 }
 
 GError *
@@ -4151,64 +3738,12 @@ void
 piece_table_save_async_finalize(PieceTableSaveTask *task)
 {
     if (!task) return;
-    
-    /* fsync to ensure data is on disk */
-    
-    /* Handle pending bytes (invalid UTF-8 at end of file) */
-    if (task->pending_len > 0) {
-        /* Write as-is if no conversion needed, or if we want to preserve invalid bytes.
-           If we are doing UTF-16, these bytes failed to form a char, so they are garbage?
-           Sync implementation: writes them if !need_utf16.
-        */
-        gboolean need_conversion = (task->pt->encoding != ENCODING_UTF8);
-        if (!need_conversion) {
-             /* Before writing expected garbage, check saved_cr */
-             if (task->saved_cr) {
-                 const char *nl_str = "\n";
-                 if (task->pt->newline_style == NEWLINE_CRLF) nl_str = "\r\n";
-                 else if (task->pt->newline_style == NEWLINE_CR) nl_str = "\r";
-                 if (write(task->fd, nl_str, strlen(nl_str)) < 0) {
-                     /* Ignore error on final flush */
-                 }
-                 task->saved_cr = FALSE;
-             }
-             
-             size_t rem = task->pending_len;
-             const char *p = task->pending_bytes;
-             while (rem > 0) {
-                 ssize_t w = write(task->fd, p, rem);
-                 if (w > 0) {
-                     p += w;
-                     rem -= w;
-                 } else if (w < 0 && errno != EINTR) {
-                     /* Ignore error at this late stage or log? */
-                     break;
-                 }
-             }
-        }
-    } else if (task->saved_cr) {
-        /* If we have a pending CR and no more data, it's a trailing byte */
-        const char *nl_str = "\n";
-        if (task->pt->newline_style == NEWLINE_CRLF) nl_str = "\r\n";
-        else if (task->pt->newline_style == NEWLINE_CR) nl_str = "\r";
-        if (write(task->fd, nl_str, strlen(nl_str)) < 0) {
-            /* Ignore error on final flush */
-        }
-        task->saved_cr = FALSE;
-    }
-    
-    fsync(task->fd);
-    
-    if (task->error) {
-        g_error_free(task->error);
-    }
+    g_clear_error(&task->error);
     g_free(task);
 }
 
 void
 piece_table_save_async_cancel(PieceTableSaveTask *task)
 {
-    if (task) {
-        task->cancelled = TRUE;
-    }
+    if (task) task->finished = TRUE;
 }

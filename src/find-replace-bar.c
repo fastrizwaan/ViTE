@@ -5,7 +5,8 @@
 struct _ViteFindReplaceBar {
     GtkBox parent_instance;
 
-    EditorWidget *editor;
+    EditorWidget *editor; /* owned, so the bar can always clean up after itself */
+    Document *doc;        /* owned; the document whose changes are watched */
     
     /* UI Elements */
     GtkWidget *find_entry;
@@ -26,12 +27,9 @@ struct _ViteFindReplaceBar {
     gboolean just_replaced;
     
     /* Viewport Search */
-    gboolean viewport_mode;
-    guint viewport_scroll_handler_id;
+    gulong viewport_scroll_handler_id;
     guint viewport_update_timeout_id;
     
-    ReplaceTask *current_replace_task;
-
     StreamingReplaceTask *current_streaming_replace;
     
     /* Filter Mode State */
@@ -190,7 +188,7 @@ static void update_history_popovers(ViteFindReplaceBar *self) {
 
 G_DEFINE_TYPE(ViteFindReplaceBar, vite_find_replace_bar, GTK_TYPE_BOX)
 
-static void on_document_changed(Document *doc, gboolean modified, void *user_data);
+static void on_document_changed(Document *doc, void *user_data);
 
 static void
 cancel_current_search(ViteFindReplaceBar *self)
@@ -202,6 +200,67 @@ cancel_current_search(ViteFindReplaceBar *self)
         document_search_async_cancel(self->current_search);
         self->current_search = NULL;
     }
+}
+
+static void
+disconnect_viewport_scroll(ViteFindReplaceBar *self)
+{
+    if (!self->viewport_scroll_handler_id) return;
+    GtkAdjustment *vadj = editor_widget_get_vadjustment(self->editor);
+    if (vadj && g_signal_handler_is_connected(vadj, self->viewport_scroll_handler_id)) {
+        g_signal_handler_disconnect(vadj, self->viewport_scroll_handler_id);
+    }
+    self->viewport_scroll_handler_id = 0;
+}
+
+/* Stop a running filter and drop its result. Does not touch what the editor shows. */
+static void
+cancel_filter(ViteFindReplaceBar *self)
+{
+    if (self->filter_tick_id) {
+        g_source_remove(self->filter_tick_id);
+        self->filter_tick_id = 0;
+    }
+    if (self->current_filter_task) {
+        document_filter_async_cancel(self->current_filter_task);
+        self->current_filter_task = NULL;
+    }
+    if (self->current_filter_result) {
+        filter_result_free(self->current_filter_result);
+        self->current_filter_result = NULL;
+    }
+}
+
+static void
+cancel_replace(ViteFindReplaceBar *self)
+{
+    if (!self->current_streaming_replace) return;
+    document_replace_streaming_cancel(self->current_streaming_replace);
+    self->current_streaming_replace = NULL;
+    gtk_button_set_label(GTK_BUTTON(self->replace_all_btn), _("Replace All"));
+}
+
+/* Tasks belong to a document, so none may outlive a switch to another one */
+static void
+watch_document(ViteFindReplaceBar *self, Document *doc)
+{
+    if (self->doc == doc) return;
+    cancel_current_search(self);
+    cancel_filter(self);
+    cancel_replace(self);
+    if (self->doc) {
+        document_remove_content_callback(self->doc, on_document_changed, self);
+        document_free(self->doc);
+    }
+    self->doc = doc ? document_ref(doc) : NULL;
+    if (self->doc) document_add_content_callback(self->doc, on_document_changed, self);
+}
+
+static void
+show_status(ViteFindReplaceBar *self, const char *text)
+{
+    gtk_label_set_text(GTK_LABEL(self->matches_label), text);
+    gtk_widget_set_visible(self->matches_label, TRUE);
 }
 
 static void vite_find_replace_bar_dispose(GObject *object) {
@@ -216,55 +275,14 @@ static void vite_find_replace_bar_dispose(GObject *object) {
         self->viewport_update_timeout_id = 0;
     }
     
-    if (self->viewport_scroll_handler_id && self->editor) {
-        GtkAdjustment *vadj = editor_widget_get_vadjustment(self->editor);
-        if (vadj) {
-            g_signal_handler_disconnect(vadj, self->viewport_scroll_handler_id);
-        }
-        self->viewport_scroll_handler_id = 0;
-    }
-    
-    cancel_current_search(self);
     if (self->editor) {
+        disconnect_viewport_scroll(self);
+        watch_document(self, NULL);
         editor_widget_set_search_results(self->editor, NULL);
-    }
-    
-    if (self->current_replace_task) {
-        document_replace_async_cancel(self->current_replace_task);
-        self->current_replace_task = NULL;
-    }
-    
-    if (self->current_streaming_replace) {
-        document_replace_streaming_cancel(self->current_streaming_replace);
-        self->current_streaming_replace = NULL;
-    }
-    
-    if (self->current_filter_task) {
-        document_filter_async_cancel(self->current_filter_task);
-        self->current_filter_task = NULL;
-    }
-    
-    if (self->current_filter_result) {
-        filter_result_free(self->current_filter_result);
-        self->current_filter_result = NULL;
-    }
-    
-    if (self->filter_tick_id) {
-        g_source_remove(self->filter_tick_id);
-        self->filter_tick_id = 0;
-    }
-
-    if (self->editor) {
-        Document *doc = editor_widget_get_document(self->editor);
-        if (doc) {
-            document_remove_modification_callback(doc, on_document_changed, self);
-        }
         g_signal_handlers_disconnect_by_data(self->editor, self);
+        g_clear_object(&self->editor);
     }
 
-    /* Save history before freeing */
-    save_history_to_disk(self->find_history, self->replace_history);
-    
     g_list_free_full(self->find_history, g_free);
     self->find_history = NULL;
     g_list_free_full(self->replace_history, g_free);
@@ -325,7 +343,7 @@ update_matches_label(ViteFindReplaceBar *self) {
         if (!self->current_filter_result) {
              /* If task running? */
              if (self->current_filter_task) {
-                 gtk_label_set_text(GTK_LABEL(self->matches_label), "Filtering...");
+                 gtk_label_set_text(GTK_LABEL(self->matches_label), _("Filtering..."));
                  gtk_widget_set_visible(self->matches_label, TRUE);
              } else {
                  gtk_widget_set_visible(self->matches_label, FALSE);
@@ -376,7 +394,7 @@ update_matches_label(ViteFindReplaceBar *self) {
 static void 
 on_caret_moved(EditorWidget *editor, ViteFindReplaceBar *self) {
     (void)editor;
-    if (!self) return;
+    if (!self || self->current_streaming_replace) return;
     /* Only update if we have an active search or active filter */
     if (self->current_search || self->filter_mode) {
         update_matches_label(self);
@@ -541,11 +559,11 @@ static gboolean filter_async_step(gpointer user_data) {
         self->current_filter_result = res;
         
         /* Update Editor */
-    const char *pattern = get_entry_real_text(GTK_EDITABLE(self->find_entry), &self->last_find_text);
+        const char *pattern = get_entry_real_text(GTK_EDITABLE(self->find_entry), &self->last_find_text);
         gboolean regex = gtk_check_button_get_active(GTK_CHECK_BUTTON(self->regex_check));
         gboolean case_sensitive = gtk_check_button_get_active(GTK_CHECK_BUTTON(self->case_check));
         
-        if (res->count > 0) {
+        if (res && res->count > 0) {
             /* Transfer ownership of matches to editor */
             editor_widget_set_filtered_lines(self->editor, 
                                            res->matches, 
@@ -562,46 +580,71 @@ static gboolean filter_async_step(gpointer user_data) {
     return G_SOURCE_CONTINUE;
 }
 
-static gboolean perform_search(ViteFindReplaceBar *self) {
+static void perform_search(ViteFindReplaceBar *self);
+
+static gboolean
+on_search_timeout(gpointer user_data)
+{
+    ViteFindReplaceBar *self = VITE_FIND_REPLACE_BAR(user_data);
     self->search_timeout_id = 0;
+    perform_search(self);
+    return G_SOURCE_REMOVE;
+}
+
+/* (Re)start the delay before searching */
+static void
+schedule_search(ViteFindReplaceBar *self, guint delay_ms)
+{
+    if (self->search_timeout_id) g_source_remove(self->search_timeout_id);
+    self->search_timeout_id = g_timeout_add(delay_ms, on_search_timeout, self);
+}
+
+static const char *
+search_error_text(gboolean regex)
+{
+    return regex ? _("Invalid regular expression") : _("Search failed");
+}
+
+static void perform_search(ViteFindReplaceBar *self) {
+    if (self->search_timeout_id) {
+        g_source_remove(self->search_timeout_id);
+        self->search_timeout_id = 0;
+    }
     
     Document *doc = editor_widget_get_document(self->editor);
-    if (!doc) return G_SOURCE_REMOVE;
+    watch_document(self, doc);
+    if (!doc || self->current_streaming_replace) return;
+    if (document_is_busy(doc)) {
+        /* The result would be stale at once: try again when the task is done */
+        schedule_search(self, 300);
+        return;
+    }
 
     const char *text = get_entry_real_text(GTK_EDITABLE(self->find_entry), &self->last_find_text);
     
     /* --- FILTER MODE BRANCH --- */
     if (self->filter_mode) {
-        /* Cancel previous filter */
-        if (self->filter_tick_id) {
-            g_source_remove(self->filter_tick_id);
-            self->filter_tick_id = 0;
-        }
-        if (self->current_filter_task) {
-            document_filter_async_cancel(self->current_filter_task);
-            self->current_filter_task = NULL;
-        }
-        if (self->current_filter_result) {
-            filter_result_free(self->current_filter_result);
-            self->current_filter_result = NULL;
-        }
+        cancel_filter(self);
         
         if (!text || !*text) {
              editor_widget_set_filtered_lines(self->editor, NULL, NULL, FALSE, FALSE);
              gtk_widget_set_visible(self->matches_label, FALSE);
-             return G_SOURCE_REMOVE;
+             return;
         }
         
         gboolean regex = gtk_check_button_get_active(GTK_CHECK_BUTTON(self->regex_check));
         gboolean case_sensitive = gtk_check_button_get_active(GTK_CHECK_BUTTON(self->case_check));
+        gboolean whole_word = gtk_check_button_get_active(GTK_CHECK_BUTTON(self->word_check));
         
-        self->current_filter_task = document_filter_async_start(doc, text, regex, case_sensitive);
+        self->current_filter_task = document_filter_async_start(doc, text, regex, case_sensitive, whole_word);
         if (self->current_filter_task) {
             self->filter_tick_id = g_idle_add(filter_async_step, self);
-            gtk_label_set_text(GTK_LABEL(self->matches_label), _("Filtering..."));
-            gtk_widget_set_visible(self->matches_label, TRUE);
+            show_status(self, _("Filtering..."));
+        } else {
+            editor_widget_set_filtered_lines(self->editor, NULL, NULL, FALSE, FALSE);
+            show_status(self, search_error_text(regex));
         }
-        return G_SOURCE_REMOVE;
+        return;
     }
 
     /* --- FIND MODE BRANCH --- */
@@ -609,19 +652,13 @@ static gboolean perform_search(ViteFindReplaceBar *self) {
     /* Cancel any previous async search */
     cancel_current_search(self);
     
-    if (!doc) return G_SOURCE_REMOVE;
-    
     if (!text || !*text) {
         editor_widget_set_search_results(self->editor, NULL);
         gtk_widget_set_visible(self->matches_label, FALSE);
         
         /* Disconnect scroll handler when not searching */
-        if (self->viewport_scroll_handler_id) {
-            GtkAdjustment *vadj = editor_widget_get_vadjustment(self->editor);
-            if (vadj) g_signal_handler_disconnect(vadj, self->viewport_scroll_handler_id);
-            self->viewport_scroll_handler_id = 0;
-        }
-        return G_SOURCE_REMOVE;
+        disconnect_viewport_scroll(self);
+        return;
     }
     
     gboolean regex = gtk_check_button_get_active(GTK_CHECK_BUTTON(self->regex_check));
@@ -636,6 +673,11 @@ static gboolean perform_search(ViteFindReplaceBar *self) {
     gtk_widget_set_visible(self->matches_label, TRUE);
     
     self->current_search = document_search_async_start(doc, text, regex, case_sensitive, whole_word, on_search_update, self);
+    if (!self->current_search) {
+        editor_widget_set_search_results(self->editor, NULL);
+        show_status(self, search_error_text(regex));
+        return;
+    }
     
     /* Set active search on editor for global navigation */
     editor_widget_set_active_search(self->editor, self->current_search);
@@ -648,8 +690,6 @@ static gboolean perform_search(ViteFindReplaceBar *self) {
                 G_CALLBACK(on_viewport_scroll), self);
         }
     }
-    
-    return G_SOURCE_REMOVE;
 }
 
 
@@ -657,24 +697,19 @@ static void on_search_changed(GtkWidget *widget G_GNUC_UNUSED, gpointer user_dat
     ViteFindReplaceBar *self = VITE_FIND_REPLACE_BAR(user_data);
     self->initial_jump_done = FALSE;
     self->just_replaced = FALSE;
-    if (self->search_timeout_id) g_source_remove(self->search_timeout_id);
-    self->search_timeout_id = g_timeout_add(200, (GSourceFunc)perform_search, self);
+    schedule_search(self, 200);
 }
 
-/* Document modification handler */
-static void on_document_changed(Document *doc G_GNUC_UNUSED, gboolean modified G_GNUC_UNUSED, void *user_data) {
+/* The content changed: refresh the matches or the filter, but not on every keystroke */
+static void on_document_changed(Document *doc G_GNUC_UNUSED, void *user_data) {
     ViteFindReplaceBar *self = VITE_FIND_REPLACE_BAR(user_data);
     
-    /* If a replace operation is running (or just finishing), don't auto-search. 
-       The replace op manages its own state and we don't want to re-scan immediately. */
-    if (self->current_replace_task) {
-        return;
-    }
+    if (self->current_streaming_replace) return;
+    if (!*gtk_editable_get_text(GTK_EDITABLE(self->find_entry))) return;
+    if (!gtk_widget_get_visible(GTK_WIDGET(self))) return;
 
-    /* If document changed, re-trigger search to update/clear highlights.
-       Debounce this to avoid hammer during typing. */
-    if (self->search_timeout_id) g_source_remove(self->search_timeout_id);
-    self->search_timeout_id = g_timeout_add(300, (GSourceFunc)perform_search, self);
+    self->initial_jump_done = TRUE; /* leave the caret where the user is typing */
+    schedule_search(self, 300);
 }
 
 static void on_next_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data) {
@@ -695,7 +730,13 @@ static void on_replace_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     /* We need the Pattern text! Find entry has it. */
     const char *pattern_text = get_entry_real_text(GTK_EDITABLE(self->find_entry), &self->last_find_text);
     
-    editor_widget_replace_current(self->editor, repl, regex, pattern_text);
+    if (!pattern_text || !*pattern_text || self->current_streaming_replace) return;
+
+    /* The matches may be out of date right after an edit */
+    if (self->search_timeout_id) perform_search(self);
+    gboolean replaced = editor_widget_replace_current(self->editor, pattern_text, repl, regex,
+        gtk_check_button_get_active(GTK_CHECK_BUTTON(self->case_check)),
+        gtk_check_button_get_active(GTK_CHECK_BUTTON(self->word_check)));
     
     /* Add to history */
     add_to_history(&self->find_history, pattern_text);
@@ -705,7 +746,7 @@ static void on_replace_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
 
     /* Re-trigger search to update offsets */
     self->initial_jump_done = FALSE; /* We want to jump to the next match after replacement */
-    self->just_replaced = TRUE;
+    self->just_replaced = replaced;
     perform_search(self);
 }
 
@@ -713,88 +754,70 @@ static void on_replace_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
 static void on_replace_progress(int processed, int total, gboolean finished, void *user_data) {
     ViteFindReplaceBar *self = VITE_FIND_REPLACE_BAR(user_data);
     
-    /* Check for error condition (disk space, etc.) */
-    if (processed == -1) {
-        self->current_replace_task = NULL;
-        self->current_streaming_replace = NULL;
-        gtk_button_set_label(GTK_BUTTON(self->replace_all_btn), "Replace All");
-        gtk_label_set_text(GTK_LABEL(self->matches_label), "Error: Insufficient disk space in /tmp");
-        gtk_widget_set_visible(self->matches_label, TRUE);
-        
+    if (!finished) {
+        double pct = (total > 0) ? (double)processed / total * 100.0 : 0.0;
+        char *msg = g_strdup_printf(_("Replacing... %.0f%%"), pct);
+        show_status(self, msg);
+        g_free(msg);
         return;
     }
-    
-    if (finished) {
-        self->current_replace_task = NULL;
-        self->current_streaming_replace = NULL;
-        gtk_button_set_label(GTK_BUTTON(self->replace_all_btn), "Replace All");
-        
+
+    self->current_streaming_replace = NULL;
+    gtk_button_set_label(GTK_BUTTON(self->replace_all_btn), _("Replace All"));
+
+    if (processed < 0) {
+        show_status(self, _("Replacing failed, nothing was changed"));
+        return;
+    }
+
+    if (processed > 0) {
         editor_widget_reset_cursor_to_start(self->editor);
-        cancel_current_search(self);
-        editor_widget_set_search_results(self->editor, NULL);
-        
-        char *msg = g_strdup_printf(_("Done (%d replaced)"), total);
-        gtk_label_set_text(GTK_LABEL(self->matches_label), msg);
-        g_free(msg);
-        
         /* Force syntax highlight refresh */
         editor_widget_refresh_syntax(self->editor);
-    } else {
-        /* Progress */
-        double pct = (total > 0) ? (double)processed / total * 100.0 : 0.0;
-        char *msg = g_strdup_printf(_("Replacing... %.0f%% (%d/%d)"), pct, processed, total);
-        gtk_label_set_text(GTK_LABEL(self->matches_label), msg);
-        gtk_widget_set_visible(self->matches_label, TRUE);
-        g_free(msg);
     }
+    
+    char *msg = g_strdup_printf(_("Done (%d replaced)"), processed);
+    show_status(self, msg);
+    g_free(msg);
 }
 
 static void on_replace_all_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data) {
     ViteFindReplaceBar *self = VITE_FIND_REPLACE_BAR(user_data);
     
-    /* Toggle / Cancel Logic - check both task types */
-    if (self->current_replace_task) {
-        document_replace_async_cancel(self->current_replace_task);
-        self->current_replace_task = NULL;
-        gtk_button_set_label(GTK_BUTTON(self->replace_all_btn), "Replace All");
-        gtk_label_set_text(GTK_LABEL(self->matches_label), "Cancelled");
-        return;
-    }
+    /* The button says "Stop" while replacing */
     if (self->current_streaming_replace) {
-        document_replace_streaming_cancel(self->current_streaming_replace);
-        self->current_streaming_replace = NULL;
-        gtk_button_set_label(GTK_BUTTON(self->replace_all_btn), "Replace All");
-        gtk_label_set_text(GTK_LABEL(self->matches_label), "Cancelled");
+        cancel_replace(self);
+        show_status(self, _("Cancelled"));
         return;
     }
 
     Document *doc = editor_widget_get_document(self->editor);
-    if (!doc) return;
+    if (!doc || document_is_busy(doc)) return;
+    watch_document(self, doc);
     
     const char *query = get_entry_real_text(GTK_EDITABLE(self->find_entry), &self->last_find_text);
     const char *repl = get_entry_real_text(GTK_EDITABLE(self->replace_entry), &self->last_replace_text);
     
     /* Early return if query is empty - prevents UI freeze */
     if (!query || !*query) {
-        gtk_label_set_text(GTK_LABEL(self->matches_label), "Enter search text");
-        gtk_widget_set_visible(self->matches_label, TRUE);
+        show_status(self, _("Enter search text"));
         return;
     }
     
     gboolean regex = gtk_check_button_get_active(GTK_CHECK_BUTTON(self->regex_check));
     gboolean case_sensitive = gtk_check_button_get_active(GTK_CHECK_BUTTON(self->case_check));
     gboolean whole_word = gtk_check_button_get_active(GTK_CHECK_BUTTON(self->word_check));
-    /* UNIFIED APPROACH: Always use streaming replace.
-     * This scans the document line-by-line and replaces on-the-fly,
-     * without storing all matches in memory. Works efficiently for any file size. */
     
     /* Clear any search highlights and cancel active search */
+    if (self->search_timeout_id) {
+        g_source_remove(self->search_timeout_id);
+        self->search_timeout_id = 0;
+    }
     cancel_current_search(self);
     editor_widget_set_search_results(self->editor, NULL);
     
-    gtk_label_set_text(GTK_LABEL(self->matches_label), "Replacing...");
-    gtk_widget_set_visible(self->matches_label, TRUE);
-    
+    /* Always use streaming replace: it scans the document line by line without keeping
+     * all matches in memory, so it works for any file size. */
     self->current_streaming_replace = document_replace_streaming_start(
         doc, query, repl, regex, case_sensitive, whole_word, 
         on_replace_progress, self);
@@ -806,9 +829,11 @@ static void on_replace_all_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_d
     update_history_popovers(self);
     
     if (self->current_streaming_replace) {
-        gtk_button_set_label(GTK_BUTTON(self->replace_all_btn), "Stop");
+        show_status(self, _("Replacing..."));
+        gtk_button_set_label(GTK_BUTTON(self->replace_all_btn), _("Stop"));
     } else {
-        gtk_label_set_text(GTK_LABEL(self->matches_label), "Replace error");
+        show_status(self, regex ? _("Invalid regular expression, or not enough disk space")
+                                : _("Not enough disk space to replace"));
     }
 }
 
@@ -847,25 +872,17 @@ static gboolean on_key_pressed(GtkEventControllerKey *controller G_GNUC_UNUSED, 
     return FALSE;
 }
 
+/* An undo or a similar task has begun: stop scanning a document that is changing.
+ * The content callback starts the search again afterwards. */
 static void
-on_editor_undo_redo_progress(EditorWidget *editor, double progress, gboolean finished, gpointer user_data)
+on_editor_undo_redo_progress(EditorWidget *editor, double progress, gboolean active, gpointer user_data)
 {
     ViteFindReplaceBar *self = VITE_FIND_REPLACE_BAR(user_data);
-    (void)editor;
-    
-    /* When undo/redo starts, cancel active searches and filters */
-    if (!finished && progress == 0.0) {
-        cancel_current_search(self);
-        /* Clear highlights since content is about to change significantly */
-        editor_widget_set_search_results(self->editor, NULL);
-        if (self->current_filter_task) {
-             document_filter_async_cancel(self->current_filter_task);
-             self->current_filter_task = NULL;
-        }
-        /* For Replace All, we already cancel it in on_replace_all_clicked, 
-           but if user triggers undo MID-replace (though UI is blocked), 
-           it's good to be safe. */
-    }
+    if (!active || progress != 0.0) return;
+
+    cancel_current_search(self);
+    editor_widget_set_search_results(editor, NULL);
+    if (self->current_filter_task) cancel_filter(self);
 }
 
 
@@ -919,28 +936,13 @@ static void vite_find_replace_bar_init(ViteFindReplaceBar *self G_GNUC_UNUSED) {
 
 GtkWidget *vite_find_replace_bar_new(EditorWidget *editor) {
     ViteFindReplaceBar *self = g_object_new(VITE_TYPE_FIND_REPLACE_BAR, NULL);
-    self->editor = editor;
+    self->editor = g_object_ref(editor);
     
     /* Load persisted history */
     load_history_from_disk(&self->find_history, &self->replace_history);
     
     g_signal_connect(editor, "caret-moved", G_CALLBACK(on_caret_moved), self);
 
-    
-    /* Main Layout */
-    /* Self is the GtkBox container (defined in G_DEFINE_TYPE or via parent instance init?) 
-       Wait, ViteFindReplaceBar is a GtkBox subclass? 
-       Let's check header/init... usually yes. 
-       If so, we just append to self. 
-       Actually, previous code did `gtk_box_new` and `gtk_widget_set_parent`. 
-       If ViteFindReplaceBar IS a GtkBox, we should just append to it.
-       If it's a generic GtkWidget/GtkBin, we set child.
-       
-       Checking type definition... usually `G_DECLARE_FINAL_TYPE(ViteFindReplaceBar, ... GtkBox)`.
-       Assuming it is a Box based on usage `GTK_BOX(self)`.
-       
-       Let's assume it IS a GtkBox (common practice).
-    */
     
     gtk_widget_add_css_class(GTK_WIDGET(self), "find-bar");
     gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
@@ -1136,10 +1138,7 @@ GtkWidget *vite_find_replace_bar_new(EditorWidget *editor) {
     g_object_unref(btn_sg);
     
     /* Listen for document changes */
-    Document *doc = editor_widget_get_document(editor);
-    if (doc) {
-        document_add_modification_callback(doc, on_document_changed, self);
-    }
+    watch_document(self, editor_widget_get_document(editor));
     
     /* Listen for undo/redo on the editor to cancel search if needed */
     g_signal_connect(editor, "undo-redo-progress", G_CALLBACK(on_editor_undo_redo_progress), self);
@@ -1166,23 +1165,12 @@ static void set_filter_mode(ViteFindReplaceBar *bar, gboolean enabled) {
     /* Clean up previous state */
     /* If switching FROM Filter Mode -> Clear Filter results */
     if (!enabled) {
-         if (bar->current_filter_task) {
-             document_filter_async_cancel(bar->current_filter_task);
-             bar->current_filter_task = NULL;
-         }
-         if (bar->filter_tick_id) {
-             g_source_remove(bar->filter_tick_id);
-             bar->filter_tick_id = 0;
-         }
-         if (bar->current_filter_result) {
-             filter_result_free(bar->current_filter_result);
-             bar->current_filter_result = NULL;
-         }
+         cancel_filter(bar);
          /* Clear Editor Filter State */
          editor_widget_set_filtered_lines(bar->editor, NULL, NULL, FALSE, FALSE);
          
          /* Restore UI for Find */
-         gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(bar->find_entry), "Find");
+         gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(bar->find_entry), _("Find"));
          gtk_widget_set_visible(bar->toggle_repl_btn, TRUE);
          
     } else {
@@ -1193,7 +1181,7 @@ static void set_filter_mode(ViteFindReplaceBar *bar, gboolean enabled) {
         gtk_widget_set_visible(bar->replace_box, FALSE);
         
         /* Update UI for Filter */
-        gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(bar->find_entry), "Filter lines (Ctrl+Shift+F)");
+        gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(bar->find_entry), _("Filter lines (Ctrl+Shift+F)"));
         gtk_widget_set_visible(bar->toggle_repl_btn, FALSE);
     }
     
@@ -1215,16 +1203,6 @@ void vite_find_replace_bar_show(ViteFindReplaceBar *bar) {
     gtk_widget_set_visible(bar->replace_box, FALSE);
     gtk_widget_grab_focus(bar->find_entry);
     gtk_editable_select_region(GTK_EDITABLE(bar->find_entry), 0, -1);
-    
-    /* Ensure we listen to doc if it changed (e.g. new file) */
-    /* Re-fetch doc just in case */
-    Document *doc = editor_widget_get_document(bar->editor);
-    /* TODO: remove old callback if doc changed? 
-       For now assume 1 doc per window lifetime or handle dispose.
-       Actually main window switches docs. EditorWidget switches docs?
-       EditorWidget seems to have one doc for its life or strict 1:1.
-    */
-    (void)doc; 
 }
 
 
@@ -1251,42 +1229,20 @@ void vite_find_replace_bar_close(ViteFindReplaceBar *bar) {
         bar->viewport_update_timeout_id = 0;
     }
     
-    /* Cancel ongoing replace tasks */
-    if (bar->current_replace_task) {
-        document_replace_async_cancel(bar->current_replace_task);
-        bar->current_replace_task = NULL;
-    }
-    
-    if (bar->current_streaming_replace) {
-        document_replace_streaming_cancel(bar->current_streaming_replace);
-        bar->current_streaming_replace = NULL;
-    }
+    cancel_replace(bar);
     
     if (bar->filter_mode) {
          /* Clear filter results */
          editor_widget_set_filtered_lines(bar->editor, NULL, NULL, FALSE, FALSE);
-         if (bar->current_filter_task) {
-             document_filter_async_cancel(bar->current_filter_task);
-             bar->current_filter_task = NULL;
-         }
-         if (bar->current_filter_result) {
-             filter_result_free(bar->current_filter_result);
-             bar->current_filter_result = NULL;
-         }
-         if (bar->filter_tick_id) {
-             g_source_remove(bar->filter_tick_id);
-             bar->filter_tick_id = 0;
-         }
+         cancel_filter(bar);
          editor_widget_scroll_to_cursor(bar->editor);
     } else {
          cancel_current_search(bar);
+         disconnect_viewport_scroll(bar);
     }
     
     /* Hide replace status label and reset any replace buttons */
     gtk_widget_set_visible(bar->replace_status_label, FALSE);
-    if (bar->replace_all_btn) {
-        gtk_button_set_label(GTK_BUTTON(bar->replace_all_btn), "Replace All");
-    }
     
     /* Always clear any search state to avoid stale/dangling pointers */
     editor_widget_clear_search(bar->editor);

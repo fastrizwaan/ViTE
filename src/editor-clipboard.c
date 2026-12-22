@@ -1,6 +1,7 @@
 #include "editor-internal.h"
 #include <string.h>
 #include <adwaita.h>
+#include <glib/gi18n.h>
 #include "resource-check.h"
 #include "vite-clipboard.h"
 #include "editor-widget.h" /* For compare_cursors definitions */
@@ -115,33 +116,42 @@ write_to_temp_file(const char *data, size_t len)
     return fd;
 }
 
+static gboolean
+filtered_lines_active(EditorWidget *self)
+{
+    return self->filtered_lines && self->filtered_lines->data && compact_matches_count(self->filtered_lines) > 0;
+}
+
+/* The internal clipboard copies one contiguous range */
+static gboolean
+internal_copy_possible(EditorWidget *self)
+{
+    return self->cursors && self->cursors->len == 1 && !filtered_lines_active(self);
+}
+
 static void
-show_allocation_error_dialog(EditorWidget *self)
+show_allocation_error_dialog(EditorWidget *self, gboolean is_cut)
 {
     GtkWindow *root = GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(self)));
     
     AdwAlertDialog *dialog = ADW_ALERT_DIALOG(adw_alert_dialog_new(
-        "Unable to Copy to System",
-        "The selected text is too large to copy to the system clipboard.\n\nYou can use 'Internal Copy' to move text between ViTE tabs without using memory."
+        _("Unable to Copy to System"),
+        _("The selected text is too large to copy to the system clipboard.\n\nYou can use 'Internal Copy' to move text between ViTE tabs without using memory.")
     ));
+    g_object_set_data(G_OBJECT(dialog), "is_cut", GINT_TO_POINTER(is_cut));
     
-    adw_alert_dialog_add_response(dialog, "close", "Close");
-    adw_alert_dialog_add_response(dialog, "internal", "Internal Copy (Zero RAM)");
+    adw_alert_dialog_add_response(dialog, "close", _("Close"));
+    adw_alert_dialog_add_response(dialog, "internal", _("Internal Copy (Zero RAM)"));
     
     adw_alert_dialog_set_response_appearance(dialog, "internal", ADW_RESPONSE_SUGGESTED);
     
     adw_alert_dialog_set_default_response(dialog, "internal");
+    adw_alert_dialog_set_response_enabled(dialog, "internal", internal_copy_possible(self));
     adw_alert_dialog_set_close_response(dialog, "close");
     
     g_signal_connect_object(dialog, "response", G_CALLBACK(large_copy_response_cb), self, 0);
     
     adw_dialog_present(ADW_DIALOG(dialog), GTK_WIDGET(root));
-}
-
-static gboolean
-filtered_lines_active(EditorWidget *self)
-{
-    return self->filtered_lines && self->filtered_lines->data && compact_matches_count(self->filtered_lines) > 0;
 }
 
 static gboolean
@@ -269,11 +279,68 @@ append_filtered_selection(EditorWidget *self, size_t start, size_t end, GString 
     return appended;
 }
 
+/* While lines are filtered, copying skips the hidden lines, so deleting must keep them. */
+static size_t
+delete_filtered_selection(EditorWidget *self)
+{
+    size_t total_deleted = 0;
+    g_array_sort(self->cursors, compare_cursors_desc);
+    document_begin_undo_group(self->doc);
+
+    /* Editing makes the filter run again; work on the lines that are shown now */
+    size_t doc_lines = document_get_line_count(self->doc);
+    for (guint c = 0; c < self->cursors->len; c++) {
+        EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
+        size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
+        size_t end = MAX(cur->cursor_offset, cur->selection_anchor);
+        if (start == end) continue;
+
+        size_t first = 0, last = 0;
+        GArray *ranges = g_array_new(FALSE, FALSE, sizeof(SearchMatch));
+        if (get_filtered_bounds(self, document_get_line_of_offset(self->doc, start),
+                                document_get_line_of_offset(self->doc, end), &first, &last)) {
+            for (size_t i = first; i <= last; i++) {
+                size_t line = self->filtered_lines->data[i];
+                if (line >= doc_lines) break;
+                SearchMatch r;
+                r.start = MAX(start, document_get_offset_of_line(self->doc, line));
+                r.end = MIN(end, line + 1 < doc_lines ? document_get_offset_of_line(self->doc, line + 1)
+                                                      : document_get_length(self->doc));
+                if (r.start >= r.end) continue;
+                SearchMatch *prev = ranges->len ? &g_array_index(ranges, SearchMatch, ranges->len - 1) : NULL;
+                if (prev && prev->end == r.start) prev->end = r.end;
+                else g_array_append_val(ranges, r);
+            }
+        }
+        /* Backwards, so the remaining offsets stay valid */
+        for (guint i = ranges->len; i-- > 0;) {
+            SearchMatch r = g_array_index(ranges, SearchMatch, i);
+            document_delete(self->doc, r.start, r.end - r.start);
+            editor_widget_adjust_cursors(self, c, r.start, r.end - r.start, 0);
+            total_deleted += r.end - r.start;
+        }
+        g_array_unref(ranges);
+        cur = &g_array_index(self->cursors, EditorCursor, c);
+        cur->cursor_offset = cur->selection_anchor = MIN(start, document_get_length(self->doc));
+    }
+
+    document_end_undo_group(self->doc);
+    return total_deleted;
+}
+
+gboolean
+editor_widget_delete_visible_selection(EditorWidget *self)
+{
+    if (!filtered_lines_active(self)) return FALSE;
+    return delete_filtered_selection(self) > 0;
+}
+
 size_t
 editor_widget_delete_selection(EditorWidget *self)
 {
     /* This function handles bulk deletion of all selections */
     if (!self->cursors || self->cursors->len == 0) return 0;
+    if (filtered_lines_active(self)) return delete_filtered_selection(self);
     
     /* Optimization: If single cursor selects entire document, use snapshot-based delete */
     if (self->cursors->len == 1) {
@@ -312,16 +379,17 @@ editor_widget_delete_selection(EditorWidget *self)
     return total_deleted;
 }
 
-static void
-perform_copy_internal(EditorWidget *self, size_t total_size)
+/* Returns FALSE if the text could not be put on the clipboard completely */
+static gboolean
+perform_copy_internal(EditorWidget *self, size_t total_size, gboolean is_cut)
 {
     /* Use mmap-backed file instead of RAM for massive copies */
     char *template_path = g_build_filename(resource_get_vite_cache_dir(), "vite-copy-XXXXXX", NULL);
     int fd = mkstemp(template_path);
     if (fd == -1) {
         g_free(template_path);
-        show_allocation_error_dialog(self);
-        return;
+        show_allocation_error_dialog(self, is_cut);
+        return FALSE;
     }
     
     unlink(template_path);
@@ -331,15 +399,15 @@ perform_copy_internal(EditorWidget *self, size_t total_size)
      * This prevents a SIGBUS when faulting in mmap pages if the disk/quota gets exhausted. */
     if (posix_fallocate(fd, 0, total_size + 1) != 0) {
         close(fd);
-        show_allocation_error_dialog(self);
-        return;
+        show_allocation_error_dialog(self, is_cut);
+        return FALSE;
     }
     
     char *clip_text = mmap(NULL, total_size + 1, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (clip_text == MAP_FAILED) {
         close(fd);
-        show_allocation_error_dialog(self);
-        return;
+        show_allocation_error_dialog(self, is_cut);
+        return FALSE;
     }
     
     /* Create a temp array to sort ascending */
@@ -348,6 +416,7 @@ perform_copy_internal(EditorWidget *self, size_t total_size)
     g_array_sort(sorted, compare_cursors); /* Ascending sort for clipboard order */
     
     size_t current_offset = 0;
+    gboolean complete = TRUE;
     
     for (guint c = 0; c < sorted->len; c++) {
          /* Copy in document order, not in the order the cursors were created. */
@@ -388,6 +457,7 @@ perform_copy_internal(EditorWidget *self, size_t total_size)
                  } else {
                      /* Allocation error mid-copy */
                      g_warning("perform_copy_internal: Failed to read text chunk.");
+                     complete = FALSE;
                      break;
                  }
                  written += chunk;
@@ -401,9 +471,7 @@ perform_copy_internal(EditorWidget *self, size_t total_size)
         clip_text[total_size] = '\0';
     }
     
-    msync(clip_text, current_offset + 1, MS_SYNC);
-    
-    if (current_offset > 0) {
+    if (complete && current_offset > 0) {
         GdkClipboard *clipboard = gtk_widget_get_clipboard(GTK_WIDGET(self));
         gdk_clipboard_set_text(clipboard, clip_text);
         vite_clipboard_clear(vite_clipboard_get_default());
@@ -412,100 +480,116 @@ perform_copy_internal(EditorWidget *self, size_t total_size)
     g_array_free(sorted, TRUE);
     munmap(clip_text, total_size + 1);
     close(fd);
+    if (!complete) show_allocation_error_dialog(self, is_cut);
+    return complete;
 }
 
 
 
-struct _CutState {
-    EditorWidget *self;
+typedef struct {
+    EditorWidget *self; /* weak */
+    Document *doc;      /* owned */
     size_t start;
     size_t end;
-};
+    gboolean is_cut;
+} CopyState;
+
+static CopyState *
+copy_state_new(EditorWidget *self, size_t start, size_t end, gboolean is_cut)
+{
+    CopyState *state = g_new0(CopyState, 1);
+    state->self = self;
+    g_object_add_weak_pointer(G_OBJECT(self), (gpointer *)&state->self);
+    state->doc = document_ref(self->doc);
+    state->start = start;
+    state->end = end;
+    state->is_cut = is_cut;
+    return state;
+}
+
+static void
+copy_state_free(CopyState *state)
+{
+    if (state->self) g_object_remove_weak_pointer(G_OBJECT(state->self), (gpointer *)&state->self);
+    document_free(state->doc);
+    g_free(state);
+}
+
+/* active = FALSE hides the progress indicator */
+static void
+copy_state_report(CopyState *state, double progress, gboolean active)
+{
+    if (state->self) g_signal_emit_by_name(state->self, "undo-redo-progress", progress, active);
+}
 
 static void
 on_cut_deleted(double progress, gboolean finished, gpointer user_data)
 {
-    struct _CutState *state = user_data;
+    CopyState *state = user_data;
 
-    g_signal_emit_by_name(state->self, "undo-redo-progress", progress, !finished);
-
-    if (finished) {
-        document_end_undo_group(state->self->doc);
-        g_free(state);
-    }
+    if (finished) document_end_undo_group(state->doc);
+    copy_state_report(state, progress, !finished);
+    if (finished) copy_state_free(state);
 }
 
 static void
-on_internal_copy_done(size_t done, size_t total, gpointer user_data)
+on_internal_copy_progress(size_t done, size_t total, gpointer user_data)
 {
-    struct _CutState *state = user_data;
-    if (!state) return;
+    CopyState *state = user_data;
 
     if (total == 0) {
-        g_free(state);
+        /* Failed or cancelled: never delete text that was not copied */
+        copy_state_report(state, 1.0, FALSE);
+        copy_state_free(state);
+        return;
+    }
+    if (done < total) {
+        copy_state_report(state, (double)done / total, TRUE);
+        return;
+    }
+    if (!state->is_cut || state->end > document_get_length(state->doc)) {
+        copy_state_report(state, 1.0, FALSE);
+        copy_state_free(state);
         return;
     }
 
-    double progress = total > 0 ? (double)done / total : 1.0;
-    gboolean finished = (done >= total);
+    /* Copied completely: now delete the text */
+    size_t doc_len = document_get_length(state->doc);
+    document_begin_undo_group(state->doc);
+    document_set_undo_group_selection(state->doc, state->start, state->end);
 
-    g_signal_emit_by_name(state->self, "undo-redo-progress", progress, !finished);
+    gboolean entire = (state->start == 0 && state->end == doc_len &&
+                       document_delete_entire_async(state->doc, on_cut_deleted, state));
+    if (!entire) document_delete(state->doc, state->start, state->end - state->start);
 
-    if (finished) {
-         document_begin_undo_group(state->self->doc);
-         if (state->start != state->end) {
-             document_set_undo_group_selection(state->self->doc, state->start, state->end);
-         }
-
-         size_t doc_len = document_get_length(state->self->doc);
-         size_t delete_start = MIN(state->start, doc_len);
-         size_t delete_end = MIN(state->end, doc_len);
-
-         if (state->self->cursors->len == 1 && state->start < state->end) {
-             EditorCursor *cur = &g_array_index(state->self->cursors, EditorCursor, 0);
-
-             if (delete_start == 0 && delete_end == doc_len && doc_len > 0) {
-                 document_delete_entire_async(state->self->doc, on_cut_deleted, state);
-                 cur->cursor_offset = 0;
-                 cur->selection_anchor = 0;
-                 return;
-             }
-         }
-
-         if (delete_start < delete_end) {
-             document_delete(state->self->doc, delete_start, delete_end - delete_start);
-             if (state->self->cursors && state->self->cursors->len > 0) {
-                 EditorCursor *primary = &g_array_index(state->self->cursors, EditorCursor, 0);
-                 primary->cursor_offset = delete_start;
-                 primary->selection_anchor = delete_start;
-                 state->self->cursor_offset = delete_start;
-                 state->self->selection_anchor = delete_start;
-             }
-         }
-         document_end_undo_group(state->self->doc);
-         g_free(state);
+    if (state->self && state->self->doc == state->doc) {
+        EditorWidget *self = state->self;
+        editor_widget_clear_cursors(self);
+        EditorCursor *primary = &g_array_index(self->cursors, EditorCursor, 0);
+        primary->cursor_offset = primary->selection_anchor = state->start;
+        self->cursor_offset = self->selection_anchor = state->start;
+        gtk_widget_queue_draw(GTK_WIDGET(self));
     }
+    if (entire) return; /* on_cut_deleted() ends the group */
+
+    document_end_undo_group(state->doc);
+    copy_state_report(state, 1.0, FALSE);
+    copy_state_free(state);
 }
 
+/* Delete the selections that were just copied, as one undo step */
 static void
-on_internal_copy_progress_only(size_t done, size_t total, gpointer user_data)
+delete_cut_selection(EditorWidget *self)
 {
-    struct _CutState *state = user_data;
-    if (!state || !state->self) return;
-
-    if (total == 0) {
-        g_free(state);
-        return;
+    editor_widget_begin_edit(self);
+    if (self->cursors && self->cursors->len > 0) {
+        EditorCursor *primary = &g_array_index(self->cursors, EditorCursor, 0);
+        if (primary->cursor_offset != primary->selection_anchor) {
+            document_set_undo_group_selection(self->doc, primary->selection_anchor, primary->cursor_offset);
+        }
     }
-
-    double progress = total > 0 ? (double)done / total : 1.0;
-    gboolean finished = (done >= total);
-
-    g_signal_emit_by_name(state->self, "undo-redo-progress", progress, !finished);
-
-    if (finished) {
-        g_free(state);
-    }
+    editor_widget_delete_selection(self);
+    editor_widget_end_edit(self);
 }
 
 static void
@@ -514,40 +598,21 @@ large_copy_response_cb(AdwAlertDialog *dialog, gchar *response, EditorWidget *se
     gboolean is_cut = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(dialog), "is_cut"));
     size_t total_size = GPOINTER_TO_SIZE(g_object_get_data(G_OBJECT(dialog), "total_size"));
 
+    if (!self->doc || !self->cursors || self->cursors->len == 0 || document_is_busy(self->doc)) return;
+
     if (g_strcmp0(response, "copy") == 0) {
-        perform_copy_internal(self, total_size);
-        if (is_cut) {
-            editor_widget_begin_edit(self);
-            if (self->cursors && self->cursors->len > 0) {
-                 EditorCursor *primary = &g_array_index(self->cursors, EditorCursor, 0);
-                 if (primary->cursor_offset != primary->selection_anchor) {
-                     document_set_undo_group_selection(self->doc, primary->selection_anchor, primary->cursor_offset);
-                 }
-            }
-            editor_widget_delete_selection(self);
-            editor_widget_end_edit(self);
-        }
+        if (perform_copy_internal(self, total_size, is_cut) && is_cut) delete_cut_selection(self);
     } else if (g_strcmp0(response, "internal") == 0) {
-        ViteClipboard *clip = vite_clipboard_get_default();
-        claim_system_clipboard_for_internal(self);
-        if (self->cursors && self->cursors->len > 0) {
-            EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, 0);
-            size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
-            size_t end = MAX(cur->cursor_offset, cur->selection_anchor);
-            
-            if (is_cut) {
-                struct _CutState *state = g_new0(struct _CutState, 1);
-                state->self = self;
-                state->start = start;
-                state->end = end;
-                vite_clipboard_copy_async(clip, self->doc, start, end, TRUE, on_internal_copy_done, state);
-            } else {
-                struct _CutState *state = g_new0(struct _CutState, 1);
-                state->self = self;
-                state->start = start;
-                state->end = end;
-                vite_clipboard_copy_async(clip, self->doc, start, end, FALSE, on_internal_copy_progress_only, state);
-            }
+        EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, 0);
+        size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
+        size_t end = MAX(cur->cursor_offset, cur->selection_anchor);
+        CopyState *state = copy_state_new(self, start, end, is_cut);
+
+        if (vite_clipboard_copy_async(vite_clipboard_get_default(), self->doc, start, end,
+                                      on_internal_copy_progress, state)) {
+            claim_system_clipboard_for_internal(self);
+        } else {
+            copy_state_free(state);
         }
     }
 }
@@ -573,7 +638,7 @@ editor_widget_copy_full(EditorWidget *self, gboolean is_cut)
     
     /* Resource Check */
     if (!resource_can_allocate(total_size)) {
-         show_allocation_error_dialog(self);
+         show_allocation_error_dialog(self, is_cut);
          return FALSE;
     }
     
@@ -584,11 +649,11 @@ editor_widget_copy_full(EditorWidget *self, gboolean is_cut)
         double size_mb = (double)total_size / (1024.0 * 1024.0);
         double free_mb = (double)free_ram / (1024.0 * 1024.0);
         
-        char *msg = g_strdup_printf("Copying %.2f MB. Available RAM is %.2f MB.\n\nThis operation may freeze the application or cause memory crashes.", size_mb, free_mb);
+        char *msg = g_strdup_printf(_("Copying %.2f MB. Available RAM is %.2f MB.\n\nThis operation may freeze the application or cause memory crashes."), size_mb, free_mb);
         
         GtkWindow *root = GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(self)));
         AdwAlertDialog *dialog = ADW_ALERT_DIALOG(adw_alert_dialog_new(
-            "Large Copy Operation",
+            _("Large Copy Operation"),
             msg
         ));
         g_free(msg);
@@ -597,14 +662,15 @@ editor_widget_copy_full(EditorWidget *self, gboolean is_cut)
         g_object_set_data(G_OBJECT(dialog), "is_cut", GINT_TO_POINTER(is_cut));
         g_object_set_data(G_OBJECT(dialog), "total_size", GSIZE_TO_POINTER(total_size));
         
-        adw_alert_dialog_add_response(dialog, "cancel", "Cancel");
-        adw_alert_dialog_add_response(dialog, "internal", "Internal Copy (Zero RAM)");
-        adw_alert_dialog_add_response(dialog, "copy", "System Copy");
+        adw_alert_dialog_add_response(dialog, "cancel", _("Cancel"));
+        adw_alert_dialog_add_response(dialog, "internal", _("Internal Copy (Zero RAM)"));
+        adw_alert_dialog_add_response(dialog, "copy", _("System Copy"));
         
         adw_alert_dialog_set_response_appearance(dialog, "copy", ADW_RESPONSE_DESTRUCTIVE); /* Warn it's heavy */
         adw_alert_dialog_set_response_appearance(dialog, "internal", ADW_RESPONSE_SUGGESTED);
         
         adw_alert_dialog_set_default_response(dialog, "internal");
+        adw_alert_dialog_set_response_enabled(dialog, "internal", internal_copy_possible(self));
         adw_alert_dialog_set_close_response(dialog, "cancel");
         
         g_signal_connect_object(dialog, "response", G_CALLBACK(large_copy_response_cb), self, 0);
@@ -613,8 +679,7 @@ editor_widget_copy_full(EditorWidget *self, gboolean is_cut)
         return FALSE; /* Abort synchronous copy/cut */
     }
     
-    perform_copy_internal(self, total_size);
-    return TRUE;
+    return perform_copy_internal(self, total_size, is_cut);
 }
 
 gboolean
@@ -626,28 +691,8 @@ editor_widget_copy(EditorWidget *self)
 void
 editor_widget_cut(EditorWidget *self)
 {
-    if (!self->doc) return;
-    if (editor_widget_copy_full(self, TRUE)) {
-        /* If we used Internal Reference Copy, we MUST persist to file before deleting! */
-        ViteClipboard *clip = vite_clipboard_get_default();
-        if (vite_clipboard_has_internal_content(clip) && vite_clipboard_is_reference_valid(clip)) {
-             vite_clipboard_persist_to_fd(clip);
-        }
-        
-        editor_widget_begin_edit(self);
-        
-        /* Save Selection State */
-        if (self->cursors && self->cursors->len > 0) {
-             EditorCursor *primary = &g_array_index(self->cursors, EditorCursor, 0);
-             if (primary->cursor_offset != primary->selection_anchor) {
-                 document_set_undo_group_selection(self->doc, primary->selection_anchor, primary->cursor_offset);
-             }
-        }
-        
-        editor_widget_delete_selection(self);
-        
-        editor_widget_end_edit(self);
-    }
+    if (!editor_widget_can_edit(self)) return;
+    if (editor_widget_copy_full(self, TRUE)) delete_cut_selection(self);
 }
 
 static void
@@ -664,21 +709,12 @@ on_paste_text_received(GObject *source_object, GAsyncResult *res, gpointer user_
     GdkClipboard *clipboard = GDK_CLIPBOARD(source_object);
     char *text = gdk_clipboard_read_text_finish(clipboard, res, NULL);
     if (!text) return;
-    
-    /* Translate ↵ back to \n */
-    GString *norm_text = g_string_new("");
-    char *p = text;
-    while (*p) {
-        if (strncmp(p, "\xE2\x86\xB5", 3) == 0) {
-            g_string_append_c(norm_text, '\n');
-            p += 3;
-        } else {
-            g_string_append_c(norm_text, *p);
-            p++;
-        }
+    /* An undo or a similar task may have started meanwhile */
+    if (!editor_widget_can_edit(self)) {
+        g_free(text);
+        return;
     }
-    g_free(text);
-    text = g_string_free(norm_text, FALSE);
+    
     
     size_t len = strlen(text);
     if (len > 0) {
@@ -788,11 +824,12 @@ on_internal_paste_progress(size_t done, size_t total, gpointer user_data)
 void
 editor_widget_paste(EditorWidget *self)
 {
+    if (!editor_widget_can_edit(self)) return;
     /* Internal Zero-RAM content, but only while the system clipboard is still ours:
        if another application copied something since, paste that instead. */
     ViteClipboard *vclip = vite_clipboard_get_default();
     if (internal_clipboard_is_current(self)) {
-         if (vclip->active_paste || vclip->fd_paste_active) return; /* One internal paste at a time */
+         if (vite_clipboard_is_pasting(vclip)) return; /* One internal paste at a time */
 
          /* Paste replaces the selection; keep the delete and the paste in one undo step.
             The streaming paste opens its own (nested) group which stays open until done. */
@@ -811,7 +848,7 @@ editor_widget_paste(EditorWidget *self)
          state->self = self;
          state->offset = primary->cursor_offset;
          g_object_add_weak_pointer(G_OBJECT(self), (gpointer *)&state->self);
-         if (!vite_clipboard_paste_streaming(vclip, self->doc, state->offset, on_internal_paste_progress, state)) {
+         if (!vite_clipboard_paste_async(vclip, self->doc, state->offset, on_internal_paste_progress, state)) {
              g_object_remove_weak_pointer(G_OBJECT(self), (gpointer *)&state->self);
              g_free(state);
          }
@@ -842,21 +879,11 @@ on_primary_paste_received(GObject *source_object, GAsyncResult *res, gpointer us
     GdkClipboard *clipboard = GDK_CLIPBOARD(source_object);
     char *text = gdk_clipboard_read_text_finish(clipboard, res, NULL);
     
-    if (text) {
-        /* Translate ↵ back to \n */
-        GString *norm_text = g_string_new("");
-        char *p = text;
-        while (*p) {
-            if (strncmp(p, "\xE2\x86\xB5", 3) == 0) {
-                g_string_append_c(norm_text, '\n');
-                p += 3;
-            } else {
-                g_string_append_c(norm_text, *p);
-                p++;
-            }
-        }
+    if (text && !editor_widget_can_edit(self)) {
         g_free(text);
-        text = g_string_free(norm_text, FALSE);
+        return;
+    }
+    if (text) {
         
         size_t len = strlen(text);
         if (len > 0) {

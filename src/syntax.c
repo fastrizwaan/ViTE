@@ -556,8 +556,10 @@ syntax_process_line_len(SyntaxContext *ctx, size_t line_index, size_t line_start
     
     PangoAttrList *attrs = compute_attributes ? pango_attr_list_new() : NULL;
 
+    /* Too long to highlight; the next line continues in the same state */
     if (len > 4096) {
-        return NULL;
+        set_line_end_state(ctx, line_index, start_state);
+        return attrs;
     }
     
     /* Default processing */
@@ -582,6 +584,11 @@ syntax_process_line_len(SyntaxContext *ctx, size_t line_index, size_t line_start
     /* Apply regional overrides */
     if (compute_attributes && ctx->range_overrides) {
         size_t line_end_off = line_start_off + len;
+
+        /* The highlighters store an end state for the line number they are given: it is a
+           dummy here and must not change that of line 0 */
+        gboolean had_line0 = ctx->state_chain->len > 0;
+        guint8 line0_state = had_line0 ? ctx->state_chain->data[0] : 0;
         
         for (guint i = 0; i < ctx->range_overrides->len; i++) {
             SyntaxRangeOverride *range = &g_array_index(ctx->range_overrides, SyntaxRangeOverride, i);
@@ -647,6 +654,8 @@ syntax_process_line_len(SyntaxContext *ctx, size_t line_index, size_t line_start
                 g_free(sub_text);
             }
         }
+        if (had_line0) ctx->state_chain->data[0] = line0_state;
+        else g_byte_array_set_size(ctx->state_chain, 0);
     }
 
     /* Store in cache */

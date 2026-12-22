@@ -3,3 +3,8 @@ src/find-replace-bar.c
 src/syntax.c
 src/preferences.c
 src/status-bar.c
+src/editor-actions.c
+src/editor-clipboard.c
+src/editor-input.c
+src/editor-print.c
+src/tab.c

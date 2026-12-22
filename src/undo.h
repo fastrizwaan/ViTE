@@ -24,6 +24,7 @@ typedef struct {
 
 typedef struct _UndoCommand {
     UndoOpType type;
+    uint64_t serial; /* unique; identifies the document state right after this command */
     size_t start;
     
     /* For INSERT/DELETE: Text is stored in the UndoStack's log file */
@@ -77,6 +78,8 @@ typedef struct {
     /* History management */
     size_t undo_count;  /* Cached count of commands in undo_stack */
     size_t log_written;  /* Total bytes written to log (approximate) */
+    uint64_t last_serial; /* last serial handed out */
+    uint64_t base_serial; /* document state below the oldest command kept */
     gboolean history_discarded; /* set when history was dropped after a log failure */
 } UndoStack;
 
@@ -145,5 +148,8 @@ UndoInfo undo_executor_finish(UndoExecutor *exec);
 /* For modification tracking */
 void *undo_stack_peek(UndoStack *stack);
 void *undo_stack_peek_redo(UndoStack *stack);
+/* Serial number of the current document state. Never reused, unlike the address of
+ * a command, and it changes with every edit added to an open group. */
+uint64_t undo_stack_state_serial(UndoStack *stack);
 
 #endif

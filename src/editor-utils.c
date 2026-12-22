@@ -340,24 +340,22 @@ editor_widget_find_word_boundary(EditorWidget *self, size_t offset, size_t *word
         char_index++;
     }
 
-    if (char_index >= n_attrs) char_index = n_attrs - 1;
+    int last = MAX(n_attrs - 1, 0); /* the position after the last character */
+    if (char_index >= last) char_index = MAX(last - 1, 0);
 
-    /* Scan backwards for word start */
+    /* Scan backwards for the start of a word that contains char_index */
     int start_idx = char_index;
-    while (start_idx > 0 && !attrs[start_idx].is_word_start) {
+    while (start_idx > 0 && !attrs[start_idx].is_word_start && !attrs[start_idx].is_word_end) {
         start_idx--;
     }
 
-    /* Scan forwards for word end */
-    int end_idx = char_index;
-    while (end_idx < n_attrs && !attrs[end_idx].is_word_end) {
-        end_idx++;
-    }
-    
-    /* Fallback: if we are on a non-word segment, just select the grapheme */
-    if (start_idx > char_index || end_idx <= char_index) {
+    int end_idx = MIN(char_index + 1, last);
+    if (attrs[start_idx].is_word_start) {
+        while (end_idx < last && !attrs[end_idx].is_word_end) end_idx++;
+    } else {
+        /* Not in a word: just select the grapheme */
         start_idx = char_index;
-        end_idx = char_index + 1;
+        while (end_idx < last && !attrs[end_idx].is_cursor_position) end_idx++;
     }
 
     *word_start = line_start + g_utf8_offset_to_pointer(text, start_idx) - text;
@@ -781,6 +779,12 @@ snapshot_carets(EditorWidget *self)
     return carets;
 }
 
+gboolean
+editor_widget_can_edit(EditorWidget *self)
+{
+    return self->doc && self->cursors && self->cursors->len > 0 && !document_is_busy(self->doc);
+}
+
 /* Open an undo group that remembers every caret, so undo can bring them all back.
  * Call before the carets are sorted or moved; pair with editor_widget_end_edit(). */
 void
@@ -891,11 +895,8 @@ create_pango_layout_for_line(EditorWidget *self, size_t line_idx, char **out_tex
     
     if (len > 1048576) {
         len = 1048576;
-        /* Ensure valid UTF-8 cut if it happens to be UTF-8 */
-        FileEncoding enc = document_get_encoding(self->doc);
-        if (enc == ENCODING_UTF8) {
-            while (len > 0 && (text[len] & 0xC0) == 0x80) len--;
-        }
+        /* The text in memory is always UTF-8: do not cut a character in half */
+        while (len > 0 && (text[len] & 0xC0) == 0x80) len--;
         text[len] = '\0';
     }
 
@@ -980,6 +981,16 @@ update_target_x(EditorWidget *self)
     }
 }
 
+/* 'trailing' counts characters, not bytes */
+static size_t
+layout_byte_index(PangoLayout *layout, int index, int trailing)
+{
+    const char *text = pango_layout_get_text(layout);
+    const char *p = text + index;
+    while (trailing-- > 0 && *p) p = g_utf8_next_char(p);
+    return p - text;
+}
+
 void
 editor_widget_add_cursor_vertically(EditorWidget *self, int visual_lines_delta)
 {
@@ -1050,7 +1061,7 @@ editor_widget_add_cursor_vertically(EditorWidget *self, int visual_lines_delta)
             int index, trailing;
             pango_layout_line_x_to_index(v_line, (int)(target_x * PANGO_SCALE), &index, &trailing);
             size_t ls = document_get_offset_of_line(self->doc, current_line_idx);
-            new_offset = ls + index + trailing;
+            new_offset = ls + layout_byte_index(layout, index, trailing);
             pango_layout_iter_free(iter);
             break;
         } else {
@@ -1069,13 +1080,15 @@ editor_widget_add_cursor_vertically(EditorWidget *self, int visual_lines_delta)
                      int index, trailing;
                      pango_layout_line_x_to_index(v_line, (int)(target_x * PANGO_SCALE), &index, &trailing);
                      size_t ls = document_get_offset_of_line(self->doc, current_line_idx);
-                     new_offset = ls + index + trailing;
+                     new_offset = ls + layout_byte_index(layout, index, trailing);
                      pango_layout_iter_free(iter);
                      break;
                  }
                  current_line_idx = next_line;
                  g_object_unref(layout); g_free(text);
+                 text = NULL;
                  layout = create_pango_layout_for_line(self, current_line_idx, &text, &len);
+                 if (!layout) return;
                  current_v_line_idx = 0;
             } else {
                  int lines_above = current_v_line_idx;
@@ -1090,13 +1103,15 @@ editor_widget_add_cursor_vertically(EditorWidget *self, int visual_lines_delta)
                      int index, trailing;
                      pango_layout_line_x_to_index(v_line, (int)(target_x * PANGO_SCALE), &index, &trailing);
                      size_t ls = document_get_offset_of_line(self->doc, current_line_idx);
-                     new_offset = ls + index + trailing;
+                     new_offset = ls + layout_byte_index(layout, index, trailing);
                      pango_layout_iter_free(iter);
                      break;
                  }
                  current_line_idx = prev_line;
                  g_object_unref(layout); g_free(text);
+                 text = NULL;
                  layout = create_pango_layout_for_line(self, current_line_idx, &text, &len);
+                 if (!layout) return;
                  current_v_line_idx = pango_layout_get_line_count(layout) - 1; 
             }
         }

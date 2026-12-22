@@ -3,6 +3,7 @@
 #include <string.h>
 #include <math.h>
 #include <adwaita.h>
+#include <glib/gi18n.h>
 
 static int compare_size_t(gconstpointer a, gconstpointer b) {
     size_t sa = *(const size_t*)a;
@@ -279,6 +280,7 @@ selection_is_whole_word(EditorWidget *self, size_t start, size_t end, size_t tot
 void
 editor_widget_move_selection_horizontally(EditorWidget *self, int delta)
 {
+    if (!editor_widget_can_edit(self)) return;
     /* Collapse to single cursor for complex move operations */
     if (self->cursors && self->cursors->len > 1) editor_widget_clear_cursors(self);
     
@@ -455,9 +457,36 @@ editor_widget_move_selection_horizontally(EditorWidget *self, int delta)
     primary->selection_anchor = self->selection_anchor;
 }
 
+/* Swap the lines [a, b) with the lines [b, c). If the second block ends the document
+ * without a newline, the newline of the first block moves over to it, so the last line
+ * still has none. Returns the new length of the block that is now first. */
+static size_t
+swap_line_blocks(EditorWidget *self, size_t a, size_t b, size_t c)
+{
+    size_t first_len = b - a, second_len = c - b;
+    char *first = document_get_text_range(self->doc, a, first_len);
+    char *second = document_get_text_range(self->doc, b, second_len);
+    size_t eol = 0;
+
+    if (first && second) {
+        if (second_len == 0 || second[second_len - 1] != '\n') {
+            if (first_len >= 1 && first[first_len - 1] == '\n') eol = 1;
+            if (eol && first_len >= 2 && first[first_len - 2] == '\r') eol = 2;
+        }
+        document_delete(self->doc, a, first_len + second_len);
+        document_insert(self->doc, a, second, second_len);
+        document_insert(self->doc, a + second_len, first + first_len - eol, eol);
+        document_insert(self->doc, a + second_len + eol, first, first_len - eol);
+    }
+    g_free(first);
+    g_free(second);
+    return second_len + eol;
+}
+
 void
 editor_widget_move_lines_vertically(EditorWidget *self, int delta)
 {
+    if (!editor_widget_can_edit(self)) return;
     /* Collapse to single cursor for complex move operations */
     if (self->cursors && self->cursors->len > 1) editor_widget_clear_cursors(self);
 
@@ -479,68 +508,23 @@ editor_widget_move_lines_vertically(EditorWidget *self, int delta)
     
     if (delta < 0 && start_line > 0) {
         /* Move Up: Swap [prev_line] with [range] */
-        size_t prev_line = start_line - 1;
-        size_t prev_start = document_get_offset_of_line(self->doc, prev_line);
+        size_t prev_start = document_get_offset_of_line(self->doc, start_line - 1);
         size_t range_start = document_get_offset_of_line(self->doc, start_line);
         size_t range_end = (end_line + 1 < total_lines) ? document_get_offset_of_line(self->doc, end_line + 1) : document_get_length(self->doc);
-        
-        size_t prev_len = range_start - prev_start;
-        size_t range_len = range_end - range_start;
-        
-        char *prev_text = document_get_text_range(self->doc, prev_start, prev_len);
-        char *range_text = document_get_text_range(self->doc, range_start, range_len);
-        
-        /* If range is at EOF and has no newline, but will be moved up, it MUST have a newline */
-        gboolean range_needs_newline = (range_len > 0 && range_text[range_len-1] != '\n');
-        
-        document_delete(self->doc, prev_start, prev_len + range_len);
-        
-        size_t current_pos = prev_start;
-        document_insert(self->doc, current_pos, range_text, range_len);
-        current_pos += range_len;
-        if (range_needs_newline) {
-            document_insert(self->doc, current_pos, "\n", 1);
-            current_pos += 1;
-        }
-        document_insert(self->doc, current_pos, prev_text, prev_len);
-        
+        size_t range_len = swap_line_blocks(self, prev_start, range_start, range_end);
+
         self->selection_anchor = prev_start;
-        self->cursor_offset = prev_start + range_len + (range_needs_newline ? 1 : 0);
-        
-        g_free(prev_text);
-        g_free(range_text);
+        self->cursor_offset = prev_start + range_len;
     } else if (delta > 0 && end_line + 1 < total_lines) {
         /* Move Down: Swap [range] with [next_line] */
         size_t next_line = end_line + 1;
         size_t range_start = document_get_offset_of_line(self->doc, start_line);
         size_t range_end = document_get_offset_of_line(self->doc, next_line);
         size_t next_end = (next_line + 1 < total_lines) ? document_get_offset_of_line(self->doc, next_line + 1) : document_get_length(self->doc);
-        
-        size_t range_len = range_end - range_start;
-        size_t next_len = next_end - range_end;
-        
-        char *range_text = document_get_text_range(self->doc, range_start, range_len);
-        char *next_text = document_get_text_range(self->doc, range_end, next_len);
-        
-        /* If next_line is at EOF and has no newline, but will be moved up, it MUST have a newline */
-        gboolean next_needs_newline = (next_len > 0 && next_text[next_len-1] != '\n');
+        size_t next_len = swap_line_blocks(self, range_start, range_end, next_end);
 
-        document_delete(self->doc, range_start, range_len + next_len);
-        
-        size_t current_pos = range_start;
-        document_insert(self->doc, current_pos, next_text, next_len);
-        current_pos += next_len;
-        if (next_needs_newline) {
-            document_insert(self->doc, current_pos, "\n", 1);
-            current_pos += 1;
-        }
-        document_insert(self->doc, current_pos, range_text, range_len);
-        
-        self->selection_anchor = range_start + next_len + (next_needs_newline ? 1 : 0);
-        self->cursor_offset = self->selection_anchor + range_len;
-        
-        g_free(range_text);
-        g_free(next_text);
+        self->selection_anchor = range_start + next_len;
+        self->cursor_offset = next_end;
     }
     
     document_end_undo_group(self->doc);
@@ -555,6 +539,7 @@ editor_widget_move_lines_vertically(EditorWidget *self, int delta)
 void
 editor_widget_indent_selection(EditorWidget *self)
 {
+    if (!editor_widget_can_edit(self)) return;
     if (!self->doc || !self->cursors) return;
 
     /* Collect all unique lines to indent */
@@ -633,6 +618,7 @@ editor_widget_indent_selection(EditorWidget *self)
 void
 editor_widget_unindent_selection(EditorWidget *self)
 {
+    if (!editor_widget_can_edit(self)) return;
     if (!self->doc || !self->cursors) return;
 
     /* Collect all unique lines to unindent */
@@ -724,6 +710,7 @@ editor_widget_unindent_selection(EditorWidget *self)
 void
 editor_widget_backspace(EditorWidget *self)
 {
+    if (!editor_widget_can_edit(self)) return;
     if (!self->cursors || self->cursors->len == 0) return;
     
     editor_widget_begin_edit(self);
@@ -753,7 +740,8 @@ editor_widget_backspace(EditorWidget *self)
          }
     }
 
-    for (guint c = 0; c < self->cursors->len; c++) {
+    gboolean deleted = editor_widget_delete_visible_selection(self);
+    for (guint c = 0; c < self->cursors->len && !deleted; c++) {
         EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
         
         size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
@@ -801,6 +789,7 @@ editor_widget_backspace(EditorWidget *self)
 void
 editor_widget_delete(EditorWidget *self)
 {
+    if (!editor_widget_can_edit(self)) return;
     if (!self->cursors || self->cursors->len == 0) return;
     
     editor_widget_begin_edit(self);
@@ -825,7 +814,8 @@ editor_widget_delete(EditorWidget *self)
          }
     }
     
-    for (guint c = 0; c < self->cursors->len; c++) {
+    gboolean deleted = editor_widget_delete_visible_selection(self);
+    for (guint c = 0; c < self->cursors->len && !deleted; c++) {
         EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
         
         size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
@@ -870,7 +860,7 @@ editor_widget_delete(EditorWidget *self)
 void
 editor_widget_undo(EditorWidget *self)
 {
-    if (!self->doc || self->undo_redo_task) return;
+    if (!editor_widget_can_edit(self)) return;
     
     /* Ensure any active typing group is committed before undoing */
     editor_widget_finish_typing_undo_group(self);
@@ -886,7 +876,9 @@ editor_widget_undo(EditorWidget *self)
 void
 editor_widget_redo(EditorWidget *self)
 {
-    if (!self->doc || self->undo_redo_task) return;
+    if (!editor_widget_can_edit(self)) return;
+
+    editor_widget_finish_typing_undo_group(self);
     
     self->undo_redo_task = document_redo_async(self->doc, 
         (UndoRedoProgressCallback)editor_widget_on_undo_redo_progress, self);
@@ -915,9 +907,17 @@ editor_widget_select_all(EditorWidget *self)
     gtk_widget_queue_draw(GTK_WIDGET(self));
 }
 
+void
+editor_widget_show_error(EditorWidget *self, const char *heading, const char *body)
+{
+    AdwAlertDialog *dialog = ADW_ALERT_DIALOG(adw_alert_dialog_new(heading, body));
+    adw_alert_dialog_add_response(dialog, "close", _("Close"));
+    adw_dialog_present(ADW_DIALOG(dialog), GTK_WIDGET(self));
+}
+
 void editor_widget_change_case(EditorWidget *self, int type)
 {
-    if (!self->doc || self->undo_redo_task) return;
+    if (!editor_widget_can_edit(self)) return;
     
     EditorCursor *primary = editor_widget_get_primary_cursor(self);
     if (!primary) return;
@@ -991,13 +991,11 @@ void editor_widget_change_case(EditorWidget *self, int type)
     if (type == CHANGE_CASE_LOWER) func = g_ascii_tolower;
     else if (type == CHANGE_CASE_UPPER) func = g_ascii_toupper;
     
-    StreamingChangeCaseTask *task = document_change_case_streaming_start(self->doc, start, end, func, type, 
+    self->change_case_task = document_change_case_streaming_start(self->doc, start, end, func, type,
                                           (ReplaceProgressCallback)editor_widget_on_change_case_progress, self);
-                                          
-    if (!task) {
-        /* If task is NULL, likely due to disk space check failure */
-        AdwAlertDialog *dialog = ADW_ALERT_DIALOG(adw_alert_dialog_new("Operation Failed", "Insufficient disk space to perform this operation safely."));
-        adw_alert_dialog_add_response(dialog, "ok", "OK");
-        adw_alert_dialog_choose(dialog, GTK_WIDGET(self), NULL, NULL, NULL);
+
+    if (!self->change_case_task) {
+        editor_widget_show_error(self, _("Change Case Failed"),
+                                 _("There is not enough disk space to perform this operation safely."));
     }
 }

@@ -118,6 +118,7 @@ create_switch_row(const char *title, const char *key)
 static void
 on_font_chosen(GtkFontDialog *dialog, GAsyncResult *result, GtkWidget *row)
 {
+    /* row: a reference, the preferences may be closed by now */
     GError *error = NULL;
     PangoFontDescription *desc = gtk_font_dialog_choose_font_finish(dialog, result, &error);
     if (desc) {
@@ -128,16 +129,19 @@ on_font_chosen(GtkFontDialog *dialog, GAsyncResult *result, GtkWidget *row)
         settings_save();
         settings_apply_to_all_editors();
         
-        if (row) adw_action_row_set_subtitle(ADW_ACTION_ROW(row), font_name);
+        adw_action_row_set_subtitle(ADW_ACTION_ROW(row), font_name);
         
         g_free(font_name);
         pango_font_description_free(desc);
     } else {
         if (error) {
-            g_warning("Font selection failed: %s", error->message);
+            if (!g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED)) {
+                g_warning("Font selection failed: %s", error->message);
+            }
             g_error_free(error);
         }
     }
+    g_object_unref(row);
 }
 
 static void
@@ -156,7 +160,7 @@ on_font_button_clicked(GtkButton *btn, EditorWidget *editor)
     }
     
     GtkWidget *row = GTK_WIDGET(g_object_get_data(G_OBJECT(btn), "font_row"));
-    gtk_font_dialog_choose_font(dialog, GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(btn))), desc, NULL, (GAsyncReadyCallback)on_font_chosen, row);
+    gtk_font_dialog_choose_font(dialog, GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(btn))), desc, NULL, (GAsyncReadyCallback)on_font_chosen, g_object_ref(row));
     
     if (desc) pango_font_description_free(desc);
     g_object_unref(dialog);
@@ -178,7 +182,7 @@ create_font_expander(EditorWidget *editor)
     
     GtkWidget *btn = gtk_button_new_with_label(_("Select..."));
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
-    g_signal_connect(btn, "clicked", G_CALLBACK(on_font_button_clicked), editor);
+    g_signal_connect_object(btn, "clicked", G_CALLBACK(on_font_button_clicked), editor, 0);
     
     adw_action_row_add_suffix(ADW_ACTION_ROW(row), btn);
     adw_expander_row_add_row(ADW_EXPANDER_ROW(expander), row);
@@ -205,7 +209,7 @@ create_indent_style_row(void)
     GtkWidget *row = adw_combo_row_new();
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), _("Character"));
     
-    const char *items[] = { "Space", "Tab", NULL };
+    const char *items[] = { _("Space"), _("Tab"), NULL };
     adw_combo_row_set_model(ADW_COMBO_ROW(row), G_LIST_MODEL(gtk_string_list_new(items)));
     
     ViteSettings *settings = settings_get();
@@ -290,13 +294,15 @@ void show_preferences_dialog(GtkWindow *parent, EditorWidget *editor)
         if (current && g_strcmp0(n, current->name) == 0) active_idx = (guint)i;
     }
     adw_combo_row_set_model(ADW_COMBO_ROW(theme_row), G_LIST_MODEL(theme_list));
+    g_object_unref(theme_list);
     adw_combo_row_set_selected(ADW_COMBO_ROW(theme_row), active_idx);
     
     GtkExpression *expr = gtk_property_expression_new(GTK_TYPE_STRING_OBJECT, NULL, "string");
     adw_combo_row_set_expression(ADW_COMBO_ROW(theme_row), expr);
+    gtk_expression_unref(expr);
     adw_combo_row_set_enable_search(ADW_COMBO_ROW(theme_row), TRUE);
     adw_combo_row_set_search_match_mode(ADW_COMBO_ROW(theme_row), GTK_STRING_FILTER_MATCH_MODE_SUBSTRING);
-    g_signal_connect(theme_row, "notify::selected", G_CALLBACK(on_theme_changed), editor);
+    g_signal_connect_object(theme_row, "notify::selected", G_CALLBACK(on_theme_changed), editor, 0);
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(group_display), theme_row);
 
     /* --- PAGE 2: Editor --- */
@@ -344,6 +350,6 @@ void show_preferences_dialog(GtkWindow *parent, EditorWidget *editor)
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(group_highlighting), create_switch_row(_("Highlight Current Line"), "highlight-current-line"));
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(group_highlighting), create_switch_row(_("Highlight Matching Brackets"), "highlight-matching-brackets"));
     
-    g_signal_connect_swapped(dialog, "closed", G_CALLBACK(gtk_widget_grab_focus), editor);
+    g_signal_connect_object(dialog, "closed", G_CALLBACK(gtk_widget_grab_focus), editor, G_CONNECT_SWAPPED);
     adw_dialog_present(ADW_DIALOG(dialog), GTK_WIDGET(parent));
 }
