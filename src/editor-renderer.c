@@ -41,6 +41,7 @@ typedef struct {
     
     size_t *cursor_lines;
     size_t num_cursors;
+    size_t current_match_line; /* Line of the active search match, or (size_t)-1 */
     
     PangoTabArray *tab_array;
     PangoLayout *line_layout;
@@ -157,6 +158,16 @@ render_context_prepare_state(SnapshotRenderContext *ctx)
     for (guint c = 0; c < ctx->num_cursors; c++) {
         EditorCursor *cur = &g_array_index(ctx->self->cursors, EditorCursor, c);
         ctx->cursor_lines[c] = document_get_line_of_offset(ctx->self->doc, cur->cursor_offset);
+    }
+
+    ctx->current_match_line = (size_t)-1;
+    GArray *matches = ctx->self->search_matches;
+    for (guint m = 0; matches && m < matches->len; m++) {
+        size_t start = g_array_index(matches, SearchMatch, m).start;
+        if (start == ctx->self->current_match_offset) {
+            ctx->current_match_line = document_get_line_of_offset(ctx->self->doc, start);
+            break;
+        }
     }
 
     /* Tab array */
@@ -395,10 +406,11 @@ render_single_line(SnapshotRenderContext *ctx, size_t phys_line, double current_
     }
 
     if (self->show_line_numbers) {
+        gboolean is_match_line = (phys_line == ctx->current_match_line);
         char lnum[32]; snprintf(lnum, sizeof(lnum), "%zu", phys_line + 1);
         
         PangoFontDescription *desc = pango_font_description_copy(self->font_desc);
-        if (is_highlighted || is_current_filter_match) {
+        if (is_highlighted || is_current_filter_match || is_match_line) {
             pango_font_description_set_weight(desc, PANGO_WEIGHT_BOLD);
         }
         pango_layout_set_font_description(ctx->lnum_layout, desc);
@@ -413,6 +425,9 @@ render_single_line(SnapshotRenderContext *ctx, size_t phys_line, double current_
         
         /* Ensure distinct color for highlighted line number if needed, currently just bold */
         if (is_highlighted) gfg.alpha = 0.9;
+        /* Active search match: color the number like the match outline so its line is easy
+           to find (darker on light themes to stay readable) */
+        if (is_match_line) gfg = ctx->is_dark ? (GdkRGBA){1.0, 0.6, 0.0, 1.0} : (GdkRGBA){0.72, 0.36, 0.0, 1.0};
         
         gtk_snapshot_save(snapshot);
         gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(4, (float)(current_y_pos + self->padding_top + centering_offset)));

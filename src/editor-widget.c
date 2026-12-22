@@ -901,6 +901,7 @@ editor_widget_init(EditorWidget *self)
     self->line_y_offsets = g_array_new(FALSE, FALSE, sizeof(double));
     
     self->has_bracket_match = FALSE;
+    self->current_match_offset = (size_t)-1;
     self->bracket_match_start = 0;
     self->bracket_match_end = 0;
     
