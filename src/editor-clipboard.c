@@ -303,8 +303,7 @@ editor_widget_delete_selection(EditorWidget *self)
         if (start != end) {
             size_t len = end - start;
             document_delete(self->doc, start, len);
-            cur->cursor_offset = start;
-            cur->selection_anchor = start;
+            editor_widget_adjust_cursors(self, c, start, len, 0);
             total_deleted += len;
         }
     }
@@ -526,6 +525,7 @@ large_copy_response_cb(AdwAlertDialog *dialog, gchar *response, EditorWidget *se
                  }
             }
             editor_widget_delete_selection(self);
+            editor_widget_merge_cursors(self);
             document_end_undo_group(self->doc);
         }
     } else if (g_strcmp0(response, "internal") == 0) {
@@ -646,6 +646,7 @@ editor_widget_cut(EditorWidget *self)
         }
         
         editor_widget_delete_selection(self);
+        editor_widget_merge_cursors(self);
         
         document_end_undo_group(self->doc);
     }
@@ -706,9 +707,9 @@ on_paste_text_received(GObject *source_object, GAsyncResult *res, gpointer user_
             if (fd >= 0) {
                 for (guint c = 0; c < self->cursors->len; c++) {
                     EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
-                    document_insert_from_fd(self->doc, cur->cursor_offset, fd, len);
-                    cur->cursor_offset += len;
-                    cur->selection_anchor = cur->cursor_offset;
+                    size_t pos = cur->cursor_offset;
+                    document_insert_from_fd(self->doc, pos, fd, len);
+                    editor_widget_adjust_cursors(self, c, pos, 0, len);
                     /* Reset fd position for next cursor */
                     lseek(fd, 0, SEEK_SET);
                 }
@@ -718,9 +719,9 @@ on_paste_text_received(GObject *source_object, GAsyncResult *res, gpointer user_
             /* Small content - use regular RAM-based insert for speed */
             for (guint c = 0; c < self->cursors->len; c++) {
                 EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
-                document_insert(self->doc, cur->cursor_offset, text, len);
-                cur->cursor_offset += len;
-                cur->selection_anchor = cur->cursor_offset;
+                size_t pos = cur->cursor_offset;
+                document_insert(self->doc, pos, text, len);
+                editor_widget_adjust_cursors(self, c, pos, 0, len);
             }
             g_free(text);
         }

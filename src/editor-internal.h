@@ -216,6 +216,8 @@ void editor_widget_get_offset_at_point(EditorWidget *self, double x, double y, s
 void update_selection_extension(EditorWidget *self, size_t off);
 EditorCursor *editor_widget_get_primary_cursor(EditorWidget *self);
 void editor_widget_clear_cursors(EditorWidget *self);
+void editor_widget_adjust_cursors(EditorWidget *self, guint edited, size_t start, size_t deleted, size_t inserted);
+void editor_widget_merge_cursors(EditorWidget *self);
 void editor_widget_add_cursor(EditorWidget *self, size_t offset);
 
 /* Scrolling */

@@ -1466,21 +1466,18 @@ on_key_pressed(GtkEventControllerKey *controller,
                      }
                  }
 
-                 if (start != end) {
-                     document_delete(self->doc, start, end-start);
-                     cur->cursor_offset = start;
-                 }
-                 document_insert(self->doc, cur->cursor_offset, "\n", 1);
-                 cur->cursor_offset++;
+                 if (start != end) document_delete(self->doc, start, end - start);
+                 document_insert(self->doc, start, "\n", 1);
+                 size_t inserted = 1;
                  
                  if (indent) {
                      size_t len = strlen(indent);
-                     document_insert(self->doc, cur->cursor_offset, indent, len);
-                     cur->cursor_offset += len;
+                     document_insert(self->doc, start + inserted, indent, len);
+                     inserted += len;
                      g_free(indent);
                  }
                  
-                 cur->selection_anchor = cur->cursor_offset;
+                 editor_widget_adjust_cursors(self, c, start, end - start, inserted);
              }
              document_end_undo_group(self->doc);
              editor_widget_reset_cursor_blink(self);
@@ -1527,9 +1524,9 @@ on_key_pressed(GtkEventControllerKey *controller,
                     
                     for (guint c = 0; c < self->cursors->len; c++) {
                         EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
-                        document_insert(self->doc, cur->cursor_offset, text_to_insert, insert_len);
-                        cur->cursor_offset += insert_len;
-                        cur->selection_anchor = cur->cursor_offset;
+                        size_t pos = cur->cursor_offset;
+                        document_insert(self->doc, pos, text_to_insert, insert_len);
+                        editor_widget_adjust_cursors(self, c, pos, 0, insert_len);
                     }
                     
                     if (spaces) g_free(spaces);
@@ -1552,13 +1549,13 @@ on_key_pressed(GtkEventControllerKey *controller,
                      size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
                      size_t end = MAX(cur->cursor_offset, cur->selection_anchor);
                      if (start != end) {
-                         document_delete(self->doc, start, end-start);
-                         cur->cursor_offset = start; cur->selection_anchor = start;
+                         document_delete(self->doc, start, end - start);
+                         editor_widget_adjust_cursors(self, c, start, end - start, 0);
                      } else {
                          size_t prev = word_prev(self, cur->cursor_offset);
                          if (prev < cur->cursor_offset) {
-                             document_delete(self->doc, prev, cur->cursor_offset - prev);
-                             cur->cursor_offset = prev; cur->selection_anchor = prev;
+                             document_delete(self->doc, prev, end - prev);
+                             editor_widget_adjust_cursors(self, c, prev, end - prev, 0);
                          }
                      }
                  }
@@ -1579,12 +1576,13 @@ on_key_pressed(GtkEventControllerKey *controller,
                      size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
                      size_t end = MAX(cur->cursor_offset, cur->selection_anchor);
                      if (start != end) {
-                         document_delete(self->doc, start, end-start);
-                         cur->cursor_offset = start; cur->selection_anchor = start;
+                         document_delete(self->doc, start, end - start);
+                         editor_widget_adjust_cursors(self, c, start, end - start, 0);
                      } else {
                          size_t next = word_next(self, cur->cursor_offset);
                          if (next > cur->cursor_offset) {
-                             document_delete(self->doc, cur->cursor_offset, next - cur->cursor_offset);
+                             document_delete(self->doc, start, next - start);
+                             editor_widget_adjust_cursors(self, c, start, next - start, 0);
                          }
                      }
                  }
@@ -1649,6 +1647,7 @@ on_key_pressed(GtkEventControllerKey *controller,
     }
     
     if (handled) {
+        editor_widget_merge_cursors(self);
         size_t line, col;
         editor_widget_get_cursor_position(self, &line, &col);
         g_signal_emit_by_name(self, "cursor-moved", (guint)line, (guint)col);
@@ -1755,12 +1754,10 @@ on_im_commit(GtkIMContext *context G_GNUC_UNUSED, const char *str, gpointer user
         size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
         size_t end = MAX(cur->cursor_offset, cur->selection_anchor);
         
-        long delta = 0;
+        size_t deleted = end - start;
         
         if (start != end) {
-            document_delete(self->doc, start, end - start);
-            cur->cursor_offset = start;
-            delta -= (long)(end - start);
+            document_delete(self->doc, start, deleted);
         } else if (!self->insert_mode && len > 0) {
             /* Overwrite Mode: Delete next character if not EOL/Newline */
             /* We only overwrite if we are inserting something that isn't a newline itself 
@@ -1777,29 +1774,16 @@ on_im_commit(GtkIMContext *context G_GNUC_UNUSED, const char *str, gpointer user
                 }
                 
                 if (safe_overwrite) {
-                    document_delete(self->doc, cur->cursor_offset, next_off - cur->cursor_offset);
-                    /* Cursor stays at start, ready for insert */
-                    delta -= (long)(next_off - cur->cursor_offset);
+                    deleted = next_off - start;
+                    document_delete(self->doc, start, deleted);
                 }
             }
         }
         
-        document_insert(self->doc, cur->cursor_offset, str, len);
-        cur->cursor_offset += len;
-        cur->selection_anchor = cur->cursor_offset;
-        delta += (long)len;
-        
-        if (delta != 0) {
-            for (guint j = 0; j < c; j++) {
-                EditorCursor *prev = &g_array_index(self->cursors, EditorCursor, j);
-                if ((long)prev->cursor_offset + delta < 0) prev->cursor_offset = 0;
-                else prev->cursor_offset += delta;
-                
-                if ((long)prev->selection_anchor + delta < 0) prev->selection_anchor = 0;
-                else prev->selection_anchor += delta;
-            }
-        }
+        document_insert(self->doc, start, str, len);
+        editor_widget_adjust_cursors(self, c, start, deleted, len);
     }
+    editor_widget_merge_cursors(self);
     /* Do NOT allow end undo group here, we keep it open for typing stream */
     // document_end_undo_group(self->doc); 
     

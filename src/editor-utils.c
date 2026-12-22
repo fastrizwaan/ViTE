@@ -702,6 +702,72 @@ editor_widget_add_cursor(EditorWidget *self, size_t offset)
     g_array_append_val(self->cursors, c);
 }
 
+/* Caret `edited` replaced `deleted` bytes at `start` with `inserted` bytes. Put it after
+ * the new text and shift every other caret so all of them stay valid.
+ * Edits run over carets sorted descending, so carets before `edited` in the array were
+ * already handled and sit after the edit; one exactly at `start` must move past the text. */
+void
+editor_widget_adjust_cursors(EditorWidget *self, guint edited, size_t start, size_t deleted, size_t inserted)
+{
+    for (guint i = 0; i < self->cursors->len; i++) {
+        EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, i);
+        if (i == edited) {
+            cur->cursor_offset = cur->selection_anchor = start + inserted;
+            continue;
+        }
+
+        size_t *positions[] = { &cur->cursor_offset, &cur->selection_anchor };
+        for (guint p = 0; p < G_N_ELEMENTS(positions); p++) {
+            size_t pos = *positions[p];
+            if (pos < start) continue;
+            if (pos > start && pos >= start + deleted) {
+                *positions[p] = pos - deleted + inserted;
+            } else {
+                *positions[p] = start + (i < edited ? inserted : 0);
+            }
+        }
+    }
+}
+
+/* Merge carets that ended up at the same place and selections that overlap, so one
+ * spot is never edited twice. Keeps array order, so the primary caret stays first. */
+void
+editor_widget_merge_cursors(EditorWidget *self)
+{
+    if (!self->cursors) return;
+
+    for (guint i = 0; i < self->cursors->len; i++) {
+        guint j = i + 1;
+        while (j < self->cursors->len) {
+            EditorCursor *a = &g_array_index(self->cursors, EditorCursor, i);
+            EditorCursor *b = &g_array_index(self->cursors, EditorCursor, j);
+            size_t a_start = MIN(a->cursor_offset, a->selection_anchor);
+            size_t a_end = MAX(a->cursor_offset, a->selection_anchor);
+            size_t b_start = MIN(b->cursor_offset, b->selection_anchor);
+            size_t b_end = MAX(b->cursor_offset, b->selection_anchor);
+
+            gboolean overlap = a_start < b_end && b_start < a_end;
+            /* A bare caret also merges when it touches the edge of a selection */
+            if (a_start == a_end || b_start == b_end) {
+                overlap = a_start <= b_end && b_start <= a_end;
+            }
+            if (!overlap) {
+                j++;
+                continue;
+            }
+
+            gboolean backward = (a_start != a_end) ? a->cursor_offset < a->selection_anchor
+                                                   : b->cursor_offset < b->selection_anchor;
+            size_t start = MIN(a_start, b_start);
+            size_t end = MAX(a_end, b_end);
+            a->cursor_offset = backward ? start : end;
+            a->selection_anchor = backward ? end : start;
+            g_array_remove_index(self->cursors, j);
+            j = i + 1; /* The grown range may now reach carets already checked */
+        }
+    }
+}
+
 int
 compare_cursors_desc(gconstpointer a, gconstpointer b)
 {

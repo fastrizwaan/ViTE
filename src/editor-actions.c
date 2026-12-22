@@ -759,14 +759,10 @@ editor_widget_backspace(EditorWidget *self)
         size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
         size_t end = MAX(cur->cursor_offset, cur->selection_anchor);
         
-        long delta = 0;
-        
         if (start != end) {
              /* Delete selection */
              document_delete(self->doc, start, end - start);
-             cur->cursor_offset = start;
-             cur->selection_anchor = start;
-             delta -= (long)(end - start);
+             editor_widget_adjust_cursors(self, c, start, end - start, 0);
         } else {
              /* Delete char before - UTF-8 Aware */
              if (cur->cursor_offset > 0) {
@@ -782,32 +778,19 @@ editor_widget_backspace(EditorWidget *self)
                      }
                      
                      size_t char_len = end - p;
-                     document_delete(self->doc, cur->cursor_offset - char_len, char_len);
-                     
-                     cur->cursor_offset -= char_len;
-                     cur->selection_anchor = cur->cursor_offset;
-                     delta = -(long)char_len;
+                     size_t pos = cur->cursor_offset - char_len;
+                     document_delete(self->doc, pos, char_len);
+                     editor_widget_adjust_cursors(self, c, pos, char_len, 0);
                      g_free(prev_text);
                  } else {
-                     document_delete(self->doc, cur->cursor_offset - 1, 1);
-                     cur->cursor_offset--;
-                     cur->selection_anchor = cur->cursor_offset;
-                     delta = -1;
+                     size_t pos = cur->cursor_offset - 1;
+                     document_delete(self->doc, pos, 1);
+                     editor_widget_adjust_cursors(self, c, pos, 1, 0);
                  }
              }
         }
-        
-        if (delta != 0) {
-            for (guint j = 0; j < c; j++) {
-                EditorCursor *prev = &g_array_index(self->cursors, EditorCursor, j);
-                if ((long)prev->cursor_offset + delta < 0) prev->cursor_offset = 0;
-                else prev->cursor_offset += delta;
-                
-                if ((long)prev->selection_anchor + delta < 0) prev->selection_anchor = 0;
-                else prev->selection_anchor += delta;
-            }
-        }
     }
+    editor_widget_merge_cursors(self);
     
     document_end_undo_group(self->doc);
     
@@ -850,25 +833,21 @@ editor_widget_delete(EditorWidget *self)
         size_t start = MIN(cur->cursor_offset, cur->selection_anchor);
         size_t end = MAX(cur->cursor_offset, cur->selection_anchor);
         
-        long delta = 0;
-        
         if (start != end) {
              document_delete(self->doc, start, end - start);
-             cur->cursor_offset = start;
-             cur->selection_anchor = start;
-             delta -= (long)(end - start);
+             editor_widget_adjust_cursors(self, c, start, end - start, 0);
         } else {
              size_t total = document_get_length(self->doc);
              if (cur->cursor_offset < total) {
                  char *next_bytes = document_get_text_range(self->doc, cur->cursor_offset, 1);
                  
                  if (next_bytes) {
-                     unsigned char c = (unsigned char)next_bytes[0];
+                     unsigned char lead = (unsigned char)next_bytes[0];
                      size_t char_len = 1;
                      
-                     if ((c & 0xF8) == 0xF0) char_len = 4;
-                     else if ((c & 0xF0) == 0xE0) char_len = 3;
-                     else if ((c & 0xE0) == 0xC0) char_len = 2;
+                     if ((lead & 0xF8) == 0xF0) char_len = 4;
+                     else if ((lead & 0xF0) == 0xE0) char_len = 3;
+                     else if ((lead & 0xE0) == 0xC0) char_len = 2;
                      
                      g_free(next_bytes);
                      
@@ -876,23 +855,13 @@ editor_widget_delete(EditorWidget *self)
                          char_len = total - cur->cursor_offset;
                      }
                      
-                     document_delete(self->doc, cur->cursor_offset, char_len);
-                     delta = -(long)char_len;
+                     document_delete(self->doc, start, char_len);
+                     editor_widget_adjust_cursors(self, c, start, char_len, 0);
                  }
              }
         }
-        
-        if (delta != 0) {
-            for (guint j = 0; j < c; j++) {
-                EditorCursor *prev = &g_array_index(self->cursors, EditorCursor, j);
-                if ((long)prev->cursor_offset + delta < 0) prev->cursor_offset = 0;
-                else prev->cursor_offset += delta;
-                
-                if ((long)prev->selection_anchor + delta < 0) prev->selection_anchor = 0;
-                else prev->selection_anchor += delta;
-            }
-        }
     }
+    editor_widget_merge_cursors(self);
     
     document_end_undo_group(self->doc);
     
