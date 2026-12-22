@@ -692,6 +692,8 @@ on_paste_text_received(GObject *source_object, GAsyncResult *res, gpointer user_
              }
         }
         
+        gboolean pasted = TRUE;
+        
         /* If we have a selection, delete it first */
         editor_widget_delete_selection(self);
         
@@ -712,6 +714,8 @@ on_paste_text_received(GObject *source_object, GAsyncResult *res, gpointer user_
                     lseek(fd, 0, SEEK_SET);
                 }
                 close(fd);
+            } else {
+                pasted = FALSE;
             }
         } else {
             /* Small content - use regular RAM-based insert for speed */
@@ -725,6 +729,7 @@ on_paste_text_received(GObject *source_object, GAsyncResult *res, gpointer user_
         }
         
         editor_widget_end_edit(self);
+        if (pasted) editor_widget_flash_paste(self, self->cursors->len, len);
         
         editor_widget_reset_cursor_blink(self);
         editor_widget_update_adjustments(self, -1, -1);
@@ -767,6 +772,8 @@ on_internal_paste_progress(size_t done, size_t total, gpointer user_data)
         primary->selection_anchor = end;
         self->cursor_offset = end;
         self->selection_anchor = end;
+        editor_widget_clear_cursors(self);
+        editor_widget_flash_paste(self, 1, end - MIN(state->offset, end));
         editor_widget_update_adjustments(self, -1, -1);
         scroll_to_cursor(self);
         gtk_widget_queue_draw(GTK_WIDGET(self));
@@ -855,6 +862,7 @@ on_primary_paste_received(GObject *source_object, GAsyncResult *res, gpointer us
         if (len > 0) {
             EditorCursor *primary = editor_widget_get_primary_cursor(self);
             if (primary) {
+                gboolean pasted = TRUE;
                 document_begin_undo_group(self->doc);
                 
                 if (primary->cursor_offset != primary->selection_anchor) {
@@ -869,21 +877,24 @@ on_primary_paste_received(GObject *source_object, GAsyncResult *res, gpointer us
                     text = NULL; /* Already freed */
                     
                     if (fd >= 0) {
-                         document_insert_from_fd(self->doc, primary->cursor_offset, fd, len);
-                         primary->cursor_offset += len;
-                         primary->selection_anchor = primary->cursor_offset;
+                         size_t pos = primary->cursor_offset;
+                         document_insert_from_fd(self->doc, pos, fd, len);
+                         editor_widget_adjust_cursors(self, 0, pos, 0, len);
                          close(fd);
+                    } else {
+                         pasted = FALSE;
                     }
                 } else {
                      /* Small content - use regular RAM-based insert */
-                     document_insert(self->doc, primary->cursor_offset, text, len);
-                     primary->cursor_offset += len;
-                     primary->selection_anchor = primary->cursor_offset;
+                     size_t pos = primary->cursor_offset;
+                     document_insert(self->doc, pos, text, len);
+                     editor_widget_adjust_cursors(self, 0, pos, 0, len);
                      
                      g_free(text);
                 }
                 
                 document_end_undo_group(self->doc);
+                if (pasted) editor_widget_flash_paste(self, 1, len);
                 
                 editor_widget_reset_cursor_blink(self);
                 editor_widget_update_adjustments(self, -1, -1);

@@ -188,6 +188,65 @@ render_context_clear(SnapshotRenderContext *ctx)
     if (ctx->temp_layout) g_object_unref(ctx->temp_layout);
 }
 
+/* Fill the background of document range [start, end) where it crosses the current line.
+ * `text_len` bytes of the line, from `chunk_padding` on, are in `layout`. */
+static void
+draw_range_background(SnapshotRenderContext *ctx, PangoLayout *layout,
+                      size_t line_start_off, size_t chunk_padding, size_t text_len, size_t line_end_off,
+                      size_t start, size_t end,
+                      double layout_h, double centering_offset, const GdkRGBA *color)
+{
+    if (start >= end || start >= line_end_off || end <= line_start_off) return;
+
+    GtkSnapshot *snapshot = ctx->snapshot;
+    if (text_len == 0) {
+        gtk_snapshot_append_color(snapshot, color, &GRAPHENE_RECT_INIT(0, 0, (float)ctx->width, (float)layout_h));
+        return;
+    }
+
+    size_t base = line_start_off + chunk_padding;
+    if (end <= base) return; /* Range ends before the part of a huge line being drawn */
+    size_t si1 = MAX(start, base) - base;
+    size_t si2 = MIN(end, base + text_len) - base;
+    if (si1 >= si2) return;
+
+    PangoLayoutIter *iter = pango_layout_get_iter(layout);
+    int l_idx = 0, l_cnt = pango_layout_get_line_count(layout);
+    do {
+        PangoLayoutLine *pl = pango_layout_iter_get_line_readonly(iter);
+        int ls = pl->start_index, le = ls + pl->length;
+        PangoRectangle lr;
+        pango_layout_iter_get_line_extents(iter, NULL, &lr);
+        double ry = pango_units_to_double(lr.y) + centering_offset, rh = pango_units_to_double(lr.height);
+        if (l_idx == 0) { rh += ry; ry = 0; }
+        if (l_idx == l_cnt - 1) rh = layout_h - ry;
+
+        if (si2 >= (size_t)ls && si1 <= (size_t)le) {
+            int *rs, nrs;
+            pango_layout_line_get_x_ranges(pl, (int)MAX(si1, (size_t)ls), (int)MIN(si2, (size_t)le), &rs, &nrs);
+            for (int r = 0; r < nrs; r++) {
+                double rx = pango_units_to_double(rs[2*r]), rw = pango_units_to_double(rs[2*r+1]-rs[2*r]);
+                if (rw > 0) gtk_snapshot_append_color(snapshot, color, &GRAPHENE_RECT_INIT((float)rx, (float)ry, (float)rw, (float)rh));
+            }
+            g_free(rs);
+            /* The range continues past this row: fill to the edge */
+            if (end > base + (size_t)le) {
+                double ew, ex;
+                if (pl->resolved_dir == PANGO_DIRECTION_RTL) {
+                    ew = pango_units_to_double(lr.x);
+                    ex = 0;
+                } else {
+                    ex = pango_units_to_double(lr.x + lr.width);
+                    ew = (ctx->width + ctx->scroll_x) - ex;
+                }
+                if (ew > 0) gtk_snapshot_append_color(snapshot, color, &GRAPHENE_RECT_INIT((float)ex, (float)ry, (float)ew, (float)rh));
+            }
+        }
+        l_idx++;
+    } while (pango_layout_iter_next_line(iter));
+    pango_layout_iter_free(iter);
+}
+
 static void
 render_single_line(SnapshotRenderContext *ctx, size_t phys_line, double current_y_pos, double *advance_h)
 {
@@ -583,51 +642,23 @@ render_single_line(SnapshotRenderContext *ctx, size_t phys_line, double current_
         }
     }
 
+    /* Just-pasted text, fading out */
+    if (self->paste_flash_ranges && self->paste_flash_alpha > 0) {
+        GdkRGBA flash = self->color_selection;
+        flash.alpha *= (float)self->paste_flash_alpha;
+        for (guint i = 0; i < self->paste_flash_ranges->len; i++) {
+            SearchMatch *range = &g_array_index(self->paste_flash_ranges, SearchMatch, i);
+            draw_range_background(ctx, layout, line_start_off, chunk_padding, len, line_end_off,
+                                  range->start, range->end, layout_h, centering_offset, &flash);
+        }
+    }
+
     /* Selection */
     for (guint c = 0; c < ctx->num_cursors; c++) {
         EditorCursor *cur = &g_array_index(self->cursors, EditorCursor, c);
         size_t s1 = MIN(cur->cursor_offset, cur->selection_anchor), s2 = MAX(cur->cursor_offset, cur->selection_anchor);
-        if (s1 < line_end_off && s2 > line_start_off && s1 != s2) {
-            size_t si1 = MAX(s1, line_start_off + chunk_padding) - (line_start_off + chunk_padding);
-            size_t si2 = MIN(s2, line_start_off + chunk_padding + len) - (line_start_off + chunk_padding);
-            if (len == 0 && s2 > line_start_off) gtk_snapshot_append_color(snapshot, &self->color_selection, &GRAPHENE_RECT_INIT(0, 0, (float)width, (float)layout_h));
-            else if (len > 0 && si1 < si2) {
-                PangoLayoutIter *iter = pango_layout_get_iter(layout);
-                int l_idx = 0, l_cnt = pango_layout_get_line_count(layout);
-                do {
-                    PangoLayoutLine *pl = pango_layout_iter_get_line_readonly(iter);
-                    int ls = pl->start_index, le = ls + pl->length;
-                    PangoRectangle lr; pango_layout_iter_get_line_extents(iter, NULL, &lr);
-                    double ry = pango_units_to_double(lr.y) + centering_offset, rh = pango_units_to_double(lr.height);
-                    if (l_idx == 0) { rh += ry; ry = 0; }
-                    if (l_idx == l_cnt - 1) rh = layout_h - ry;
-                    
-                    if (si2 >= (size_t)ls && si1 <= (size_t)le) {
-                        int *rs, nrs; pango_layout_line_get_x_ranges(pl, (int)MAX(si1, (size_t)ls), (int)MIN(si2, (size_t)le), &rs, &nrs);
-                        for (int r = 0; r < nrs; r++) {
-                            double rx = pango_units_to_double(rs[2*r]), rw = pango_units_to_double(rs[2*r+1]-rs[2*r]);
-                            if (rw > 0) gtk_snapshot_append_color(snapshot, &self->color_selection, &GRAPHENE_RECT_INIT((float)rx, (float)ry, (float)rw, (float)rh));
-                        }
-                        g_free(rs);
-                        if (s2 > line_start_off + chunk_padding + (size_t)le) {
-                            double dx, ew, ex;
-                            if (pl->resolved_dir == PANGO_DIRECTION_RTL) {
-                                dx = pango_units_to_double(lr.x);
-                                ew = dx;
-                                ex = 0;
-                            } else {
-                                dx = pango_units_to_double(lr.x + lr.width);
-                                ew = (width + scroll_x) - dx;
-                                ex = dx;
-                            }
-                            if (ew > 0) gtk_snapshot_append_color(snapshot, &self->color_selection, &GRAPHENE_RECT_INIT((float)ex, (float)ry, (float)ew, (float)rh));
-                        }
-                    }
-                    l_idx++;
-                } while (pango_layout_iter_next_line(iter));
-                pango_layout_iter_free(iter);
-            }
-        }
+        draw_range_background(ctx, layout, line_start_off, chunk_padding, len, line_end_off,
+                              s1, s2, layout_h, centering_offset, &self->color_selection);
     }
 
     /* Text */

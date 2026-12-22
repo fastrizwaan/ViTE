@@ -80,6 +80,12 @@ struct _EditorWidget {
     /* Caches */
     GArray *line_y_offsets; /* double */
     GArray *cursors; /* EditorCursor */
+
+    /* Paste highlight: tints just-pasted text, then fades. Purely visual, never a selection. */
+    GArray *paste_flash_ranges; /* SearchMatch, or NULL when idle */
+    double paste_flash_alpha;   /* 1 = full tint, 0 = gone */
+    gint64 paste_flash_start;   /* Frame time of the first frame, 0 until then */
+    guint paste_flash_tick_id;
     
     /* Primary cursor cache */
     size_t cursor_offset;
@@ -221,6 +227,8 @@ void editor_widget_merge_cursors(EditorWidget *self);
 void editor_widget_begin_edit(EditorWidget *self);
 void editor_widget_record_carets_after(EditorWidget *self);
 void editor_widget_end_edit(EditorWidget *self);
+void editor_widget_flash_paste(EditorWidget *self, guint n_carets, size_t len);
+void editor_widget_clear_paste_flash(EditorWidget *self);
 void editor_widget_add_cursor(EditorWidget *self, size_t offset);
 
 /* Scrolling */

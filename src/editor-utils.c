@@ -1,4 +1,5 @@
 #include "editor-internal.h"
+#include <adwaita.h>
 #include "settings.h"
 #include <math.h>
 
@@ -806,6 +807,68 @@ editor_widget_end_edit(EditorWidget *self)
 {
     editor_widget_record_carets_after(self);
     document_end_undo_group(self->doc);
+}
+
+#define PASTE_FLASH_HOLD_US (300 * 1000)
+#define PASTE_FLASH_FADE_US (900 * 1000)
+
+void
+editor_widget_clear_paste_flash(EditorWidget *self)
+{
+    if (self->paste_flash_tick_id) {
+        gtk_widget_remove_tick_callback(GTK_WIDGET(self), self->paste_flash_tick_id);
+        self->paste_flash_tick_id = 0;
+    }
+    if (self->paste_flash_ranges) {
+        g_array_unref(self->paste_flash_ranges);
+        self->paste_flash_ranges = NULL;
+        gtk_widget_queue_draw(GTK_WIDGET(self));
+    }
+    self->paste_flash_alpha = 0;
+}
+
+static gboolean
+paste_flash_tick(GtkWidget *widget, GdkFrameClock *clock, gpointer user_data G_GNUC_UNUSED)
+{
+    EditorWidget *self = EDITOR_WIDGET(widget);
+    gint64 now = gdk_frame_clock_get_frame_time(clock);
+    if (self->paste_flash_start == 0) self->paste_flash_start = now;
+
+    gint64 elapsed = now - self->paste_flash_start;
+    if (elapsed >= PASTE_FLASH_HOLD_US + PASTE_FLASH_FADE_US) {
+        self->paste_flash_tick_id = 0; /* Removed by returning G_SOURCE_REMOVE */
+        editor_widget_clear_paste_flash(self);
+        return G_SOURCE_REMOVE;
+    }
+
+    /* With animations turned off the tint stays steady, then disappears */
+    if (elapsed > PASTE_FLASH_HOLD_US && adw_get_enable_animations(widget)) {
+        self->paste_flash_alpha = 1.0 - (double)(elapsed - PASTE_FLASH_HOLD_US) / PASTE_FLASH_FADE_US;
+        gtk_widget_queue_draw(widget);
+    }
+    return G_SOURCE_CONTINUE;
+}
+
+/* Highlight the `len` bytes just pasted before each of the first `n_carets` carets. Call once the edit is complete:
+ * any later edit clears the highlight. */
+void
+editor_widget_flash_paste(EditorWidget *self, guint n_carets, size_t len)
+{
+    editor_widget_clear_paste_flash(self);
+    if (len == 0 || !self->cursors) return;
+
+    self->paste_flash_ranges = g_array_sized_new(FALSE, FALSE, sizeof(SearchMatch), n_carets);
+    for (guint i = 0; i < MIN(n_carets, self->cursors->len); i++) {
+        size_t end = g_array_index(self->cursors, EditorCursor, i).cursor_offset;
+        SearchMatch range = {0};
+        range.start = end > len ? end - len : 0;
+        range.end = end;
+        g_array_append_val(self->paste_flash_ranges, range);
+    }
+    self->paste_flash_alpha = 1.0;
+    self->paste_flash_start = 0;
+    self->paste_flash_tick_id = gtk_widget_add_tick_callback(GTK_WIDGET(self), paste_flash_tick, NULL, NULL);
+    gtk_widget_queue_draw(GTK_WIDGET(self));
 }
 
 int

@@ -216,6 +216,8 @@ on_document_edit(Document *doc G_GNUC_UNUSED, size_t offset, int64_t delta_len, 
 {
     EditorWidget *self = EDITOR_WIDGET(user_data);
     
+    editor_widget_clear_paste_flash(self);
+    
     if (self->syntax_ctx) {
         syntax_context_apply_byte_edit(self->syntax_ctx, offset, delta_len);
     }
@@ -428,6 +430,7 @@ editor_widget_dispose(GObject *object)
         g_source_remove(self->idle_resize_id);
         self->idle_resize_id = 0;
     }
+    editor_widget_clear_paste_flash(self);
     if (self->cursor_blink_tick_id) {
         gtk_widget_remove_tick_callback(GTK_WIDGET(self), self->cursor_blink_tick_id);
         self->cursor_blink_tick_id = 0;
@@ -1058,6 +1061,7 @@ editor_widget_set_document(EditorWidget *self, Document *doc)
         document_add_update_callback(self->doc, on_document_update, self);
         document_add_edit_callback(self->doc, on_document_edit, self);
     }
+    editor_widget_clear_paste_flash(self);
     /* Force clear all cursors including the default one from init */
     if (self->cursors) g_array_set_size(self->cursors, 0);
     editor_widget_add_cursor(self, 0);

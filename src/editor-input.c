@@ -116,6 +116,7 @@ editor_widget_on_undo_redo_progress(double progress, gboolean finished, UndoInfo
     if (finished) {
         /* Operation complete - clear task and update UI */
         self->undo_redo_task = NULL;
+        editor_widget_clear_paste_flash(self);
         
         if (info && self->cursors && self->cursors->len > 0) {
             editor_widget_clear_cursors(self);
