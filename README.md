@@ -85,6 +85,7 @@ The menus and messages are translated, fully or partly, into more than 50 langua
 
 | Keys | What it does |
 |---|---|
+| Ctrl+O | Open a file |
 | Ctrl+T / Ctrl+W | New tab / close tab |
 | Ctrl+Shift+T | Reopen a closed tab |
 | Ctrl+S / Ctrl+Shift+S | Save / save as |

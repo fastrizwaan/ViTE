@@ -1258,6 +1258,20 @@ on_open_dialog_response(GtkFileDialog *dialog, GAsyncResult *result, gpointer us
 }
 
 static void
+show_open_dialog(ViteWindow *win)
+{
+    GtkFileDialog *dialog = gtk_file_dialog_new();
+    gtk_file_dialog_open_multiple(dialog, GTK_WINDOW(win->window), NULL, (GAsyncReadyCallback)on_open_dialog_response, win);
+    g_object_unref(dialog); /* the running operation keeps its own reference */
+}
+
+static void
+on_open_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNUC_UNUSED, gpointer user_data)
+{
+    show_open_dialog((ViteWindow *)user_data);
+}
+
+static void
 on_open_btn_clicked(GtkButton *btn, gpointer user_data G_GNUC_UNUSED)
 {
     ViteWindow *win = NULL;
@@ -1269,8 +1283,7 @@ on_open_btn_clicked(GtkButton *btn, gpointer user_data G_GNUC_UNUSED)
     /* Fallback? We shouldn't need it if triggered from UI */
     if (!win) return;
     
-    GtkFileDialog *dialog = gtk_file_dialog_new();
-    gtk_file_dialog_open_multiple(dialog, GTK_WINDOW(win->window), NULL, (GAsyncReadyCallback)on_open_dialog_response, win);
+    show_open_dialog(win);
 }
 
 static void update_window_title_for_tab(ViteTab *tab);
@@ -5634,6 +5647,7 @@ setup_window(AdwApplicationWindow *window)
     const GActionEntry win_entries[] = {
         { "new-window", on_new_window_action, NULL, NULL, NULL, { 0 } },
         { "new-tab", on_new_tab_action, NULL, NULL, NULL, { 0 } },
+        { "open", on_open_action, NULL, NULL, NULL, { 0 } },
         { "split-right", on_split_right, NULL, NULL, NULL, { 0 } },
         { "split-down", on_split_down, NULL, NULL, NULL, { 0 } },
 #ifdef HAVE_VTE
@@ -5687,6 +5701,7 @@ setup_window(AdwApplicationWindow *window)
     struct { guint key; GdkModifierType mods; const char *action; } keys[] = {
         { GDK_KEY_n, GDK_CONTROL_MASK, "win.new-window" },
         { GDK_KEY_t, GDK_CONTROL_MASK, "win.new-tab" },
+        { GDK_KEY_o, GDK_CONTROL_MASK, "win.open" },
         { GDK_KEY_s, GDK_CONTROL_MASK, "win.save" },
         { GDK_KEY_s, GDK_CONTROL_MASK | GDK_SHIFT_MASK, "win.save-as" },
         { GDK_KEY_f, GDK_CONTROL_MASK, "win.find" },
