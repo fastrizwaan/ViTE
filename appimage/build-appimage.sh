@@ -5,7 +5,7 @@
 # usage: build-appimage.sh APP_TREE OUTPUT.AppImage
 #   APP_TREE  the Flatpak's /app (flatpak-builder's build-dir/files)
 #
-# Needs: flatpak with org.gnome.Platform and org.freedesktop.Platform.GL.default
+# Needs: python3; flatpak with org.gnome.Platform and org.freedesktop.Platform.GL.default
 # installed for this architecture; curl, sha256sum. Downloads (checked by
 # sha256) go to $DL, the AppDir is made in $WORK.
 set -euo pipefail
@@ -75,6 +75,8 @@ cp -aL "$GL/lib/libEGL_mesa.so.0" "$APPDIR/lib/"
 install -Dm755 "$(readlink -f "$RTLIB/$LDSO")" "$APPDIR/lib/$LDSO"
 for lib in libEGL.so.1 libGL.so.1 libGLESv2.so.2; do cp -L "$RTLIB/$lib" "$APPDIR/lib/"; done
 
+python3 "$HERE/drop-rpath.py" "$APPDIR/lib"
+
 # Every library those need, found with the runtime's own loader
 mapfile -t objects < <(find "$APPDIR/lib" -type f \( -name '*.so*' -o -name vite.bin \) ! -name "$LDSO" ! -path '*/gconv/*')
 for object in "${objects[@]}"; do
@@ -91,6 +93,7 @@ while read -r name path; do
     case $path in "$APPDIR"/*) continue ;; esac
     [ -e "$APPDIR/lib/$name" ] || cp -L "$path" "$APPDIR/lib/$name"
 done
+python3 "$HERE/drop-rpath.py" "$APPDIR/lib"
 
 # Data: settings schemas, icons, keyboard layouts and Mesa's configuration
 mkdir -p "$APPDIR/share/glib-2.0" "$APPDIR/share/X11" "$APPDIR/share/icons" "$APPDIR/share/glvnd"
