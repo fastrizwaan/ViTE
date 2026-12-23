@@ -1,0 +1,41 @@
+#!/bin/sh
+# ViTE AppImage entry point.
+#
+# ViTE and the libraries it uses come from its Flatpak build and are started
+# with the glibc they were built for, so the AppImage doesn't depend on the
+# versions installed on the computer. Programs ViTE starts (the terminal's
+# shell, a browser) get back the environment ViTE was started with.
+
+HERE=$(dirname "$(readlink -f "$0")")
+
+VITE_HOST_VARS="SHELL XDG_DATA_DIRS GIO_MODULE_DIR GIO_LAUNCH_DESKTOP GTK_PATH GDK_DEBUG GCONV_PATH
+XKB_CONFIG_ROOT XLOCALEDIR __EGL_VENDOR_LIBRARY_DIRS LIBGL_DRIVERS_PATH GBM_BACKENDS_PATH DRIRC_CONFIGDIR
+VK_DRIVER_FILES"
+for v in $VITE_HOST_VARS; do
+    eval "if [ \"\${$v+x}\" = x ]; then export VITE_HOST_SET_$v=1 VITE_HOST_$v=\"\$$v\"; fi"
+done
+export VITE_HOST_VARS
+
+# Where ViTE finds its themes and translations
+export VITE_PREFIX="$HERE"
+export SHELL="$HERE/host-shell"
+export XDG_DATA_DIRS="$HERE/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export GIO_LAUNCH_DESKTOP="$HERE/host-exec"
+# Modules and drivers of the system are built for other library versions.
+export GIO_MODULE_DIR="$HERE/gio-modules"
+export GTK_PATH="$HERE/lib/gtk-4.0"
+export GCONV_PATH="$HERE/lib/gconv"
+export XKB_CONFIG_ROOT="$HERE/share/X11/xkb"
+export XLOCALEDIR="$HERE/share/X11/locale"
+# The desktop's own file chooser and print dialog, when it has them
+export GDK_DEBUG="${GDK_DEBUG:+$GDK_DEBUG,}portals"
+
+# Graphics: the bundled Mesa, through OpenGL. GTK draws without the graphics
+# card when Mesa has no driver for it. No Vulkan drivers are bundled.
+export __EGL_VENDOR_LIBRARY_DIRS="$HERE/share/glvnd/egl_vendor.d"
+export LIBGL_DRIVERS_PATH="$HERE/lib/dri"
+export GBM_BACKENDS_PATH="$HERE/lib/gbm"
+export DRIRC_CONFIGDIR="$HERE/share/drirc.d"
+export VK_DRIVER_FILES=/nonexistent
+
+exec "$HERE/lib/@LDSO@" --library-path "$HERE/lib" --argv0 vite "$HERE/lib/vite.bin" "$@"

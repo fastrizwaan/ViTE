@@ -1,0 +1,19 @@
+#!/bin/sh
+# Starts a program of the system with the environment ViTE was started with,
+# without the AppImage's library and data paths. Also used as
+# GIO_LAUNCH_DESKTOP, so it does what gio-launch-desktop does.
+
+for v in $VITE_HOST_VARS; do
+    if eval "[ \"\${VITE_HOST_SET_$v-}\" = 1 ]"; then
+        eval "export $v=\"\$VITE_HOST_$v\""
+    else
+        unset "$v"
+    fi
+    unset "VITE_HOST_$v" "VITE_HOST_SET_$v"
+done
+unset VITE_HOST_VARS VITE_PREFIX
+
+if [ -n "${GIO_LAUNCHED_DESKTOP_FILE+x}" ]; then
+    export GIO_LAUNCHED_DESKTOP_FILE_PID=$$
+fi
+exec "$@"

@@ -1,0 +1,4 @@
+#!/bin/sh
+# The built-in terminal starts $SHELL, which AppRun points here: runs the
+# user's own shell with their own environment.
+exec "$(dirname "$(readlink -f "$0")")/host-exec" "${VITE_HOST_SHELL:-/bin/sh}" "$@"
