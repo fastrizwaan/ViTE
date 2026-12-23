@@ -35,41 +35,51 @@ This means big edits need some free disk space. The temporary files disappear wh
 
 ## Features
 
-**Writing and editing**
-- Type in several places at once: Alt+Click, or Alt+Shift+Up/Down
-- Move lines with Alt+Up/Down
-- Drag selected text to move it, or hold Ctrl to copy it
-- Undo and redo
-- Automatic indentation, using tabs or spaces
-- Change text to lower case, UPPER CASE, Title Case or inverted case
-- Matching brackets are highlighted
+Most of these are in the main menu (☰), under **View** and **Document**, or in Preferences.
 
-**Finding things**
-- Find and replace, with case-sensitive, whole-word and regular expression options
-- Search for text that spans several lines
-- Filter: show only the lines that match, which is handy for logs
-- Go straight to a line number
-- Remembers your recent searches
+### Finding your way in a file
 
-**Your workspace**
-- Tabs that you can move to a new window, and reopen if closed by mistake
-- See two parts of your work side by side, or one above the other
-- Built-in terminal
-- Searchable list of recent files
-- Line numbers, word wrap, zoom, right margin, overview map, code folding and fullscreen
+- **Filter lines** (Ctrl+Shift+F) hides every line that doesn't match what you type. Type `error` in a huge log and only the error lines are left, still with their real line numbers. Copying from the filtered view copies only the lines you see, so it is also a quick way to pull a few lines out of a big file. Close the filter and everything is back.
+- **Find and replace** (Ctrl+F, Ctrl+H) can match upper and lower case, whole words only, or patterns (regular expressions). It can also look for text that spans several lines. Your earlier searches are remembered.
+- **Go to line** (Ctrl+G) takes you straight to a line, for example when an error message says "line 482".
+- **Overview map** shows a tiny picture of the file along the side. Drag or click it to move around, and spot long blocks or gaps at a glance.
+- **Code folding** lets you tuck away the parts you aren't working on: point at the line numbers and click the small arrow beside a block. Good for seeing the outline of a long program or settings file. It is off until you turn it on, and needs a file type that ViTE recognizes.
 
-**Looks**
-- Light and dark, with more than 500 themes included
-- Add your own VS Code themes by putting them in `~/.local/share/vite/themes/`
-- Colored code for C, C++, Python, Shell, JavaScript, TypeScript, Rust, JSON, YAML, HTML, XML, Markdown and `.desktop` files. This is turned off for files over 1 MB or 20,000 lines, to keep them fast.
-- Translated, fully or partly, into more than 50 languages
+### Seeing more at once
 
-**Looking after your files**
-- Recognizes text from other systems and languages (UTF-8, UTF-16, Windows, Chinese, Japanese, Korean, Cyrillic and many more) and saves it back the same way
-- Keeps Windows, Linux and old Mac line endings as they were, or converts them if you ask
-- Warns you before saving if some characters would be lost
-- Tells you when another program has changed the file, and offers to reload it
-- Printing
+- **Split view** (Split Right, Split Down) shows the same file twice, each half scrolling on its own. Read the top of a file while you write at the bottom, and edits appear in both halves at once. Each half can also have its own filter: keep only the errors in one, and the full log around them in the other.
+- **Built-in terminal** (Ctrl+`) opens below your text, already in the folder of the file you are editing. Run your script or a command without leaving the window.
+- **Tabs** keep many files in one window. Drag them into order, move one to a new window for a second screen, or bring back the one you just closed with Ctrl+Shift+T.
+- **Recent files** are listed next to the Open button, with a search box. You can also drop files onto the window to open them.
+
+### Reading comfortably
+
+- **Word wrap** fits long lines to the window, so you never scroll sideways to read a paragraph. Turn it off to keep tables and logs lined up.
+- **Zoom** (Ctrl+Plus, Ctrl+Minus) and your choice of font
+- **Fullscreen** (F11) for writing without distractions
+- **Line numbers, current line highlight and matching bracket highlight** help you keep your place
+- **Right margin** draws a line at the width you choose, to keep your lines from getting too long
+- **More than 500 themes**, light and dark. Add your own VS Code themes by putting them in `~/.local/share/vite/themes/`.
+- **Colored code** for C, C++, Python, Shell, JavaScript, TypeScript, Rust, JSON, YAML, HTML, XML, Markdown and `.desktop` files. If ViTE guesses wrong, choose the file type yourself. To stay fast, files over 1 MB or 20,000 lines open as plain text.
+
+### Writing and editing
+
+- **Several cursors** let you type in many places at once. Alt+Click where you want them, or press Alt+Shift+Up/Down to add one above or below. Handy for changing the same thing on ten lines.
+- **Move lines** up or down with Alt+Up/Down, to reorder a list without cut and paste. Alt+Left/Right moves the selected text or the word at the cursor.
+- **Drag and drop** selected text to move it, or hold Ctrl to copy it
+- **Change case** of the selected text to lower case, UPPER CASE, Title Case or inverted (right-click menu)
+- **Automatic indentation** starts a new line where the last one started, using tabs or spaces
+- **Undo and redo**, even after replacing text throughout a big file
+
+### Looking after your files
+
+- **Text from anywhere.** ViTE recognizes files from other systems and languages (UTF-8, UTF-16, Windows, Chinese, Japanese, Korean, Cyrillic and many more) and saves them back the same way. To convert a file, pick another encoding from the status bar or the Document menu and save.
+- **Line endings** for Windows, Linux and old Mac files stay as they were, or can be converted. Useful when a script from Windows won't run on Linux.
+- **A warning before anything is lost**, if some characters can't be saved in the encoding you chose
+- **Outside changes noticed.** If another program changes your open file, ViTE offers to reload it. F5 reloads it any time.
+- **Printing** (Ctrl+P) with the file name and page numbers on each page, and line numbers if you have them turned on
+
+The menus and messages are translated, fully or partly, into more than 50 languages.
 
 ## Handy shortcuts
 
@@ -82,6 +92,9 @@ This means big edits need some free disk space. The temporary files disappear wh
 | Ctrl+Shift+F | Show only matching lines |
 | Ctrl+G | Go to line |
 | Ctrl+Z / Ctrl+Shift+Z | Undo / redo |
+| Ctrl+Plus / Ctrl+Minus / Ctrl+0 | Zoom in / out / back to normal |
+| F5 | Reload the file |
+| F11 | Fullscreen |
 | Ctrl+` | Show or hide the terminal |
 | Ctrl+? | Show the shortcuts window |
 
