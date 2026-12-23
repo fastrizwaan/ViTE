@@ -1,0 +1,72 @@
+version: 1
+name: Default Light (YAML)
+is_dark: false
+ 
+ui:
+  editor_bg: "#ffffff"
+  editor_fg: "#2e2e32"
+  gutter_bg: "#ffffff"
+  gutter_fg: "#909095"
+  gutter_active_fg: "#2e2e32"
+  line_highlight: "#00000006"
+  selection: "#add6ff"
+  cursor_color: "#1c1c1f"
+  find_match: "#ffe066"
+  find_match_highlight: "#ffe06680"
+
+  window_bg: "#fafafb"
+  window_fg: "#2e2e32"
+  popover_bg: "#ffffff"
+  popover_fg: "#2e2e32"
+  dialog_bg: "#fafafb"
+  dialog_fg: "#2e2e32"
+  card_bg: "#ffffff"
+  card_fg: "#2e2e32"
+
+  border_color: "#e1e1e3"
+  hover_bg: "#00000008"
+  dim_fg: "#707075"
+  accent_bg: "#3584e4"
+
+  entry_bg: "#ebebeb"
+  entry_fg: "#2e2e32"
+  entry_border: "#e1e1e3"
+  entry_active_bg: "#ffffff"
+  entry_active_fg: "#2e2e32"
+  entry_active_border: "#3584e4"
+
+  tab_active_bg: "#ffffff"
+  tab_active_fg: "#2e2e32"
+  tab_inactive_bg: "#e1e1e3"
+  tab_inactive_fg: "#707075"
+  tab_border: "#d1d1d3"
+
+  titlebar_bg: "#f6f6f6"
+  titlebar_fg: "#d2d2d4"
+  statusbar_bg: "#f6f6f6"
+  statusbar_fg: "#707075"
+
+  scrollbar_bg: "#d2d2d4"
+  scrollbar_hover: "#b5b5b7"
+  scrollbar_active: "#909090"
+
+syntax:
+  common:
+    keyword: "#025091 bold"             # COLOR_KEYWORD
+    constant.character.escape: "#800080" # COLOR_BUILTIN
+    string: "#008000"                    # COLOR_STRING
+    comment: "#707075 italic"            # COLOR_COMMENT
+    constant.numeric: "#b15f00"          # COLOR_NUMBER
+    entity.name.function: "#800080"      # COLOR_FUNCTION
+    entity.name.type: "#025091 bold"     # COLOR_TYPE
+    variable: "#2e2e32"                  # COLOR_VARIABLE
+    variable.other.member: "#2e2e32"     # COLOR_MEMBER
+    keyword.operator: "#025091"          # COLOR_OPERATOR
+    punctuation: "#2e2e32"               # COLOR_PUNCTUATION
+    constant: "#b15f00"                  # COLOR_CONSTANT
+    entity.name.tag: "#025091"           # COLOR_TAG
+    entity.other.attribute-name: "#b15f00" # COLOR_ATTRIBUTE
+    variable.parameter: "#2e2e32"        # COLOR_PARAM
+    variable.other.property: "#2e2e32"   # COLOR_PROPERTY
+    meta.preprocessor: "#025091"         # COLOR_PREPROC
+    keyword.operator.logical: "#025091"  # COLOR_LOGICAL

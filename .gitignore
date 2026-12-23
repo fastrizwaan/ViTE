@@ -16,7 +16,6 @@ core.dmp
 *.bak
 test*
 check_pango*
-vscode-themes/
 gedit
 flatpak/.flatpak-builder
 flatpak/repo
