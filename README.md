@@ -2,7 +2,9 @@
 
 **ViTE** (Virtual Text Editor) is a text editor for the Linux desktop that stays quick and light, even with files far too big for most editors. Use it for everyday notes and code, or to open a 10 GB log file on an ordinary laptop.
 
-Version **0.2**
+Version **0.2** · [Download](https://github.com/fastrizwaan/ViTE/releases/latest)
+
+![ViTE with a Python file open and the overview map on the right](screenshots/editor.png)
 
 ## How fast is it?
 
@@ -39,6 +41,8 @@ Most of these are in the main menu (☰), under **View** and **Document**, or in
 
 ### Finding your way in a file
 
+![Only the error lines of a big log file, each with its real line number](screenshots/filter.png)
+
 - **Filter lines** (Ctrl+Shift+F) hides every line that doesn't match what you type. Type `error` in a huge log and only the error lines are left, still with their real line numbers. Copying from the filtered view copies only the lines you see, so it is also a quick way to pull a few lines out of a big file. Close the filter and everything is back.
 - **Find and replace** (Ctrl+F, Ctrl+H) can match upper and lower case, whole words only, or patterns (regular expressions). It can also look for text that spans several lines. Your earlier searches are remembered.
 - **Go to line** (Ctrl+G) takes you straight to a line, for example when an error message says "line 482".
@@ -47,12 +51,16 @@ Most of these are in the main menu (☰), under **View** and **Document**, or in
 
 ### Seeing more at once
 
+![Two parts of the same file side by side, with the terminal below](screenshots/split.png)
+
 - **Split view** (Split Right, Split Down) shows the same file twice, each half scrolling on its own. Read the top of a file while you write at the bottom, and edits appear in both halves at once. Each half can also have its own filter: keep only the errors in one, and the full log around them in the other.
 - **Built-in terminal** (Ctrl+`) opens below your text, already in the folder of the file you are editing. Run your script or a command without leaving the window.
 - **Tabs** keep many files in one window. Drag them into order, move one to a new window for a second screen, or bring back the one you just closed with Ctrl+Shift+T.
 - **Recent files** are listed next to the Open button, with a search box. You can also drop files onto the window to open them.
 
 ### Reading comfortably
+
+![Find and replace in a dark theme](screenshots/dark.png)
 
 - **Word wrap** fits long lines to the window, so you never scroll sideways to read a paragraph. Turn it off to keep tables and logs lined up.
 - **Zoom** (Ctrl+Plus, Ctrl+Minus) and your choice of font
@@ -101,6 +109,25 @@ The menus and messages are translated, fully or partly, into more than 50 langua
 
 ## Installing
 
+Get ViTE from the [download page](https://github.com/fastrizwaan/ViTE/releases/latest). Most computers need the **x86_64** file; **aarch64** is for ARM.
+
+**AppImage** (nothing to install): allow the file to run, then open it.
+
+```sh
+chmod +x ViTE-*.AppImage
+./ViTE-*.AppImage
+```
+
+**Flatpak** (adds ViTE to your app menu):
+
+```sh
+flatpak install --user ./ViTE-*.flatpak
+```
+
+The Flatpak is kept apart from the rest of your system. It opens and saves files anywhere through the file chooser, but its terminal only sees your Documents folder and the few programs that come with the Flatpak. For a terminal with all your own programs, use the AppImage.
+
+### Building it yourself
+
 **As a Flatpak** (needs `flatpak-builder`):
 
 ```sh
@@ -134,6 +161,8 @@ The last two need Meson, Ninja, a C compiler and the development packages for `g
 - Pasting and moving the cursor work better in very large files
 - Editing in several places at once works properly with Enter, Tab, paste and undo
 - Many more themes, with more readable colors
+- Ready-made downloads: an AppImage and a Flatpak
+- The terminal is back in the Flatpak, which now asks for fewer permissions
 - Many crash fixes
 
 ## License
