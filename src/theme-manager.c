@@ -9,7 +9,8 @@
 #include "editor-widget.h"
 
 /* --- Static State --- */
-static GPtrArray *all_themes = NULL;  /* ViteTheme* */
+static GPtrArray *all_themes = NULL;  /* ViteTheme*; complete only if all_themes_loaded */
+static gboolean all_themes_loaded = FALSE;
 static ViteTheme *current_theme = NULL;
 static ViteTheme *override_theme = NULL; /* replaces current_theme while printing */
 static GtkCssProvider *current_css_provider = NULL;
@@ -1329,11 +1330,19 @@ compare_filenames(gconstpointer a, gconstpointer b)
     return strcmp(*(const char * const *)a, *(const char * const *)b);
 }
 
-/* Themes whose name is taken already are skipped.
+static ViteTheme *
+load_theme_file(const char *path)
+{
+    if (g_str_has_suffix(path, ".json")) return load_theme_from_json(path);
+    if (g_str_has_suffix(path, ".yaml") || g_str_has_suffix(path, ".yml")) return load_theme_from_yaml(path);
+    return NULL;
+}
+
+/* Appends the theme files below dir_path to files.
  * scanned holds the real paths of all directories read so far: the same one can be
  * found in several ways, and symlinks could form a loop. */
 static void
-scan_theme_directory(const char *dir_path, GHashTable *scanned)
+collect_theme_files(const char *dir_path, GHashTable *scanned, GPtrArray *files)
 {
     char *real_path = realpath(dir_path, NULL);
     if (!real_path) return;
@@ -1356,23 +1365,81 @@ scan_theme_directory(const char *dir_path, GHashTable *scanned)
     for (guint i = 0; i < filenames->len; i++) {
         const char *filename = g_ptr_array_index(filenames, i);
         char *full_path = g_build_filename(dir_path, filename, NULL);
-        ViteTheme *theme = NULL;
 
         if (g_file_test(full_path, G_FILE_TEST_IS_DIR)) {
-            scan_theme_directory(full_path, scanned);
-        } else if (g_str_has_suffix(filename, ".json")) {
-            theme = load_theme_from_json(full_path);
-        } else if (g_str_has_suffix(filename, ".yaml") || g_str_has_suffix(filename, ".yml")) {
-            theme = load_theme_from_yaml(full_path);
-        }
-
-        if (theme) {
-            if (find_theme(theme->name)) theme_free(theme);
-            else g_ptr_array_add(all_themes, theme);
+            collect_theme_files(full_path, scanned, files);
+        } else if (g_str_has_suffix(filename, ".json") || g_str_has_suffix(filename, ".yaml") ||
+                   g_str_has_suffix(filename, ".yml")) {
+            g_ptr_array_add(files, g_steal_pointer(&full_path));
         }
         g_free(full_path);
     }
     g_ptr_array_unref(filenames);
+}
+
+typedef struct {
+    const char *path;
+    ViteTheme *theme;
+} ThemeLoadJob;
+
+static void
+theme_load_worker(gpointer data, gpointer user_data G_GNUC_UNUSED)
+{
+    ThemeLoadJob *job = data;
+    job->theme = load_theme_file(job->path);
+}
+
+/* Loads the files on all CPU cores (the parsers share no state), then adds the themes in
+ * the order of the files. Themes whose name is taken already are skipped. */
+static void
+load_theme_files(GPtrArray *files)
+{
+    if (files->len == 0) return;
+
+    ThemeLoadJob *jobs = g_new0(ThemeLoadJob, files->len);
+    GThreadPool *pool = files->len > 1
+        ? g_thread_pool_new(theme_load_worker, NULL, (int)g_get_num_processors(), FALSE, NULL) : NULL;
+    for (guint i = 0; i < files->len; i++) {
+        jobs[i].path = g_ptr_array_index(files, i);
+        if (pool) g_thread_pool_push(pool, &jobs[i], NULL);
+        else theme_load_worker(&jobs[i], NULL);
+    }
+    if (pool) g_thread_pool_free(pool, FALSE, TRUE); /* waits for all jobs */
+
+    for (guint i = 0; i < files->len; i++) {
+        ViteTheme *theme = jobs[i].theme;
+        if (!theme) continue;
+        if (find_theme(theme->name)) theme_free(theme);
+        else g_ptr_array_add(all_themes, theme);
+    }
+    g_free(jobs);
+}
+
+/* Theme directories. The first theme with a name wins, so users can replace a theme by
+ * one of their own: their directory is always the first. */
+static GPtrArray *
+get_theme_directories(void)
+{
+    GPtrArray *dirs = g_ptr_array_new_with_free_func(g_free);
+
+    /* 1. User themes: ~/.local/share/vite/themes/ */
+    g_ptr_array_add(dirs, g_build_filename(g_get_user_data_dir(), "vite", "themes", NULL));
+
+    /* 2. Current directory (for development) */
+    g_ptr_array_add(dirs, g_strdup("vscode-themes"));
+
+    /* 3. Relative to the executable */
+    char *exe_path = g_file_read_link("/proc/self/exe", NULL);
+    if (exe_path) {
+        char *bin_dir = g_path_get_dirname(exe_path);
+        /* Development: ../vscode-themes/ relative to binary */
+        g_ptr_array_add(dirs, g_build_filename(bin_dir, "..", "vscode-themes", NULL));
+        /* Installed location: $prefix/share/vite/themes/ */
+        g_ptr_array_add(dirs, g_build_filename(bin_dir, "..", "share", "vite", "themes", NULL));
+        g_free(bin_dir);
+        g_free(exe_path);
+    }
+    return dirs;
 }
 
 /* Helper: shift a color channel towards dark or light for chrome surfaces */
@@ -1813,6 +1880,61 @@ theme_compare(const void *a, const void *b)
     return result ? result : strcmp(theme_a->name, theme_b->name);
 }
 
+/* Parsing hundreds of themes takes most of the startup time, so it is put off until the
+ * list of themes is needed. Themes loaded before keep their address. */
+static void
+ensure_all_themes_loaded(void)
+{
+    if (!all_themes || all_themes_loaded) return;
+    all_themes_loaded = TRUE;
+
+    GPtrArray *dirs = get_theme_directories();
+    GPtrArray *files = g_ptr_array_new_with_free_func(g_free);
+    GHashTable *scanned = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    for (guint i = 0; i < dirs->len; i++) {
+        collect_theme_files(g_ptr_array_index(dirs, i), scanned, files);
+    }
+    load_theme_files(files);
+    g_hash_table_unref(scanned);
+    g_ptr_array_unref(files);
+    g_ptr_array_unref(dirs);
+
+    /* Print a warning ONLY if no external themes were loaded (we check for 3 built-ins) */
+    if (all_themes->len <= 3) {
+        g_warning("No external theme files found; using only built-in themes");
+    }
+
+    /* Sort themes: built-ins first, then alphabetical */
+    g_ptr_array_sort(all_themes, (GCompareFunc)theme_compare);
+}
+
+/* Loads just the selected theme. file is its path inside a theme directory, see
+ * theme_manager_save_selection. If this fails, apply_theme searches all themes. */
+static void
+load_selected_theme(const char *name, const char *file)
+{
+    if (find_theme(name)) return; /* built-in */
+
+    GPtrArray *dirs = get_theme_directories();
+
+    /* Themes of the user take precedence, whatever their file is called */
+    GPtrArray *files = g_ptr_array_new_with_free_func(g_free);
+    GHashTable *scanned = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    collect_theme_files(g_ptr_array_index(dirs, 0), scanned, files);
+    load_theme_files(files);
+    g_hash_table_unref(scanned);
+    g_ptr_array_unref(files);
+
+    for (guint i = 1; file && i < dirs->len && !find_theme(name); i++) {
+        char *path = g_build_filename(g_ptr_array_index(dirs, i), file, NULL);
+        ViteTheme *theme = g_file_test(path, G_FILE_TEST_IS_REGULAR) ? load_theme_file(path) : NULL;
+        if (theme && g_strcmp0(theme->name, name) == 0) g_ptr_array_add(all_themes, theme);
+        else theme_free(theme);
+        g_free(path);
+    }
+    g_ptr_array_unref(dirs);
+}
+
 void
 theme_manager_init(void)
 {
@@ -1842,58 +1964,23 @@ theme_manager_init(void)
     resolve_syntax_colors(fallback_light, NULL);
     g_ptr_array_add(all_themes, fallback_light);
 
-    /* Scan multiple directories for themes. The first theme with a name wins,
-     * so users can replace a theme by one of their own. */
-    GHashTable *scanned = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-
-    /* 1. User themes: ~/.local/share/vite/themes/ */
-    char *user_themes = g_build_filename(g_get_user_data_dir(), "vite", "themes", NULL);
-    scan_theme_directory(user_themes, scanned);
-    g_free(user_themes);
-
-    /* 2. Current directory (for development) */
-    scan_theme_directory("vscode-themes", scanned);
-
-    /* 3. Relative to the executable */
-    char *exe_path = g_file_read_link("/proc/self/exe", NULL);
-    if (exe_path) {
-        char *bin_dir = g_path_get_dirname(exe_path);
-
-        /* Development: ../vscode-themes/ relative to binary */
-        char *dev_themes = g_build_filename(bin_dir, "..", "vscode-themes", NULL);
-        scan_theme_directory(dev_themes, scanned);
-        g_free(dev_themes);
-
-        /* Installed location: $prefix/share/vite/themes/ */
-        char *installed = g_build_filename(bin_dir, "..", "share", "vite", "themes", NULL);
-        scan_theme_directory(installed, scanned);
-        g_free(installed);
-
-        g_free(bin_dir);
-        g_free(exe_path);
-    }
-    g_hash_table_unref(scanned);
-
-    /* Print a warning ONLY if no external themes were loaded (we check for 3 built-ins) */
-    if (all_themes->len <= 3) {
-        g_warning("No external theme files found; using only built-in themes");
-    }
-
-    /* Sort themes: built-ins first, then alphabetical */
-    g_ptr_array_sort(all_themes, (GCompareFunc)theme_compare);
-
     AdwStyleManager *style_mgr = adw_style_manager_get_default();
 
     /* Apply saved theme or default */
-    char *saved = theme_manager_load_selection();
+    char *file = NULL;
+    char *saved = theme_manager_load_selection(&file);
     if (saved) {
+        load_selected_theme(saved, file);
         theme_manager_apply_theme(saved);
-        g_free(saved);
+        /* Settings of older versions have no file: add it, so that the next start is fast */
+        if (!file && current_theme->file_path && g_strcmp0(current_theme->name, saved) == 0) {
+            theme_manager_save_selection(saved);
+        }
     } else {
-        /* Default to Auto (the first item we added) */
-        ViteTheme *first = g_ptr_array_index(all_themes, 0);
-        theme_manager_apply_theme(first->name);
+        theme_manager_apply_theme("Default");
     }
+    g_free(saved);
+    g_free(file);
     
     /* Auto-sync with system theme if using built-ins */
     g_signal_connect(style_mgr, "notify::dark", G_CALLBACK(on_system_theme_changed), NULL);
@@ -1917,6 +2004,7 @@ theme_manager_cleanup(void)
     if (all_themes) {
         g_ptr_array_unref(all_themes);
         all_themes = NULL;
+        all_themes_loaded = FALSE;
     }
 
     if (theme_changed_listeners) {
@@ -1931,12 +2019,14 @@ theme_manager_cleanup(void)
 int
 theme_manager_get_count(void)
 {
+    ensure_all_themes_loaded();
     return all_themes ? (int)all_themes->len : 0;
 }
 
 const char *
 theme_manager_get_name(int index)
 {
+    ensure_all_themes_loaded();
     if (!all_themes || index < 0 || (guint)index >= all_themes->len) return NULL;
     ViteTheme *t = g_ptr_array_index(all_themes, index);
     return t->name;
@@ -1948,6 +2038,10 @@ theme_manager_apply_theme(const char *theme_name)
     if (!all_themes || !theme_name) return;
 
     ViteTheme *target = find_theme(theme_name);
+    if (!target) {
+        ensure_all_themes_loaded();
+        target = find_theme(theme_name);
+    }
 
     if (!target) {
         g_warning("Theme '%s' not found, falling back to 'Default'", theme_name);
@@ -2059,6 +2153,26 @@ theme_manager_remove_changed_callback(gulong callback_id)
 
 /* --- Persistence --- */
 
+/* Path of a theme's file inside its theme directory, or NULL for built-in themes.
+ * Relative, so that it stays valid if ViTE is installed elsewhere. */
+static char *
+get_relative_theme_file(const ViteTheme *theme)
+{
+    if (!theme || !theme->file_path) return NULL;
+
+    char *result = NULL;
+    GPtrArray *dirs = get_theme_directories();
+    for (guint i = 0; i < dirs->len && !result; i++) {
+        const char *dir = g_ptr_array_index(dirs, i);
+        size_t len = strlen(dir);
+        if (strncmp(theme->file_path, dir, len) == 0 && theme->file_path[len] == '/') {
+            result = g_strdup(theme->file_path + len + 1);
+        }
+    }
+    g_ptr_array_unref(dirs);
+    return result;
+}
+
 static char *
 get_config_path(void)
 {
@@ -2077,6 +2191,9 @@ theme_manager_save_selection(const char *theme_name)
     char *path = get_config_path();
     GKeyFile *kf = g_key_file_new();
     g_key_file_set_string(kf, "Theme", "name", theme_name);
+    char *file = all_themes ? get_relative_theme_file(find_theme(theme_name)) : NULL;
+    if (file) g_key_file_set_string(kf, "Theme", "file", file);
+    g_free(file);
 
     GError *error = NULL;
     if (!g_key_file_save_to_file(kf, path, &error)) {
@@ -2089,7 +2206,7 @@ theme_manager_save_selection(const char *theme_name)
 }
 
 char *
-theme_manager_load_selection(void)
+theme_manager_load_selection(char **file)
 {
     char *path = get_config_path();
     GKeyFile *kf = g_key_file_new();
@@ -2097,6 +2214,7 @@ theme_manager_load_selection(void)
 
     if (g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, NULL)) {
         result = g_key_file_get_string(kf, "Theme", "name", NULL);
+        if (file) *file = g_key_file_get_string(kf, "Theme", "file", NULL);
     }
 
     g_key_file_free(kf);

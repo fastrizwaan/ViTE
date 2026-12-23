@@ -123,7 +123,8 @@ typedef struct {
     char *file_path;
 } ViteTheme;
 
-/* Initialize the theme manager, load all themes from disk */
+/* Initialize the theme manager and apply the selected theme. The other themes are loaded
+ * when the list of themes is first asked for. */
 void theme_manager_init(void);
 
 /* Cleanup */
@@ -156,6 +157,7 @@ void theme_manager_remove_changed_callback(gulong callback_id);
 
 /* Persist / load selection */
 void theme_manager_save_selection(const char *theme_name);
-char *theme_manager_load_selection(void);
+/* file: set to the path inside a theme directory, or NULL if there is none */
+char *theme_manager_load_selection(char **file);
 
 #endif
