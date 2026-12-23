@@ -98,6 +98,8 @@ jobs:
           WORK=$PWD/appimage-work bash appimage/build-appimage.sh build-dir/files \
               "out/ViTE-$VER-${{ matrix.arch }}.AppImage"
           ls -l out
+          # Does it start? Every symbol is looked up; --help needs no display.
+          LD_BIND_NOW=1 "out/ViTE-$VER-${{ matrix.arch }}.AppImage" --appimage-extract-and-run --help
 
       - uses: actions/upload-artifact@v4
         with:

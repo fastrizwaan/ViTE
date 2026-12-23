@@ -78,9 +78,14 @@ for lib in libEGL.so.1 libGL.so.1 libGLESv2.so.2; do cp -L "$RTLIB/$lib" "$APPDI
 # Every library those need, found with the runtime's own loader
 mapfile -t objects < <(find "$APPDIR/lib" -type f \( -name '*.so*' -o -name vite.bin \) ! -name "$LDSO" ! -path '*/gconv/*')
 for object in "${objects[@]}"; do
-    "$RTLIB/$LDSO" --library-path "$APP_TREE/lib:$GL/lib:$RTLIB:$RT/lib" --list "$object"
+    "$RTLIB/$LDSO" --inhibit-cache --library-path "$APP_TREE/lib:$GL/lib:$RTLIB:$RT/lib" --list "$object"
 done > "$WORK/libs.txt"
 if grep 'not found' "$WORK/libs.txt"; then echo "Libraries are missing" >&2; exit 1; fi
+# A library of the computer that builds this would not match the others.
+if sed -n 's/^.* => \(\/[^ ]*\) (.*/\1/p' "$WORK/libs.txt" | sort -u |
+    grep -vF -e "$APPDIR/" -e "$APP_TREE/" -e "$RT/" -e "$GL/"; then
+    echo "These libraries are not from the runtime" >&2; exit 1
+fi
 sed -n 's/^[[:space:]]*\([^ /]*\) => \(\/[^ ]*\) (.*/\1 \2/p' "$WORK/libs.txt" | sort -u |
 while read -r name path; do
     case $path in "$APPDIR"/*) continue ;; esac
