@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.fastrizwaan.ViTE</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name translate="no">ViTE</name>
+  <summary>Edit text files of any size</summary>
+  <developer id="io.github.fastrizwaan">
+    <name translate="no">Mohammed Asif Ali Rizvan</name>
+  </developer>
+  <launchable type="desktop-id">io.github.fastrizwaan.ViTE.desktop</launchable>
+  <translation type="gettext">vite</translation>
+
+  <description>
+    <p>ViTE (Virtual Text Editor) is a text editor that stays quick and light, even with files far too big for most editors. Use it for everyday notes and code, or to open a log file of several gigabytes on an ordinary laptop.</p>
+    <p>It leaves the file on disk and only prepares the part you are looking at, so opening a huge file takes little memory and scrolling stays smooth.</p>
+    <ul>
+      <li>Filter lines: show only the lines that match, with their real line numbers</li>
+      <li>Find and replace with whole words, regular expressions and text that spans lines</li>
+      <li>Split view: two parts of the same file, each with its own filter</li>
+      <li>Code folding, overview map, tabs and a built-in terminal</li>
+      <li>Several cursors, moving lines, and drag and drop of text</li>
+      <li>Reads and saves many text encodings and line endings, and can convert between them</li>
+      <li>More than 500 light and dark themes, and you can add your own VS Code themes</li>
+      <li>Colored code for C, C++, Python, Shell, JavaScript, TypeScript, Rust, JSON, YAML, HTML, XML and Markdown</li>
+    </ul>
+  </description>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/fastrizwaan/ViTE/main/screenshots/editor.png</image>
+      <caption>Colored code with the overview map</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/fastrizwaan/ViTE/main/screenshots/filter.png</image>
+      <caption>Only the lines that contain an error, out of a big log file</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/fastrizwaan/ViTE/main/screenshots/split.png</image>
+      <caption>Two parts of one file, with the terminal below</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/fastrizwaan/ViTE/main/screenshots/dark.png</image>
+      <caption>Find and replace in one of the dark themes</caption>
+    </screenshot>
+  </screenshots>
+
+  <url type="homepage">https://github.com/fastrizwaan/ViTE</url>
+  <url type="bugtracker">https://github.com/fastrizwaan/ViTE/issues</url>
+  <url type="vcs-browser">https://github.com/fastrizwaan/ViTE</url>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#ffffff</color>
+    <color type="primary" scheme_preference="dark">#241f31</color>
+  </branding>
+
+  <categories>
+    <category>Utility</category>
+    <category>TextEditor</category>
+    <category>Development</category>
+  </categories>
+
+  <provides>
+    <binary>vite</binary>
+  </provides>
+
+  <content_rating type="oars-1.1"/>
+
+  <requires>
+    <display_length compare="ge">360</display_length>
+    <internet>offline-only</internet>
+  </requires>
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+
+  <releases>
+    <release version="0.2" date="2026-12-23">
+      <url type="details">https://github.com/fastrizwaan/ViTE/releases/tag/v0.2</url>
+      <description>
+        <ul>
+          <li>Starts about four times faster</li>
+          <li>Ctrl+O opens a file</li>
+          <li>Undo no longer corrupts the document when the disk is full or after Replace All</li>
+          <li>If a save fails while you are closing, the window stays open</li>
+          <li>Lower memory use: temporary files no longer live in /tmp, and undo and redo no longer leak file handles</li>
+          <li>Mouse-wheel scrolling moves through wrapped lines instead of skipping them</li>
+          <li>Paste and cursor-movement fixes for very large files and lines</li>
+          <li>Editing with several cursors works with Enter, Tab, paste and undo</li>
+          <li>Many more themes, with more readable colors</li>
+          <li>Ready-made downloads: an AppImage and a Flatpak, for x86_64 and ARM</li>
+          <li>The status bar shows the right line and column when you open a file or switch tabs</li>
+          <li>The terminal is back in the Flatpak, which now asks for fewer permissions</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.1" date="2026-02-09"/>
+  </releases>
+</component>

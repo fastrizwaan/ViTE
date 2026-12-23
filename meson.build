@@ -129,7 +129,7 @@ install_data(
 
 # Install AppData/AppStream metadata
 install_data(
-  'data/io.github.fastrizwaan.ViTE.xml',
+  'data/io.github.fastrizwaan.ViTE.metainfo.xml',
   install_dir: join_paths(get_option('datadir'), 'metainfo')
 )
 

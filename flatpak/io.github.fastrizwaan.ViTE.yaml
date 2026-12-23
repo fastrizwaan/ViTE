@@ -3,73 +3,94 @@ runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
 command: vite
+# All translations in one package: the release tarball is made from this build.
+separate-locales: false
+build-options:
+  no-debuginfo: true
+  strip: true
 finish-args:
-  - --device=dri
   - --share=ipc
-  - --socket=fallback-x11
   - --socket=wayland
-  - --talk-name=org.freedesktop.FileManager1
-  - --talk-name=org.gtk.vfs
-  - --talk-name=org.gtk.vfs.*
-  - --filesystem=xdg-run/gvfs
-  - --filesystem=xdg-run/gvfsd
+  - --socket=fallback-x11
+  - --device=dri
+  # Untitled tabs are saved here. Files anywhere else are opened and saved
+  # through the file chooser, which needs no permission.
   - --filesystem=xdg-documents
-  - --share=network
 cleanup:
   - /include
   - /lib/pkgconfig
-  - /man
+  - /lib/cmake
+  - /share/pkgconfig
   - /share/doc
   - /share/gtk-doc
   - /share/man
-  - /share/pkgconfig
   - '*.la'
   - '*.a'
 modules:
+  # Recognizes text encodings
   - name: uchardet
     buildsystem: cmake-ninja
     config-opts:
-      - "-DCMAKE_BUILD_TYPE=Release"
-      - "-DBUILD_STATIC=0"
-      - "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_STATIC=0
+      - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
     cleanup:
-      - "/bin"
-      - "/share/man"
+      - /bin
     sources:
       - type: archive
         url: https://www.freedesktop.org/software/uchardet/releases/uchardet-0.0.8.tar.xz
         sha256: e97a60cfc00a1c147a674b097bb1422abd9fa78a2d9ce3f3fdcc2e78a34ac5f0
 
-  - name: fast_float
-    buildsystem: cmake-ninja
+  # The built-in terminal: VTE is not part of the GNOME runtime
+  - name: vte
+    buildsystem: meson
     config-opts:
-      - -DBUILD_SHARED_LIBS=ON
-      - -DFASTFLOAT_TEST=OFF
+      - -Dbuildtype=release
+      - -Dgtk3=false
+      - -Dgtk4=true
+      - -Dgir=false
+      - -Dvapi=false
+      - -Ddocs=false
+      - -D_systemd=false
     cleanup:
-      - /lib/cmake
+      - /bin
+      - /etc
+      - /libexec
+      - /share/applications
+      - /share/icons
+      - /share/xdg-terminals
+      - /share/glade
     sources:
       - type: git
-        url: https://github.com/fastfloat/fast_float.git
-        # SHA256 for verification (Optional but recommended)
-        tag: v8.2.3
-        
-  - name: simdutf
-    buildsystem: cmake-ninja
-    config-opts:
-      - -DBUILD_SHARED_LIBS=ON
-      - -DSIMDUTF_BENCHMARKS=OFF
-      - -DSIMDUTF_TESTS=OFF
-      - -DSIMDUTF_TOOLS=OFF
-    cleanup:
-      - /lib/cmake
-    sources:
-      - type: git
-        url: https://github.com/simdutf/simdutf.git
-        # SHA256 for verification (Optional but recommended)
-        tag: v8.0.0
-        
+        url: https://gitlab.gnome.org/GNOME/vte.git
+        tag: 0.84.3
+        commit: 3a9f99743bfdfad2f6c2f2084aaf5ffb9388fbbd
+    modules:
+      - name: fast_float
+        buildsystem: cmake-ninja
+        config-opts:
+          - -DFASTFLOAT_TEST=OFF
+        cleanup:
+          - '*'
+        sources:
+          - type: git
+            url: https://github.com/fastfloat/fast_float.git
+            tag: v8.2.3
+            commit: 01ce95dfe46abccf3264fbccf9f5139ea9016cd2
+      - name: simdutf
+        buildsystem: cmake-ninja
+        config-opts:
+          - -DCMAKE_BUILD_TYPE=Release
+          - -DBUILD_SHARED_LIBS=ON
+          - -DSIMDUTF_BENCHMARKS=OFF
+          - -DSIMDUTF_TESTS=OFF
+          - -DSIMDUTF_TOOLS=OFF
+        sources:
+          - type: git
+            url: https://github.com/simdutf/simdutf.git
+            tag: v8.0.0
+            commit: 7f3757fba1b426e7f583011ba7bc4e700a8fbb1a
 
-                                
   - name: vite
     buildsystem: meson
     config-opts:
@@ -77,3 +98,9 @@ modules:
     sources:
       - type: dir
         path: ..
+        skip:
+          - build
+          - builddir
+          - flatpak
+          - screenshots
+          - samples
