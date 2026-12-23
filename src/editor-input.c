@@ -446,35 +446,25 @@ static void right_click(GtkGestureClick *gesture G_GNUC_UNUSED,
     g_object_unref(group);
 }
 
+/* Take hold of the overview map's lens. A press outside the lens first moves the view to
+ * the text under the pointer. The click and drag gestures both report the same press; the
+ * second report changes nothing. */
 static void
-calculate_minimap_drag_ratio(EditorWidget *self)
+minimap_press(EditorWidget *self, double y)
 {
+    if (self->minimap_active || !self->vadjustment) return;
+
     double height = gtk_widget_get_height(GTK_WIDGET(self));
-    double map_content_h, map_scroll_y, map_line_h;
-    editor_minimap_get_params(self, height, &map_content_h, &map_scroll_y, &map_line_h);
+    MinimapGeometry geo;
+    editor_minimap_get_geometry(self, height, &geo);
 
-    /* Calculate Lens Height */
-    size_t vis_start, vis_end;
-    editor_widget_get_visible_line_range(self, &vis_start, &vis_end);
-    if (vis_end <= vis_start) vis_end = vis_start + 1;
-    
-    double lens_h = (double)(vis_end - vis_start) * map_line_h;
-    if (lens_h < 5.0) lens_h = 5.0; /* Match drawing minimum */
-    
-    /* Correct Track Height: The visual track is limited by content if shorter than widget */
-    double track_h = height;
-    if (map_content_h < height) track_h = map_content_h;
-    
-    /* Available Track */
-    double available_track = track_h - lens_h;
-    if (available_track < 1.0) available_track = 1.0;
+    if (y < geo.lens_y || y > geo.lens_y + geo.lens_h)
+        gtk_adjustment_set_value(self->vadjustment, editor_minimap_scroll_for_y(self, &geo, y));
 
-    /* Max Scroll */
-    double max_scroll = gtk_adjustment_get_upper(self->vadjustment) - gtk_adjustment_get_page_size(self->vadjustment);
-    if (max_scroll < 0) max_scroll = 0;
-
-    /* Calculate Ratio */
-    self->drag_ratio = max_scroll / available_track;
+    self->minimap_active = TRUE;
+    self->drag_ratio = geo.drag_ratio;
+    self->drag_start_scroll = gtk_adjustment_get_value(self->vadjustment);
+    gtk_widget_queue_draw(GTK_WIDGET(self));
 }
 
 static void
@@ -499,100 +489,8 @@ on_click_pressed(GtkGestureClick *gesture, int n_press, double x, double y, gpoi
         if (map_w > width / 2) map_w = width / 2;
 
         if (x >= width - map_w) {
-            /* Clicked in Minimap - consume the event to prevent it from going to viewport */
-            double height = gtk_widget_get_height(GTK_WIDGET(self));
-
-            double map_content_h, map_scroll_y, map_line_h;
-            editor_minimap_get_params(self, height, &map_content_h, &map_scroll_y, &map_line_h);
-
-            /* Calculate the clicked position relative to the minimap content */
-            /* y is the mouse Y coordinate relative to the widget */
-            /* We want to find which line corresponds to this Y position in the minimap */
-            double clicked_y_in_minimap = y;  // y is already relative to the widget
-
-            /* Check if clicked on Lens - need to calculate lens position accounting for scroll */
-            size_t vis_start, vis_end;
-            editor_widget_get_visible_line_range(self, &vis_start, &vis_end);
-
-            /* Calculate lens position in minimap coordinates */
-            if (vis_end <= vis_start) vis_end = vis_start + 1;
-            double lens_y = (double)vis_start * map_line_h - map_scroll_y;
-            double lens_h = (double)(vis_end - vis_start) * map_line_h;
-
-            /* Clamp lens position to visible area */
-            if (lens_y < 0) {
-                lens_h += lens_y;
-                lens_y = 0;
-            }
-            double lens_bottom = lens_y + lens_h;
-
-            /* Check if click is within the lens bounds */
-            if (clicked_y_in_minimap >= lens_y && clicked_y_in_minimap <= lens_bottom) {
-                /* Clicked on Lens - GRAB IT (No Scroll) */
-                /* Set the minimap_active flag to enable dragging */
-                self->minimap_active = TRUE;
-                /* Store the initial scroll position for drag calculations */
-                if (self->vadjustment) {
-                    self->drag_start_scroll = gtk_adjustment_get_value(self->vadjustment);
-                }
-                /* Don't return here - let the drag gesture handle the drag */
-            } else {
-                /* Clicked elsewhere in minimap - Move lens by one viewport based on click position */
-                /* Calculate current lens position using existing variables */
-                double dummy_content_h, dummy_scroll_y;
-                editor_minimap_get_params(self, height, &dummy_content_h, &dummy_scroll_y, &map_line_h);
-
-                double current_lens_y = (double)vis_start * map_line_h - dummy_scroll_y;
-                // double current_lens_h = (double)(vis_end - vis_start) * map_line_h;
-
-                /* Determine if click is above or below the lens */
-                if (clicked_y_in_minimap < current_lens_y) {
-                    /* Clicked above lens - move up by one viewport */
-                    size_t viewport_lines = (size_t)(height / self->line_height);
-                    if (viewport_lines < 1) viewport_lines = 1;
-
-                    size_t target_line = (vis_start > viewport_lines) ? (vis_start - viewport_lines) : 0;
-
-                    /* Ensure target line is within bounds */
-                    size_t total_lines;
-                    if (self->wrap_lines) {
-                        total_lines = get_visual_line_count(self);
-                    } else {
-                        total_lines = document_get_line_count(self->doc);
-                    }
-
-                    if (target_line >= total_lines) target_line = (total_lines > 0) ? total_lines - 1 : 0;
-
-                    editor_widget_scroll_to_line(self, target_line);
-                } else {
-                    /* Clicked below lens - move down by one viewport */
-                    size_t viewport_lines = (size_t)(height / self->line_height);
-                    if (viewport_lines < 1) viewport_lines = 1;
-
-                    size_t target_line = vis_start + viewport_lines;
-
-                    /* Ensure target line is within bounds */
-                    size_t total_lines;
-                    if (self->wrap_lines) {
-                        total_lines = get_visual_line_count(self);
-                    } else {
-                        total_lines = document_get_line_count(self->doc);
-                    }
-
-                    if (target_line >= total_lines) target_line = (total_lines > 0) ? total_lines - 1 : 0;
-
-                    editor_widget_scroll_to_line(self, target_line);
-                }
-
-                /* After jumping, treat as if we grabbed the lens to allow immediate dragging */
-                self->minimap_active = TRUE;
-                calculate_minimap_drag_ratio(self);
-                if (self->vadjustment) {
-                     self->drag_start_scroll = gtk_adjustment_get_value(self->vadjustment);
-                } else {
-                     self->drag_start_scroll = 0;
-                }
-            }
+            /* Only the primary button drags; another would never be let go of */
+            if (button == GDK_BUTTON_PRIMARY) minimap_press(self, y);
             /* Return here to consume the event and prevent it from going to viewport */
             return;
         }
@@ -842,49 +740,9 @@ on_drag_begin(GtkGestureDrag *gesture, double x, double y, gpointer user_data)
         if (map_w > width / 2) map_w = width / 2;
 
         if (x >= width - map_w) {
-            /* Check if drag starts on the lens to determine behavior */
-            double height = gtk_widget_get_height(GTK_WIDGET(self));
-            double map_content_h, map_scroll_y, map_line_h;
-            editor_minimap_get_params(self, height, &map_content_h, &map_scroll_y, &map_line_h);
-
-            /* Calculate lens position to see if drag starts on lens */
-            size_t vis_start, vis_end;
-            editor_widget_get_visible_line_range(self, &vis_start, &vis_end);
-
-            if (vis_end <= vis_start) vis_end = vis_start + 1;
-            double lens_y = (double)vis_start * map_line_h - map_scroll_y;
-            double lens_h = (double)(vis_end - vis_start) * map_line_h;
-
-            /* Check if y is within lens bounds */
-            if (y >= lens_y && y <= (lens_y + lens_h)) {
-                /* Drag starts on lens - enable minimap dragging */
-                self->minimap_active = TRUE;
-                calculate_minimap_drag_ratio(self);
-                gtk_widget_set_cursor_from_name(GTK_WIDGET(self), "default");
-                /* Store initial scroll position for relative drag */
-                if (self->vadjustment) {
-                    self->drag_start_scroll = gtk_adjustment_get_value(self->vadjustment);
-                } else {
-                    self->drag_start_scroll = 0;
-                }
-
-                /* Claim sequence */
-                gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
-                return;
-            } else {
-                /* Drag starts in minimap but not on lens - still claim the sequence to prevent text selection */
-                /* If we are already active (from click), update state */
-                if (self->minimap_active) {
-                     gtk_widget_set_cursor_from_name(GTK_WIDGET(self), "default");
-                     /* Claim sequence */
-                     gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
-                     return;
-                }
-
-                /* Otherwise just block selection */
-                gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
-                return;
-            }
+            minimap_press(self, y);
+            gtk_widget_set_cursor_from_name(GTK_WIDGET(self), "default");
+            return;
         }
     }
 
@@ -1142,6 +1000,7 @@ on_drag_end(GtkGestureDrag *gesture G_GNUC_UNUSED, double offset_x G_GNUC_UNUSED
     
     if (self->minimap_active) {
         self->minimap_active = FALSE;
+        gtk_widget_queue_draw(GTK_WIDGET(self)); /* the lens is darker while held */
         /* Reset cursor after minimap drag ends */
         gtk_widget_set_cursor_from_name(GTK_WIDGET(self), "text");
         return;
