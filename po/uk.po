@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor master\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2025-02-24 17:19+0200\n"
 "Last-Translator: Yuri Chornoivan <yurchor@ukr.net>\n"
 "Language-Team: Ukrainian <trans-uk@lists.fedoraproject.org>\n"
@@ -19,88 +19,342 @@ msgstr ""
 "n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
 "X-Generator: Lokalize 23.04.3\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
+msgstr ""
+
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "Текстовий редактор"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "Редагування текстових файлів будь-якого розміру"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "текст;редактор;блокнот;код;програмування;журнал;лог;"
+
+#: src/document.c:2588
+#, c-format
+msgid "Not enough disk space in %s"
+msgstr "Недостатньо місця на диску в %s"
+
+#: src/document.c:2600
+#, c-format
+msgid "Cannot write to the folder %s: %s"
+msgstr "Не вдається записати до теки %s: %s"
+
+#: src/document.c:2650
+#, c-format
+msgid "The file could not be replaced: %s"
+msgstr "Не вдалося замінити файл: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "Закрити"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "Не вдалося змінити регістр"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "На диску недостатньо місця для безпечного виконання цієї дії."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "Не вдається скопіювати до системи"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
+msgstr ""
+"Позначений текст завеликий для системного буфера обміну.\n"
+"\n"
+"За допомогою «Внутрішнього копіювання» можна переносити текст між вкладками "
+"ViTE, не використовуючи пам’ять."
+
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "Внутрішнє копіювання (без ОЗП)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
+msgstr ""
+"Копіювання %.2f МБ. Доступно пам’яті: %.2f МБ.\n"
+"\n"
+"Ця дія може призвести до зависання або аварії програми через брак пам’яті."
+
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "Копіювання великого обсягу"
+
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "Скасувати"
+
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "Системне копіювання"
+
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "Документ не змінено."
+
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "Вирізати"
+
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "Копіювати"
+
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "Вставити"
+
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "Вилучити"
+
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "Скасувати"
+
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "Повторити"
+
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "Виділити все"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "малі літери"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "ВЕЛИКІ ЛІТЕРИ"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "Зробити першу букву велику"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "іНВЕРТУВАТИ рЕГІСТР"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "Змінити регістр"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
+msgid "Plain Text"
+msgstr "Звичайний текст"
+
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+msgid "Header"
+msgstr "Файл заголовків"
+
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
+msgid "Desktop Entry"
+msgstr "Елемент робочого столу"
+
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "Підсвічування синтаксису"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "Без назви"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "Файл: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "Сторінка %d з %d"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "Документ ViTE"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "Помилка друку"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "Журнал порожній"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "Замінити все"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "Фільтрування…"
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
 msgid "No matches"
 msgstr "Немає збігів"
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d з %zu збігів"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
 #, c-format
 msgid "%zu matches"
 msgstr "%zu збігів"
 
-#: src/find-replace-bar.c:199
+#: src/find-replace-bar.c:430
 #, c-format
 msgid "Finding... %d%% (%zu)"
 msgstr "Пошук... %d%% (%zu)"
 
-#: src/find-replace-bar.c:302
+#: src/find-replace-bar.c:550
 #, c-format
 msgid "Filtering... %d%% (%zu)"
 msgstr "Фільтрування... %d%% (%zu)"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
-msgstr "Фільтр"
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "Помилка у формальному виразі"
 
-#: src/find-replace-bar.c:409
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "Помилка пошуку"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
 msgid "Finding..."
 msgstr "Пошук..."
 
-#: src/find-replace-bar.c:688
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "Заміна… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "Помилка заміни, нічого не змінено"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "Готово (замінено: %d)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "Скасовано"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "Введіть текст для пошуку"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "Заміна…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "Стоп"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "Некоректний формальний вираз або недостатньо місця на диску"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "Недостатньо місця на диску для заміни"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
 msgid "Find"
 msgstr "Знайти"
 
-#: src/find-replace-bar.c:711
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "Знайти (Shift+Enter — новий рядок)"
+
+#: src/find-replace-bar.c:994
 msgid "Previous Match"
 msgstr "Попередній відповідник"
 
-#: src/find-replace-bar.c:715
+#: src/find-replace-bar.c:998
 msgid "Next Match"
 msgstr "Наступний відповідник"
 
-#: src/find-replace-bar.c:723
+#: src/find-replace-bar.c:1006
 msgid "Toggle Replace"
-msgstr "За_мінити"
+msgstr "Показати/сховати заміну"
 
-#: src/find-replace-bar.c:741
+#: src/find-replace-bar.c:1035
 msgid "Regular expression"
 msgstr "Формальний вираз"
 
-#: src/find-replace-bar.c:745
+#: src/find-replace-bar.c:1039
 msgid "Case sensitive"
-msgstr "З урахуванням _регістру"
+msgstr "З урахуванням регістру"
 
-#: src/find-replace-bar.c:749
+#: src/find-replace-bar.c:1043
 msgid "Match whole word only"
-msgstr "Збігається _ціле слово"
+msgstr "Збігається ціле слово"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
 msgid "Replace"
 msgstr "Замінити"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "Замінити _все"
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "Замінити (Shift+Enter — новий рядок)"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
-msgid "Plain Text"
-msgstr "Звичайний текст"
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "Фільтрувати рядки (Ctrl+Shift+F)"
 
-#: src/main.c:29 src/main.c:4625
-msgid "Header"
-msgstr "Заголовок"
-
-#: src/main.c:34 src/main.c:4630
-msgid "Desktop Entry"
-msgstr "Елемент робочого столу"
-
-#: src/main.c:496
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "Зберегти зміни?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"Відкритий документ містить незбережені зміни.\n"
+"Ці незбережені зміни буде втрачено без можливості відновлення."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -108,197 +362,370 @@ msgstr ""
 "У відкритих документах містяться незбережені зміни. Ці незбережені зміни "
 "буде втрачено без можливості відновлення."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "Скасувати"
+#: src/main.c:670
+msgid "Discard"
+msgstr "Відкинути"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
-msgstr "Від_кинути усе"
+msgstr "Відкинути усе"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "Зберегти"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "Відкинути зміни…"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "Без назви %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "Перезавантажити з диска?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"Вміст поточної вкладки буде замінено файлом з диска, а журнал скасувань "
+"очищено. Незбережені зміни буде втрачено."
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "Відкинути зміни…"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "Перезавантажити"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr "Вилучити з нещодавніх"
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "Дії над файлами"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr "Очистити все"
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "Перейти до рядка"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "Вийти з повноекранного режиму"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "Відкрити"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "Шукати у документах"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "Відкрити файл"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "Створити вкладку"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "Нове вікно"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "Зберегти _як…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "Відкрити файл"
 
-#: src/main.c:4563
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "Зберегти як"
+
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "Закрити вкладку"
+
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "Перевідкрити закриту вкладку"
+
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "Дії редактора"
+
+#: src/main.c:1045 src/main.c:5967
+msgid "Print"
+msgstr "Надрукувати…"
+
+#: src/main.c:1046
+msgid "Quit"
+msgstr "Вийти"
+
+#: src/main.c:1052 src/main.c:5884
 msgid "Filter Lines"
 msgstr "Фільтрувати рядки"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "Знайти і замінити"
-
-#: src/main.c:4565
-msgid "Go to Line…"
+#: src/main.c:1055
+msgid "Go to Line"
 msgstr "Перейти до рядка"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "Показувати номери рядків"
+#: src/main.c:1056
+msgid "View Options"
+msgstr "Параметри перегляду"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr "Увімкнути _перенос тексту"
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr "Показати карту огляду"
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr "Перенос слів"
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr "Показати рядок стану"
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr "Показати кнопку збереження"
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr "Розділити вліво"
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr "Розділити вниз"
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr "Розділити вправо"
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "Закрити вікно пошуку"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "Перегляд"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "Кодування"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "Unix/Linux (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "Windows (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr "Застарілий Mac (CR)"
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "Кодування рядка:"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "Назва файла"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "Документи"
-
-#: src/main.c:4642
-msgid "Print"
-msgstr "Над_рукувати…"
-
-#: src/main.c:4647
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
 msgstr "На весь екран"
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "Клавіатурні скорочення"
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "Збільшити"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "Про «Текстовий редактор»"
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "Зменшити"
 
-#: src/main.c:4655
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "Відновити масштаб"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "Віртуальний текстовий редактор на основі GTK4 і Libadwaita."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "Автор"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "Файл змінився на диску"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "Файл змінено іншою програмою."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "Відкинути зміни й перезавантажити"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "Незбережений документ"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "Файл «%s» не знайдено. Можливо, його переміщено або вилучено."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "Файл не знайдено"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "Очистити нещодавні файли?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr ""
+"Усі записи буде вилучено зі списку нещодавніх файлів. Цю дію не можна "
+"скасувати."
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "Очистити все"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "Вилучити з нещодавніх"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "Очистити все"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "Перейти до рядка"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "Перейти"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "Триває збереження"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "Виберіть, що робити з поточною дією."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "Скасувати й закрити"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "Закрити після збереження"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "Скасувати збереження"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "Продовжити збереження"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "Триває завантаження"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "Скасувати завантаження"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "Продовжити завантаження"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "Вийти з повноекранного режиму"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "Відкрити"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "Шукати у документах"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "Нещодавні файли"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "Зберегти як…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "Знайти і замінити"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "Перейти до рядка…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "Показувати номери рядків"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "Увімкнути згортання коду"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "Показати карту огляду"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "Перенос слів"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "Показати рядок стану"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "Показати кнопку збереження"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "Термінал"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "Розділити вліво"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "Розділити вниз"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "Розділити вправо"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "Закрити вигляд"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "Перегляд"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "Кодування"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "Unix/Linux (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "Windows (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "Застарілий Mac (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "Кінець рядка"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "Тип файлу"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "Документ"
+
+#: src/main.c:5988
 msgid "Preferences"
 msgstr "Налаштування"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "Клавіатурні скорочення"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "Про ViTE"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "Головне меню"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
 msgstr "Зберегти (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "Створити вкладку"
+msgstr "Відкриті вкладки"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr "Помилка збереження"
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "Не вдалося перезавантажити файл"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "Не вдалося відкрити файл"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
 msgstr "OK"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "Помилка збереження"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "цільовому кодуванні"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -306,137 +733,226 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"Деякі символи цього документа неможливо подати в %s, тож у збереженому файлі "
+"їх замінено на «?».\n"
+"\n"
+"Щоб зберегти всі символи, перейдіть на кодування UTF-8."
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
 msgstr "Символи втрачено під час збереження"
 
-#: src/main.c:5625
-msgid "Could not start save operation. Check permissions or disk space."
-msgstr "Не вдалося розпочати операцію збереження. Перевірте права доступу або вільне місце на диску."
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr "Документ ще змінюється. Збережіть його знову, коли це завершиться."
 
-#: src/main.c:5712
+#: src/main.c:7308
+msgid "Could not start save operation. Check permissions or disk space."
+msgstr ""
+"Не вдалося розпочати операцію збереження. Перевірте права доступу або вільне "
+"місце на диску."
+
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
-msgstr "Деякі символи не можуть бути збережені в %s.\\nВони будуть замінені, якщо ви продовжите."
+msgstr ""
+"Деякі символи не можуть бути збережені в %s.\\nВони будуть замінені, якщо ви "
+"продовжите."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "Непідтримуване кодування"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "Зберегти все одно"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "Зберегти як UTF-8"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "Зберегти як"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "Можна зберігати лише файли, доступні за локальним шляхом."
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "Нетиповий шрифт"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
 msgstr "Шрифт"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
-msgstr "Вибрати"
+msgstr "Вибрати…"
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "Відступ"
+#: src/preferences.c:210
+msgid "Character"
+msgstr "Символ"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr "Тема"
+#: src/preferences.c:212
+msgid "Space"
+msgstr "Пробіл"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr "Колірна тема"
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "Табуляція"
 
-#: src/preferences.c:193
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "Вигляд"
+
+#: src/preferences.c:252
 msgid "Display"
 msgstr "Відображення"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "Виділяти кольором поточний рядок"
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "Показувати номери рядків"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr "Типографіка"
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "Інтерфейс"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr "Розбиття на рядки"
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "Тема"
 
-#: src/preferences.c:222
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "Редактор"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "Шрифт"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "Відступ"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "Автоматичний відступ"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "Пробілів на табуляцію"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "Пробілів на відступ"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "Поведінка"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "Показувати праву поле"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "Позиція правого поля"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "Перенесення тексту"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "Підсвічування"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "Автоматичні в_ідступи"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "Виділяти кольором поточний рядок"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "Виділяти кольором відповідні дужки"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "Табуляції"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "Пробіли"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "Режим відступів"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "Ширина табуляції"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "Ширина відступу"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
 msgstr "Вкладка: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
 msgstr "<span font_weight='normal'>ВСТ</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
 msgstr "<span font_weight='bold'>ЗАМ</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
 msgstr "Вкладка: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "Пробіли: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "Скрипт оболонки"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "Гортати ліворуч"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "Гортати праворуч"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "Пересунути ліворуч"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "Пересунути праворуч"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "Перенести у нове вікно"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "Закрити вкладки ліворуч"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "Закрити вкладки праворуч"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "Закрити інші вкладки"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "Типово"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "Типова темна"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "Типова світла"

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2024-08-30 19:29+0500\n"
 "Last-Translator: Baurzhan Muftakhidinov <baurthefirst@gmail.com>\n"
 "Language-Team: Kazakh <kk_KZ@googlegroups.com>\n"
@@ -18,88 +18,342 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.4.4\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
-msgid "No matches"
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
 msgstr ""
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "Мәтін түзетушісі"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "Кез келген өлшемді мәтіндік файлдарды түзету"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "мәтін;түзеткіш;блокнот;код;бағдарламалау;журнал;лог;"
+
+#: src/document.c:2588
 #, c-format
-msgid "%zu matches"
-msgstr ""
+msgid "Not enough disk space in %s"
+msgstr "%s ішінде диск орны жеткіліксіз"
 
-#: src/find-replace-bar.c:199
+#: src/document.c:2600
 #, c-format
-msgid "Finding... %d%% (%zu)"
-msgstr ""
+msgid "Cannot write to the folder %s: %s"
+msgstr "%s бумасына жазу мүмкін емес: %s"
 
-#: src/find-replace-bar.c:302
+#: src/document.c:2650
 #, c-format
-msgid "Filtering... %d%% (%zu)"
+msgid "The file could not be replaced: %s"
+msgstr "Файлды алмастыру мүмкін болмады: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "Жабу"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "Регистрді өзгерту сәтсіз аяқталды"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "Бұл әрекетті қауіпсіз орындау үшін диск орны жеткіліксіз."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "Жүйеге көшіру мүмкін емес"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
 msgstr ""
+"Таңдалған мәтін жүйелік алмасу буфері үшін тым үлкен.\n"
+"\n"
+"ViTE беттері арасында мәтінді жадты пайдаланбай жылжыту үшін «Ішкі көшіру» "
+"қолданыңыз."
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "Ішкі көшіру (жадсыз)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
 msgstr ""
+"%.2f МБ көшірілуде. Қолжетімді жад: %.2f МБ.\n"
+"\n"
+"Бұл әрекет қолданбаны қатырып тастауы немесе жад жетіспеуінен құлатуы мүмкін."
 
-#: src/find-replace-bar.c:409
-msgid "Finding..."
-msgstr ""
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "Үлкен көшіру әрекеті"
 
-#: src/find-replace-bar.c:688
-msgid "Find"
-msgstr "Табу"
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "Бас тарту"
 
-#: src/find-replace-bar.c:711
-msgid "Previous Match"
-msgstr "Алдыңғы сәйкестік"
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "Жүйелік көшіру"
 
-#: src/find-replace-bar.c:715
-msgid "Next Match"
-msgstr "Келесі сәйкестік"
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "Құжат өзгертілмеді."
 
-#: src/find-replace-bar.c:723
-msgid "Toggle Replace"
-msgstr ""
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "Қиып алу"
 
-#: src/find-replace-bar.c:741
-msgid "Regular expression"
-msgstr ""
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "Көшіру"
 
-#: src/find-replace-bar.c:745
-msgid "Case sensitive"
-msgstr ""
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "Кірістіру"
 
-#: src/find-replace-bar.c:749
-msgid "Match whole word only"
-msgstr ""
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "Өшіру"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
-msgid "Replace"
-msgstr "Алмастыру"
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "Болдырмау"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "Барлығын алмастыру"
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "Қайталау"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "Барлығын таңдау"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "кіші әріптер"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "БАС ӘРІПТЕР"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "Бас Әріптерден"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "рЕГИСТРДІ тЕРІСТЕУ"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "Регистрді ауыстыру"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
 msgid "Plain Text"
 msgstr "Ашық мәтін"
 
-#: src/main.c:29 src/main.c:4625
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
 msgid "Header"
-msgstr ""
+msgstr "Тақырыптама"
 
-#: src/main.c:34 src/main.c:4630
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
 msgid "Desktop Entry"
-msgstr ""
+msgstr "Жұмыс үстелі жазбасы"
 
-#: src/main.c:496
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "Синтаксисті ерекшелеу"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "Атаусыз"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "Файл: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "%d / %d бет"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "ViTE құжаты"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "Баспаға шығару сәтсіз"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "Тарих жоқ"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "Барлығын алмастыру"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "Сүзілуде…"
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
+msgid "No matches"
+msgstr "Сәйкестіктер жоқ"
+
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d / %zu сәйкестік"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
+#, c-format
+msgid "%zu matches"
+msgstr "%zu сәйкестік"
+
+#: src/find-replace-bar.c:430
+#, c-format
+msgid "Finding... %d%% (%zu)"
+msgstr "Ізделуде… %d%% (%zu)"
+
+#: src/find-replace-bar.c:550
+#, c-format
+msgid "Filtering... %d%% (%zu)"
+msgstr "Сүзілуде… %d%% (%zu)"
+
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "Жарамсыз тұрақты өрнек"
+
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "Іздеу сәтсіз аяқталды"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
+msgid "Finding..."
+msgstr "Ізделуде…"
+
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "Алмастыру… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "Алмастыру сәтсіз, ештеңе өзгертілмеді"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "Дайын (%d алмастырылды)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "Бас тартылған"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "Іздеу мәтінін енгізіңіз"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "Алмастыру…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "Тоқтату"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "Тұрақты өрнек қате немесе диск орны жеткіліксіз"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "Алмастыру үшін диск орны жеткіліксіз"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
+msgid "Find"
+msgstr "Табу"
+
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "Табу (Жаңа жол үшін Shift+Enter)"
+
+#: src/find-replace-bar.c:994
+msgid "Previous Match"
+msgstr "Алдыңғы сәйкестік"
+
+#: src/find-replace-bar.c:998
+msgid "Next Match"
+msgstr "Келесі сәйкестік"
+
+#: src/find-replace-bar.c:1006
+msgid "Toggle Replace"
+msgstr "Алмастыруды іске қосу/сөндіру"
+
+#: src/find-replace-bar.c:1035
+msgid "Regular expression"
+msgstr "Тұрақты өрнек"
+
+#: src/find-replace-bar.c:1039
+msgid "Case sensitive"
+msgstr "Регистрге тәуелді"
+
+#: src/find-replace-bar.c:1043
+msgid "Match whole word only"
+msgstr "Тек толық сөздер"
+
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
+msgid "Replace"
+msgstr "Алмастыру"
+
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "Алмастыру (Жаңа жол үшін Shift+Enter)"
+
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "Жолдарды сүзу (Ctrl+Shift+F)"
+
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "Өзгерістерді сақтау керек пе?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"Ашық құжатта сақталмаған өзгерістер бар.\n"
+"Сақталмаған өзгерістер қайтарылмастай жоғалады."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -107,197 +361,370 @@ msgstr ""
 "Ашық құжаттарда сақталмаған өзгерістер бар. Сақталмаған өзгерістер "
 "қайтарылмастай жоғалады."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "Бас тарту"
+#: src/main.c:670
+msgid "Discard"
+msgstr "Елемеу"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
-msgstr "Барлығын ел_емеу"
+msgstr "Барлығын елемеу"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "Сақтау"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "Өз_герістерді елемеу"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "Атаусыз %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "Дисктен қайта жүктеу керек пе?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"Ағымдағы беттің мазмұны дисктегі файлмен алмастырылып, болдырмау тарихы "
+"тазартылады. Сақталмаған өзгерістер жоғалады."
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "Өз_герістерді елемеу"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "Қайта жүктеу"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr ""
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "Файл әрекеттері"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr ""
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "Жолға өту"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "Толық экраннан шығу"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "Ашу"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "Құжаттарды іздеу"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "Файлды ашу"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "Жаңа бет"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "Жаңа терезе"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "Қала_йша сақтау…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "Файлды ашу"
 
-#: src/main.c:4563
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "Қалайша сақтау"
+
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "Бетті жабу"
+
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "Жабылған бетті қайта ашу"
+
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "Түзеткіш әрекеттері"
+
+#: src/main.c:1045 src/main.c:5967
+msgid "Print"
+msgstr "Баспаға шығару…"
+
+#: src/main.c:1046
+msgid "Quit"
+msgstr "Шығу"
+
+#: src/main.c:1052 src/main.c:5884
 msgid "Filter Lines"
-msgstr ""
+msgstr "Жолдарды сүзу"
 
-#: src/main.c:4564
+#: src/main.c:1055
+msgid "Go to Line"
+msgstr "Жолға өту"
+
+#: src/main.c:1056
+msgid "View Options"
+msgstr "Көрініс опциялары"
+
+#: src/main.c:1057 src/main.c:5972
+msgid "Fullscreen"
+msgstr "Толық экран"
+
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "Үлкейту"
+
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "Кішірейту"
+
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "Масштабты тастау"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "GTK4 және Libadwaita негізінде жасалған виртуалды мәтін түзеткіші."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "Авторы"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "Файл дискте өзгерген"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "Файлды басқа бағдарлама өзгертті."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "Өзгерістерді елемей, қайта жүктеу"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "Сақталмаған құжат"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "«%s» файлы табылмады. Ол жылжытылған немесе өшірілген болуы мүмкін."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "Файл табылмады"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "Соңғы файлдарды тазарту керек пе?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr ""
+"Соңғы файлдар тізімінен барлық элементтер өшіріледі. Бұл әрекетті болдырмау "
+"мүмкін емес."
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "Барлығын тазарту"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "Соңғылардан өшіру"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "Барлық соңғыларды тазарту"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "Жолға өту"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "Өту"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "Сақталуда"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "Ағымдағы әрекетпен не істеу керегін таңдаңыз."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "Бас тарту және жабу"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "Сақтағаннан кейін жабу"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "Сақтаудан бас тарту"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "Сақтауды жалғастыру"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "Жүктелуде"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "Жүктеуден бас тарту"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "Жүктеуді жалғастыру"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "Толық экраннан шығу"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "Ашу"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "Құжаттарды іздеу"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "Жуырдағы файлдар"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "Қалайша сақтау…"
+
+#: src/main.c:5885
 msgid "Find/Replace"
 msgstr "Табу/алмастыру"
 
-#: src/main.c:4565
+#: src/main.c:5886
 msgid "Go to Line…"
-msgstr "Жолға өту"
+msgstr "Жолға өту…"
 
-#: src/main.c:4574 src/preferences.c:196
+#: src/main.c:5895
 msgid "Display Line Numbers"
 msgstr "Жолдар нөмірлерін көрсету"
 
-#: src/main.c:4575 src/preferences.c:197
+#: src/main.c:5896 src/preferences.c:332
 msgid "Enable Code Folding"
-msgstr ""
+msgstr "Кодты жинауды іске қосу"
 
-#: src/main.c:4576 src/preferences.c:198
+#: src/main.c:5897 src/preferences.c:263
 msgid "Show Overview Map"
-msgstr ""
+msgstr "Шолу картасын көрсету"
 
-#: src/main.c:4577
+#: src/main.c:5898 src/preferences.c:256
 msgid "Word Wrap"
-msgstr ""
+msgstr "Жолдарды тасымалдау"
 
-#: src/main.c:4578
+#: src/main.c:5899
 msgid "Show Status Bar"
-msgstr ""
+msgstr "Қалып-күй жолағын көрсету"
 
-#: src/main.c:4579 src/preferences.c:203
+#: src/main.c:5900 src/preferences.c:266
 msgid "Show Save Button"
-msgstr ""
+msgstr "Сақтау батырмасын көрсету"
 
-#: src/main.c:4584
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "Терминал"
+
+#: src/main.c:5908
 msgid "Split Left"
-msgstr ""
+msgstr "Солға бөлу"
 
-#: src/main.c:4585 src/main.c:4588
+#: src/main.c:5909 src/main.c:5912
 msgid "Split Down"
-msgstr ""
+msgstr "Төменге бөлу"
 
-#: src/main.c:4587
+#: src/main.c:5911
 msgid "Split Right"
-msgstr ""
+msgstr "Оңға бөлу"
 
-#: src/main.c:4590
+#: src/main.c:5914
 msgid "Close View"
-msgstr "Іздеуді жабу"
+msgstr "Көріністі жабу"
 
-#: src/main.c:4593
+#: src/main.c:5917
 msgid "View"
 msgstr "Көрініс"
 
-#: src/main.c:4608 src/status-bar.c:466
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
 msgid "Encoding"
-msgstr "Жолдың аяқталуы:"
+msgstr "Кодталу"
 
-#: src/main.c:4612 src/status-bar.c:133
+#: src/main.c:5936 src/status-bar.c:138
 msgid "Unix/Linux (LF)"
 msgstr "Unix/Linux (LF)"
 
-#: src/main.c:4613 src/status-bar.c:134
+#: src/main.c:5937 src/status-bar.c:139
 msgid "Windows (CRLF)"
 msgstr "Windows (CR+LF)"
 
-#: src/main.c:4614 src/status-bar.c:135
+#: src/main.c:5938 src/status-bar.c:140
 msgid "Legacy Mac (CR)"
-msgstr ""
+msgstr "Ескі Mac (CR)"
 
-#: src/main.c:4615 src/status-bar.c:473
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
 msgid "Line Ending"
-msgstr "Жолдың аяқталуы:"
+msgstr "Жол соңы"
 
-#: src/main.c:4631 src/status-bar.c:454
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
 msgid "File Type"
-msgstr "Файл"
+msgstr "Файл түрі"
 
-#: src/main.c:4634
+#: src/main.c:5959
 msgid "Document"
-msgstr "Құжаттар"
+msgstr "Құжат"
 
-#: src/main.c:4642
-msgid "Print"
-msgstr "Бас_паға шығару…"
-
-#: src/main.c:4647
-msgid "Fullscreen"
-msgstr ""
-
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "П_ернетақта жарлықтары"
-
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "Мәтін түзеткіші ту_ралы"
-
-#: src/main.c:4655
+#: src/main.c:5988
 msgid "Preferences"
-msgstr "Бап_таулар"
+msgstr "Баптаулар"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "Пернетақта жарлықтары"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "ViTE туралы"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "Басты мәзір"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
-msgstr ""
+msgstr "Сақтау (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "Жаңа бет"
+msgstr "Ашық беттер"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr ""
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "Файлды қайта жүктеу сәтсіз"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "Файлды ашу сәтсіз"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
-msgstr ""
+msgstr "ОК"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "Сақтау сәтсіз"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "мақсатты кодталу"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -305,137 +732,224 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"Бұл құжаттың кейбір таңбаларын %s ішінде көрсету мүмкін емес, сондықтан олар "
+"сақталған файлда «?» таңбасымен алмастырылды.\n"
+"\n"
+"Барлық таңбаларды сақтау үшін UTF-8 кодталуына ауысыңыз."
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
-msgstr ""
+msgstr "Сақтау кезінде таңбалар жоғалды"
 
-#: src/main.c:5625
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr "Құжат әлі өзгертілуде. Аяқталғаннан кейін оны қайта сақтаңыз."
+
+#: src/main.c:7308
 msgid "Could not start save operation. Check permissions or disk space."
 msgstr ""
+"Сақтауды бастау мүмкін болмады. Рұқсаттарды немесе диск орнын тексеріңіз."
 
-#: src/main.c:5712
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
-msgstr "Кейбір таңбалар %s жүйесінде сақтала алмайды.\\nЖалғастырсаңыз орын басылады."
+msgstr ""
+"Кейбір таңбалар %s жүйесінде сақтала алмайды.\\nЖалғастырсаңыз орын басылады."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "Қолдауссыз таңбалау"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "Барибір сақтау"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "UTF-8 ретінде сақтау"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "Қалайша сақтау"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "Тек жергілікті жол арқылы қолжетімді файлдарды сақтауға болады."
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "Таңдауыңызша қаріп"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
-msgstr ""
+msgstr "Қаріп аты"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
-msgstr ""
+msgstr "Таңдау…"
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
+#: src/preferences.c:210
+msgid "Character"
+msgstr "Таңба"
+
+#: src/preferences.c:212
+msgid "Space"
+msgstr "Бос аралық"
+
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "Табуляция"
+
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "Сыртқы түрі"
+
+#: src/preferences.c:252
+msgid "Display"
+msgstr "Көрсету"
+
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "Жолдар нөмірлерін көрсету"
+
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "Интерфейс"
+
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "Тема"
+
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "Түзетуші"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "Қаріп"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
 msgid "Indentation"
 msgstr "Шегіну"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr ""
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "Автоматты шегініс"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr ""
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "Табуляциядағы бос аралықтар"
 
-#: src/preferences.c:193
-msgid "Display"
-msgstr ""
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "Шегіністегі бос аралықтар"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "Ағымдағы жолды ерекшелеу"
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "Мінез-құлығы"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr ""
-
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr ""
-
-#: src/preferences.c:222
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "Оң жақ шет өрісін көрсету"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "Оң жақ шет өрісінің орны"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "Мәтінді тасымалдау"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "Ерекшелеу"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "Шегіну"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "Ағымдағы жолды ерекшелеу"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "Сәйкес жақшаны түспен ерекшелеу"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "Табуляциялар"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "Бос аралықтар"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "Шегініс режимі"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "Табуляция ені"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "Шегініс ені"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
-msgstr ""
+msgstr "Табуляция: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
-msgstr ""
+msgstr "<span font_weight='normal'>INS</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
-msgstr ""
+msgstr "<span font_weight='bold'>OVR</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
-msgstr ""
+msgstr "Табуляция: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "Бос аралықтар: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "Қоршам скрипті"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "Солға айналдыру"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "Оңға айналдыру"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "Солға жылжыту"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "Оңға жылжыту"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "Жаңа терезеге жылжыту"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "Сол жақтағы беттерді жабу"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "Оң жақтағы беттерді жабу"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "Басқа беттерді жабу"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "Бастапқы"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "Бастапқы қараңғы"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "Бастапқы жарық"

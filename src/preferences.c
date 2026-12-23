@@ -222,10 +222,11 @@ create_indent_style_row(void)
 static void
 on_theme_changed(GObject *combo, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data G_GNUC_UNUSED)
 {
-    gpointer item = adw_combo_row_get_selected_item(ADW_COMBO_ROW(combo));
-    if (!item) return;
-    
-    const char *name = gtk_string_object_get_string(GTK_STRING_OBJECT(item));
+    /* By position: the names shown for the built-in themes are translated */
+    guint selected = adw_combo_row_get_selected(ADW_COMBO_ROW(combo));
+    if (selected == GTK_INVALID_LIST_POSITION) return;
+
+    const char *name = theme_manager_get_name((int)selected);
     if (!name) return;
     
     theme_manager_apply_theme(name);
@@ -278,7 +279,9 @@ void show_preferences_dialog(GtkWindow *parent, EditorWidget *editor)
     guint active_idx = 0;
     for (int i = 0; i < count; i++) {
         const char *n = theme_manager_get_name(i);
-        gtk_string_list_append(theme_list, n);
+        /* The built-in themes; the names of the others are not translated */
+        gboolean builtin = !strcmp(n, "Default") || !strcmp(n, "Default Dark") || !strcmp(n, "Default Light");
+        gtk_string_list_append(theme_list, builtin ? _(n) : n);
         if (current && g_strcmp0(n, current->name) == 0) active_idx = (guint)i;
     }
     adw_combo_row_set_model(ADW_COMBO_ROW(theme_row), G_LIST_MODEL(theme_list));

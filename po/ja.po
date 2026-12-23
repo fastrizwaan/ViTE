@@ -11,7 +11,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2025-05-11 11:51+0900\n"
 "Last-Translator: Kusano Takayuki <https://bsky.app/profile/tkusano.jp>\n"
 "Language-Team: Japanese <https://l10n.gnome.org/teams/ja/>\n"
@@ -22,88 +22,343 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Gtranslator 48.0\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
+msgstr ""
+
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "テキストエディター"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "どんな大きさのテキストファイルも編集"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "テキスト;エディター;メモ帳;コード;プログラミング;ログ;text;editor;"
+
+#: src/document.c:2588
+#, c-format
+msgid "Not enough disk space in %s"
+msgstr "%s のディスク容量が足りません"
+
+#: src/document.c:2600
+#, c-format
+msgid "Cannot write to the folder %s: %s"
+msgstr "フォルダー %s に書き込めません: %s"
+
+#: src/document.c:2650
+#, c-format
+msgid "The file could not be replaced: %s"
+msgstr "ファイルを置き換えられませんでした: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "閉じる"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "大文字/小文字の変更に失敗しました"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "この操作を安全に行うためのディスク容量が足りません。"
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "システムにコピーできません"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
+msgstr ""
+"選択したテキストはシステムのクリップボードには大きすぎます。\n"
+"\n"
+"「内部コピー」を使うと、メモリを使わずに ViTE のタブ間でテキストを移動できま"
+"す。"
+
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "内部コピー (メモリ不使用)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
+msgstr ""
+"%.2f MB をコピーします。利用可能なメモリは %.2f MB です。\n"
+"\n"
+"この操作により、アプリが固まったり、メモリ不足で終了したりする可能性がありま"
+"す。"
+
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "大きなコピー操作"
+
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "キャンセル"
+
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "システムコピー"
+
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "ドキュメントは変更されませんでした。"
+
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "切り取り"
+
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "コピー"
+
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "貼り付け"
+
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "削除"
+
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "元に戻す"
+
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "やり直す"
+
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "すべて選択"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "小文字 (abc)"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "大文字 (ABC)"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "タイトルケース"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "大文字/小文字を反転"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "大文字/小文字を変更"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
+msgid "Plain Text"
+msgstr "プレーンテキスト"
+
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+msgid "Header"
+msgstr "ヘッダー"
+
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
+msgid "Desktop Entry"
+msgstr "デスクトップエントリ"
+
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "構文の強調表示"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "名称未設定"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "ファイル: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "%d / %d ページ"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "ViTE ドキュメント"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "印刷に失敗しました"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "履歴なし"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "すべて置換"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "フィルター中..."
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
 msgid "No matches"
 msgstr "一致なし"
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d / %zu 件"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
 #, c-format
 msgid "%zu matches"
 msgstr "%zu 件の一致"
 
-#: src/find-replace-bar.c:199
+#: src/find-replace-bar.c:430
 #, c-format
 msgid "Finding... %d%% (%zu)"
 msgstr "検索中... %d%% (%zu)"
 
-#: src/find-replace-bar.c:302
+#: src/find-replace-bar.c:550
 #, c-format
 msgid "Filtering... %d%% (%zu)"
 msgstr "フィルター中... %d%% (%zu)"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
-msgstr "フィルター中..."
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "無効な正規表現です"
 
-#: src/find-replace-bar.c:409
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "検索失敗"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
 msgid "Finding..."
 msgstr "検索中..."
 
-#: src/find-replace-bar.c:688
-msgid "Find"
-msgstr ""
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "置換中… %.0f%%"
 
-#: src/find-replace-bar.c:711
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "置換に失敗しました。何も変更されていません"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "完了 (%d 件置換)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "取り消しました"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "検索する文字列を入力"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "置換中…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "停止"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "正規表現が正しくないか、ディスク容量が足りません"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "置換するためのディスク容量が足りません"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
+msgid "Find"
+msgstr "検索"
+
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "検索 (Shift+Enter で改行)"
+
+#: src/find-replace-bar.c:994
 msgid "Previous Match"
 msgstr "前の一致"
 
-#: src/find-replace-bar.c:715
+#: src/find-replace-bar.c:998
 msgid "Next Match"
 msgstr "次の一致"
 
-#: src/find-replace-bar.c:723
+#: src/find-replace-bar.c:1006
 msgid "Toggle Replace"
 msgstr "置換を切り替え"
 
-#: src/find-replace-bar.c:741
+#: src/find-replace-bar.c:1035
 msgid "Regular expression"
 msgstr "正規表現"
 
-#: src/find-replace-bar.c:745
+#: src/find-replace-bar.c:1039
 msgid "Case sensitive"
 msgstr "大文字小文字を区別"
 
-#: src/find-replace-bar.c:749
+#: src/find-replace-bar.c:1043
 msgid "Match whole word only"
 msgstr "単語全体に一致"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
 msgid "Replace"
 msgstr "置換"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "検索/置換"
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "置換 (Shift+Enter で改行)"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
-msgid "Plain Text"
-msgstr "プレーンテキスト"
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "行をフィルター (Ctrl+Shift+F)"
 
-#: src/main.c:29 src/main.c:4625
-msgid "Header"
-msgstr "ヘッダー"
-
-#: src/main.c:34 src/main.c:4630
-msgid "Desktop Entry"
-msgstr "デスクトップエントリ"
-
-#: src/main.c:496
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "変更を保存しますか?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"開いているドキュメントに保存されていない変更があります。\n"
+"保存しないと変更内容が完全に失われます。"
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -111,197 +366,371 @@ msgstr ""
 "開いている文書に未保存の変更内容が含まれています。保存しないと変更内容が完全"
 "に失われます。"
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "キャンセル"
+#: src/main.c:670
+msgid "Discard"
+msgstr "保存しない"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
-msgstr "すべて破棄(_D)"
+msgstr "すべて破棄"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "保存"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "変更を破棄(_D)"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "名称未設定 %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "ディスクから再読み込みしますか?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"現在のタブの内容がディスク上のファイルで置き換えられ、元に戻す履歴が消去され"
+"ます。保存されていない変更は失われます。"
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "変更を破棄(_D)"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "再読み込み"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr "最近使ったものから削除"
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "ファイルの操作"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr "すべてクリア(_C)"
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "指定行へ移動"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "全画面を終了"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "開く"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "文書を検索"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "ファイルを開けませんでした"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "新しいタブ"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "新しいウィンドウ"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "名前を付けて保存(_A)…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "ファイルを開く"
 
-#: src/main.c:4563
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "名前を付けて保存"
+
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "タブを閉じる"
+
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "閉じたタブを開き直す"
+
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "エディターの操作"
+
+#: src/main.c:1045 src/main.c:5967
+msgid "Print"
+msgstr "印刷…"
+
+#: src/main.c:1046
+msgid "Quit"
+msgstr "終了"
+
+#: src/main.c:1052 src/main.c:5884
 msgid "Filter Lines"
 msgstr "行をフィルター"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "検索/置換"
-
-#: src/main.c:4565
-msgid "Go to Line…"
+#: src/main.c:1055
+msgid "Go to Line"
 msgstr "指定行へ移動"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "行番号の表示"
+#: src/main.c:1056
+msgid "View Options"
+msgstr "表示オプション"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr "コード折りたたみを有効にする"
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr "オーバービューマップを表示"
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr "右端で折り返す"
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr "ステータスバーを表示"
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr "保存ボタンを表示"
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr "左に分割"
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr "下に分割"
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr "右に分割"
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "検索を閉じる"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "表示"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "エンコード(_E)"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "Unix/Linux (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "Windows (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr "レガシー Mac (CR)"
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "改行文字:"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "ファイル名"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "文書"
-
-#: src/main.c:4642
-msgid "Print"
-msgstr "印刷…(_P)"
-
-#: src/main.c:4647
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
 msgstr "全画面"
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "キーボードショートカット(_K)"
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "拡大"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "テキストエディターについて(_B)"
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "縮小"
 
-#: src/main.c:4655
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "拡大縮小をリセット"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "GTK4 と Libadwaita で作られた仮想テキストエディター。"
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "作者"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "ディスク上のファイルが変更されました"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "ファイルが別のプログラムによって変更されました。"
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "変更を破棄して再読み込み"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "未保存のドキュメント"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr ""
+"ファイル “%s” が見つかりませんでした。移動または削除された可能性があります。"
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "ファイルが見つかりません"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "最近使ったファイルを消去しますか?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr ""
+"最近使ったファイルの一覧からすべての項目が削除されます。この操作は元に戻せま"
+"せん。"
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "すべて消去"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "最近使ったものから削除"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "すべてクリア"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "指定行へ移動"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "移動"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "保存中"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "実行中の操作をどうするか選んでください。"
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "中止して閉じる"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "保存後に閉じる"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "保存を中止"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "保存を続ける"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "読み込み中"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "読み込みを中止"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "読み込みを続ける"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "全画面を終了"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "開く"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "文書を検索"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "最近使ったファイル"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "名前を付けて保存…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "検索/置換"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "指定行へ移動…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "行番号の表示"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "コード折りたたみを有効にする"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "オーバービューマップを表示"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "右端で折り返す"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "ステータスバーを表示"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "保存ボタンを表示"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "ターミナル"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "左に分割"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "下に分割"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "右に分割"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "ビューを閉じる"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "表示"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "エンコード"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "Unix/Linux (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "Windows (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "レガシー Mac (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "改行コード"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "ファイルの種類"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "ドキュメント"
+
+#: src/main.c:5988
 msgid "Preferences"
-msgstr "設定(_R)"
+msgstr "設定"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "キーボードショートカット"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "ViTE について"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "メインメニュー"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
 msgstr "新しいタブ (Ctrl+T)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "新しいタブ"
+msgstr "開いているタブ"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr "保存失敗"
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "ファイルの再読み込みに失敗しました"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "ファイルを開けませんでした"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
 msgstr "OK"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "保存失敗"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "保存先の文字コード"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -309,137 +738,223 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"このドキュメントの一部の文字は %s で表現できないため、保存したファイルでは "
+"“?” に置き換えられました。\n"
+"\n"
+"すべての文字を残すには、文字コードを UTF-8 に切り替えてください。"
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
 msgstr "保存時に文字が失われました"
 
-#: src/main.c:5625
-msgid "Could not start save operation. Check permissions or disk space."
-msgstr "保存操作を開始できませんでした。権限またはディスク容量を確認してください。"
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr "ドキュメントはまだ変更中です。完了してからもう一度保存してください。"
 
-#: src/main.c:5712
+#: src/main.c:7308
+msgid "Could not start save operation. Check permissions or disk space."
+msgstr ""
+"保存操作を開始できませんでした。権限またはディスク容量を確認してください。"
+
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
 msgstr "%s に保存できない文字があります。\\n続行すると置き换えられます。"
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "サポートされていないエンコード"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "とにかく保存"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "UTF-8 として保存"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "名前を付けて保存"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "保存できるのは、ローカルのパスで開けるファイルだけです。"
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "カスタムフォント"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
 msgstr "フォント名"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
 msgstr "選択..."
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "インデント"
+#: src/preferences.c:210
+msgid "Character"
+msgstr "文字"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr "テーマ"
+#: src/preferences.c:212
+msgid "Space"
+msgstr "空白"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr "カラーテーマ"
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "タブ"
 
-#: src/preferences.c:193
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "外観"
+
+#: src/preferences.c:252
 msgid "Display"
 msgstr "表示"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "現在の行の強調表示"
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "行番号の表示"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr "タイポグラフィ"
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "インターフェイス"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr "行の折り返し"
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "テーマ"
 
-#: src/preferences.c:222
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "エディター"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "フォント"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "インデント"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "自動インデント"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "タブあたりの空白数"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "インデントあたりの空白数"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "振る舞い"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "右マージンを表示"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "右マージンの位置"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "テキストの折り返し"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "強調表示"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "インデント"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "現在の行の強調表示"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "対応するカッコの強調表示"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "タブ"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "空白"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "インデントの方式"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "タブの幅"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "インデントの幅"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
 msgstr "タブ: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
 msgstr "<span font_weight='normal'>挿入</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
 msgstr "<span font_weight='bold'>上書</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
 msgstr "タブ: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "空白: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "シェルスクリプト"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "左にスクロール"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "右にスクロール"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "左へ移動"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "右へ移動"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "新しいウィンドウへ移動"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "左側のタブを閉じる"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "右側のタブを閉じる"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "他のタブを閉じる"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "デフォルト"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "デフォルト (ダーク)"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "デフォルト (ライト)"

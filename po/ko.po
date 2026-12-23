@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2025-03-07 10:44+0900\n"
 "Last-Translator: DaeHyun Sung <sungdh86+git@gmail.com>\n"
 "Language-Team: Korean <gnome-kr@googlegroups.com>\n"
@@ -19,88 +19,342 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.5\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
+msgstr ""
+
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "텍스트 편집기"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "크기에 상관없이 텍스트 파일을 편집합니다"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "텍스트;편집기;메모장;코드;프로그래밍;로그;text;editor;"
+
+#: src/document.c:2588
+#, c-format
+msgid "Not enough disk space in %s"
+msgstr "%s의 디스크 공간이 부족합니다"
+
+#: src/document.c:2600
+#, c-format
+msgid "Cannot write to the folder %s: %s"
+msgstr "%s 폴더에 쓸 수 없습니다: %s"
+
+#: src/document.c:2650
+#, c-format
+msgid "The file could not be replaced: %s"
+msgstr "파일을 바꿀 수 없습니다: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "닫기"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "대소문자 바꾸기 실패"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "이 작업을 안전하게 수행하기에는 디스크 공간이 부족합니다."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "시스템으로 복사할 수 없음"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
+msgstr ""
+"선택한 텍스트가 시스템 클립보드에 넣기에는 너무 큽니다.\n"
+"\n"
+"‘내부 복사’를 쓰면 메모리를 쓰지 않고 ViTE 탭 사이에서 텍스트를 옮길 수 있습"
+"니다."
+
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "내부 복사 (메모리 사용 안 함)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
+msgstr ""
+"%.2f MB를 복사합니다. 사용할 수 있는 메모리는 %.2f MB입니다.\n"
+"\n"
+"이 작업으로 프로그램이 멈추거나 메모리 부족으로 종료될 수 있습니다."
+
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "대용량 복사 작업"
+
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "취소"
+
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "시스템 복사"
+
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "문서를 바꾸지 않았습니다."
+
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "잘라내기"
+
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "복사"
+
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "붙여넣기"
+
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "삭제"
+
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "실행 취소"
+
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "다시 실행"
+
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "모두 선택"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "소문자"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "대문자"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "제목 대소문자"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "대소문자 뒤집기"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "대소문자 바꾸기"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
+msgid "Plain Text"
+msgstr "일반 텍스트"
+
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+msgid "Header"
+msgstr "헤더"
+
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
+msgid "Desktop Entry"
+msgstr "데스크톱 항목"
+
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "문법 강조"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "제목 없음"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "파일: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "%d / %d쪽"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "ViTE 문서"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "인쇄 실패"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "기록 없음"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "모두 바꾸기"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "필터링 중..."
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
 msgid "No matches"
 msgstr "일치 항목 없음"
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d / %zu개 일치"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
 #, c-format
 msgid "%zu matches"
 msgstr "%zu개 일치"
 
-#: src/find-replace-bar.c:199
+#: src/find-replace-bar.c:430
 #, c-format
 msgid "Finding... %d%% (%zu)"
 msgstr "찾는 중... %d%% (%zu)"
 
-#: src/find-replace-bar.c:302
+#: src/find-replace-bar.c:550
 #, c-format
 msgid "Filtering... %d%% (%zu)"
 msgstr "필터링 중... %d%% (%zu)"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
-msgstr "필터링 중..."
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "잘못된 정규 표현식"
 
-#: src/find-replace-bar.c:409
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "검색이 실패했습니다"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
 msgid "Finding..."
 msgstr "찾는 중..."
 
-#: src/find-replace-bar.c:688
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "바꾸는 중… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "바꾸기에 실패했으며, 아무것도 바꾸지 않았습니다"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "완료 (%d개 바꿈)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "취소함"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "찾을 텍스트를 입력하십시오"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "바꾸는 중…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "중지"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "정규식이 잘못되었거나 디스크 공간이 부족합니다"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "바꾸기에 필요한 디스크 공간이 부족합니다"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
 msgid "Find"
 msgstr "찾기"
 
-#: src/find-replace-bar.c:711
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "찾기 (Shift+Enter로 줄 바꿈)"
+
+#: src/find-replace-bar.c:994
 msgid "Previous Match"
 msgstr "이전 일치"
 
-#: src/find-replace-bar.c:715
+#: src/find-replace-bar.c:998
 msgid "Next Match"
 msgstr "다음 일치"
 
-#: src/find-replace-bar.c:723
+#: src/find-replace-bar.c:1006
 msgid "Toggle Replace"
 msgstr "바꾸기 토글"
 
-#: src/find-replace-bar.c:741
+#: src/find-replace-bar.c:1035
 msgid "Regular expression"
 msgstr "정규 표현식"
 
-#: src/find-replace-bar.c:745
+#: src/find-replace-bar.c:1039
 msgid "Case sensitive"
 msgstr "대소문자 구분"
 
-#: src/find-replace-bar.c:749
+#: src/find-replace-bar.c:1043
 msgid "Match whole word only"
 msgstr "단어 단위로"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
 msgid "Replace"
 msgstr "바꾸기"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "찾기/바꾸기"
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "바꾸기 (Shift+Enter로 줄 바꿈)"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
-msgid "Plain Text"
-msgstr "일반 텍스트"
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "줄 필터링 (Ctrl+Shift+F)"
 
-#: src/main.c:29 src/main.c:4625
-msgid "Header"
-msgstr "헤더"
-
-#: src/main.c:34 src/main.c:4630
-msgid "Desktop Entry"
-msgstr "데스토톱 항목"
-
-#: src/main.c:496
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "바뀐 내용을 저장합니까?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"열린 문서에 저장하지 않은 바뀐 사항이 있습니다.\n"
+"저장하지 않은 내용은 완전히 잃게 됩니다."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -108,197 +362,368 @@ msgstr ""
 "열어둔 문서에 저장하지 않은 내용이 있습니다. 저장하지 않은 내용은 완전히 잃"
 "게 됩니다."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "취소"
+#: src/main.c:670
+msgid "Discard"
+msgstr "버리기"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
-msgstr "모두 버리기(_D)"
+msgstr "모두 버리기"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "저장"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "바뀐 내용 버리기(_D)…"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "제목 없음 %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "디스크에서 다시 읽으시겠습니까?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"현재 탭의 내용을 디스크의 파일로 바꾸고 실행 취소 기록을 지웁니다. 저장하지 "
+"않은 바뀐 사항은 사라집니다."
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "바뀐 내용 버리기(_D)…"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "다시 읽기"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr "최근 항목에서 제거"
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "파일 동작"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr "모두 버리기(_C)"
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "행으로 이동"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "전체 화면 종료"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "열기"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "문서 검색"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "파일 열기"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "새 탭"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "새 창"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "다른 이름으로 저장(_A)…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "파일 열기"
 
-#: src/main.c:4563
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "다른 이름으로 저장"
+
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "탭 닫기"
+
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "닫은 탭 다시 열기"
+
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "편집기 동작"
+
+#: src/main.c:1045 src/main.c:5967
+msgid "Print"
+msgstr "인쇄…"
+
+#: src/main.c:1046
+msgid "Quit"
+msgstr "끝내기"
+
+#: src/main.c:1052 src/main.c:5884
 msgid "Filter Lines"
 msgstr "줄 필터링"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "찾기/바꾸기"
-
-#: src/main.c:4565
-msgid "Go to Line…"
+#: src/main.c:1055
+msgid "Go to Line"
 msgstr "행으로 이동"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "줄 번호 표시"
+#: src/main.c:1056
+msgid "View Options"
+msgstr "보기 옵션"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr "코드 폴딩 사용"
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr "오버뷰 맵 표시"
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr "자동 줄 바꿈"
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr "상태 표시줄 표시"
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr "저장 버튼 표시"
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr "왼쪽으로 분할"
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr "아래로 분할"
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr "오른쪽으로 분할"
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "검색 창 닫기"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "보기"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "인코딩(_E)"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "유닉스/리눅스 (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "윈도우 (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr "기존 Mac (CR)"
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "행 종결 문자:"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "파일 이름"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "문서"
-
-#: src/main.c:4642
-msgid "Print"
-msgstr "인쇄(_P)…"
-
-#: src/main.c:4647
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
 msgstr "전체화면"
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "키보드 바로 가기(_K)"
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "확대"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "텍스트 편집기 정보(_B)"
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "축소"
 
-#: src/main.c:4655
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "확대 축소 초기화"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "GTK4와 Libadwaita로 만든 가상 텍스트 편집기입니다."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "만든 사람"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "디스크의 파일이 바뀌었습니다"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "다른 프로그램이 파일을 바꾸었습니다."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "바뀐 사항을 버리고 다시 읽기"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "저장하지 않은 문서"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "‘%s’ 파일을 찾을 수 없습니다. 옮겼거나 삭제했을 수 있습니다."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "파일을 찾을 수 없음"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "최근 파일을 지우시겠습니까?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr "최근 파일 목록의 모든 항목을 제거합니다. 이 동작은 취소할 수 없습니다."
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "모두 지우기"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "최근 항목에서 제거"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "최근 항목 모두 지우기"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "행으로 이동"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "이동"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "저장하는 중"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "진행 중인 작업을 어떻게 할지 선택하십시오."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "취소하고 닫기"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "저장한 다음 닫기"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "저장 취소"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "계속 저장"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "읽어들이는 중"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "읽기 취소"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "계속 읽기"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "전체 화면 종료"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "열기"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "문서 검색"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "최근 파일"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "다른 이름으로 저장…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "찾기/바꾸기"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "행으로 이동…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "줄 번호 표시"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "코드 폴딩 사용"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "오버뷰 맵 표시"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "자동 줄 바꿈"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "상태 표시줄 표시"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "저장 버튼 표시"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "터미널"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "왼쪽으로 분할"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "아래로 분할"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "오른쪽으로 분할"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "보기 닫기"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "보기"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "인코딩"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "유닉스/리눅스 (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "윈도우 (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "기존 Mac (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "줄 끝"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "파일 형식"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "문서"
+
+#: src/main.c:5988
 msgid "Preferences"
-msgstr "기본 설정(_R)"
+msgstr "기본 설정"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "키보드 바로 가기"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "ViTE 정보"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "주 메뉴"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
 msgstr "저장 (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "새 탭"
+msgstr "열린 탭"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr "저장 실패"
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "파일을 다시 읽는 데 실패했습니다"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "파일을 여는 데 실패했습니다"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
 msgstr "확인"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "저장 실패"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "대상 인코딩"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -306,137 +731,222 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"이 문서의 일부 문자는 %s(으)로 나타낼 수 없어 저장한 파일에서 ‘?’로 바뀌었습"
+"니다.\n"
+"\n"
+"모든 문자를 유지하려면 UTF-8 인코딩으로 바꾸십시오."
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
 msgstr "저장 중 문자 유실"
 
-#: src/main.c:5625
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr "문서가 아직 바뀌는 중입니다. 끝나면 다시 저장하십시오."
+
+#: src/main.c:7308
 msgid "Could not start save operation. Check permissions or disk space."
 msgstr "저장 작업을 시작할 수 없습니다. 권한이나 디스크 공간을 확인하십시오."
 
-#: src/main.c:5712
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
 msgstr "%s에서 저장할 수 없는 문자가 있습니다.\\n계속하면 교체됩니다."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "지원되지 않는 인코딩"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "그냥 저장"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "UTF-8로 저장"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "다른 이름으로 저장"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "로컬 경로로 접근할 수 있는 파일만 저장할 수 있습니다."
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "개별 설정 글꼴"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
 msgstr "글꼴 이름"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
 msgstr "선택..."
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "들여쓰기"
+#: src/preferences.c:210
+msgid "Character"
+msgstr "문자"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr "테마"
+#: src/preferences.c:212
+msgid "Space"
+msgstr "공백"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr "색상 테마"
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "탭"
 
-#: src/preferences.c:193
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "모양"
+
+#: src/preferences.c:252
 msgid "Display"
 msgstr "표시"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "현재 줄 강조"
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "줄 번호 표시"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr "타이포그래피"
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "인터페이스"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr "줄 바꿈"
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "테마"
 
-#: src/preferences.c:222
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "편집기"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "글꼴"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "들여쓰기"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "자동 들여쓰기"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "탭당 공백 수"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "들여쓰기당 공백 수"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "동작"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "오른쪽 여백 표시"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "우측 여백 위치"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "텍스트 줄 바꿈"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "강조"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "자동 들여쓰기"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "현재 줄 강조"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "일치하는 괄호 강조"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "탭"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "공백"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "들여쓰기 방식"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "탭 간격"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "들여쓰기 간격"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
 msgstr "탭: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
 msgstr "<span font_weight='normal'>삽입</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
 msgstr "<span font_weight='bold'>덮어</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
 msgstr "탭: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "공백: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "셸 스크립트"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "왼쪽으로 스크롤"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "오른쪽으로 스크롤"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "왼쪽으로 이동"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "오른쪽으로 이동"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "새 창으로 옮기기"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "왼쪽 탭 닫기"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "오른쪽 탭 닫기"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "다른 탭 닫기"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "기본값"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "기본 어두움"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "기본 밝음"

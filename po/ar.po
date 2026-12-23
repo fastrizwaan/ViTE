@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2025-08-03 20:01+0300\n"
 "Last-Translator: Ahmed Najmawi <iramosu@protonmail.com>\n"
 "Language-Team: Arabic <Arabic>\n"
@@ -21,285 +21,710 @@ msgstr ""
 "&& n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5);\n"
 "X-Generator: Poedit 3.6\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
+msgstr ""
+
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "محرّر النصوص"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "حرّر ملفات نصية من أي حجم"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "نص;محرر;مفكرة;كود;برمجة;سجل;log;"
+
+#: src/document.c:2588
+#, c-format
+msgid "Not enough disk space in %s"
+msgstr "لا توجد مساحة كافية على القرص في %s"
+
+#: src/document.c:2600
+#, c-format
+msgid "Cannot write to the folder %s: %s"
+msgstr "تعذّرت الكتابة في المجلد %s: ‏%s"
+
+#: src/document.c:2650
+#, c-format
+msgid "The file could not be replaced: %s"
+msgstr "تعذّر استبدال الملف: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "أغلق"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "فشل تغيير حالة الأحرف"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "لا توجد مساحة كافية على القرص لتنفيذ هذه العملية بأمان."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "تعذّر النسخ إلى النظام"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
+msgstr ""
+"النص المحدد أكبر من أن يُنسخ إلى حافظة النظام.\n"
+"\n"
+"يمكنك استخدام «النسخ الداخلي» لنقل النص بين ألسنة ViTE دون استهلاك الذاكرة."
+
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "نسخ داخلي (دون ذاكرة)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
+msgstr ""
+"يجري نسخ %.2f م.بايت. الذاكرة المتاحة %.2f م.بايت.\n"
+"\n"
+"قد تؤدي هذه العملية إلى تجميد التطبيق أو انهياره بسبب نقص الذاكرة."
+
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "عملية نسخ كبيرة"
+
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "ألغِ"
+
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "نسخ إلى النظام"
+
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "لم يتغيّر المستند."
+
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "قصّ"
+
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "انسخ"
+
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "ألصق"
+
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "احذف"
+
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "تراجع"
+
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "أعِد"
+
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "اختر الكل"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "أحرف صغيرة"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "أحرف كبيرة"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "حالة العنوان"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "عكس حالة الأحرف"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "غيّر حالة الأحرف"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
+msgid "Plain Text"
+msgstr "نص عادي"
+
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+msgid "Header"
+msgstr "ملف ترويسة"
+
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
+msgid "Desktop Entry"
+msgstr "مدخل سطح المكتب"
+
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "إبراز الصياغة"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "بلا عنوان"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "الملف: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "الصفحة %d من %d"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "مستند ViTE"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "فشلت الطباعة"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "لا يوجد تاريخ"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "استبدل الكل"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "تصفية..."
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
 msgid "No matches"
 msgstr "لا توجد تطابقات"
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d من %zu تطابقات"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
 #, c-format
 msgid "%zu matches"
 msgstr "%zu تطابق"
 
-#: src/find-replace-bar.c:199
+#: src/find-replace-bar.c:430
 #, c-format
 msgid "Finding... %d%% (%zu)"
 msgstr "بحث... %d%% (%zu)"
 
-#: src/find-replace-bar.c:302
+#: src/find-replace-bar.c:550
 #, c-format
 msgid "Filtering... %d%% (%zu)"
 msgstr "تصفية... %d%% (%zu)"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
-msgstr "تصفية..."
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "تعبير نمطي غير صالح"
 
-#: src/find-replace-bar.c:409
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "فشل البحث"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
 msgid "Finding..."
 msgstr "بحث..."
 
-#: src/find-replace-bar.c:688
-msgid "Find"
-msgstr ""
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "يجري الاستبدال… %.0f%%"
 
-#: src/find-replace-bar.c:711
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "فشل الاستبدال، ولم يتغيّر شيء"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "تم (استُبدل %d)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "أُلغي"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "أدخل نص البحث"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "يجري الاستبدال…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "أوقف"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "تعبير نمطي غير صالح، أو لا توجد مساحة كافية على القرص"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "لا توجد مساحة كافية على القرص للاستبدال"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
+msgid "Find"
+msgstr "ابحث"
+
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "ابحث (Shift+Enter لسطر جديد)"
+
+#: src/find-replace-bar.c:994
 msgid "Previous Match"
 msgstr "المطابقة السابقة"
 
-#: src/find-replace-bar.c:715
+#: src/find-replace-bar.c:998
 msgid "Next Match"
 msgstr "المطابقة التالية"
 
-#: src/find-replace-bar.c:723
+#: src/find-replace-bar.c:1006
 msgid "Toggle Replace"
 msgstr "تبديل الاستبدال"
 
-#: src/find-replace-bar.c:741
+#: src/find-replace-bar.c:1035
 msgid "Regular expression"
 msgstr "تعبير نمطي"
 
-#: src/find-replace-bar.c:745
+#: src/find-replace-bar.c:1039
 msgid "Case sensitive"
-msgstr "संवेदनशील لِحالة الأحرف"
+msgstr "مطابقة حالة الأحرف"
 
-#: src/find-replace-bar.c:749
+#: src/find-replace-bar.c:1043
 msgid "Match whole word only"
 msgstr "مطابقة الكلمة بالكامل فقط"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
 msgid "Replace"
 msgstr "استبدل"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "استبدّل الكل"
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "استبدل (Shift+Enter لسطر جديد)"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
-msgid "Plain Text"
-msgstr "نص عادي"
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "تصفية الأسطر (Ctrl+Shift+F)"
 
-#: src/main.c:29 src/main.c:4625
-msgid "Header"
-msgstr "الرأس"
-
-#: src/main.c:34 src/main.c:4630
-msgid "Desktop Entry"
-msgstr "مدخل سطح المكتب"
-
-#: src/main.c:496
+#: src/main.c:598
 msgid "Save Changes?"
-msgstr "سَتَحفَظُ التغييرات؟"
+msgstr "أتريد حفظ التغييرات؟"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"يحتوي المستند المفتوح على تغييرات غير محفوظة.\n"
+"ستُحذف التغييرات الغير المحفوظة نهائيًا."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
 msgstr ""
 "في المستندات المفتوحة تغييرات لم تحفظ. ستُحذف التغييرات الغير المحفوظة نهائيًا."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "أ_لغِ"
+#: src/main.c:670
+msgid "Discard"
+msgstr "تجاهل"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
-msgstr "أ_همل الكل"
+msgstr "أهمل الكل"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "احفظ"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "أ_همل التغييرات…"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "بلا عنوان %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "أتريد إعادة التحميل من القرص؟"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"سيُستبدل محتوى اللسان الحالي بمحتوى الملف على القرص، وسيُمسح تاريخ التراجع. "
+"ستفقد التغييرات غير المحفوظة."
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "أ_همل التغييرات…"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "أعِد التحميل"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr "إزالة من العناصر الأخيرة"
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "عمليات الملفات"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr "ام_حُ الكل"
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "اذهب إلى السطر"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "غادر ملء الشاشة"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "ا_فتح"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "ابحث في المستندات"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "تعذَّر فتح الملف"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "لسان جديد"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "نافذة جديدة"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "احفظ _باسم…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "افتح ملفًا"
 
-#: src/main.c:4563
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "احفظ باسم"
+
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "أغلق اللسان"
+
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "أعِد فتح اللسان المغلق"
+
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "إجراءات المحرر"
+
+#: src/main.c:1045 src/main.c:5967
+msgid "Print"
+msgstr "اطبع…"
+
+#: src/main.c:1046
+msgid "Quit"
+msgstr "أنهِ"
+
+#: src/main.c:1052 src/main.c:5884
 msgid "Filter Lines"
 msgstr "تصفية الأسطر"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "ابحث\\استبدل"
-
-#: src/main.c:4565
-msgid "Go to Line…"
+#: src/main.c:1055
+msgid "Go to Line"
 msgstr "اذهب إلى السطر"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "أظهر أرقام السطور"
+#: src/main.c:1056
+msgid "View Options"
+msgstr "خيارات العرض"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr "تمكين طي التعليمات البرمجية"
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr "إظهار خارطة النظرة العامة"
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr "ملتف النص"
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr "شريط الحالة مرئي"
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr "إظهار زر الحفظ"
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr "تقسيم لليسار"
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr "تقسيم للأسفل"
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr "تقسيم لليمين"
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "أغلق البحث"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "عرض"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "ال_ترميز"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "يونكس\\لينكس (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "ويندوز (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr "ماك القديم (CR)"
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "غيِّر الترميز"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "اسم الملف"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "المستندات"
-
-#: src/main.c:4642
-msgid "Print"
-msgstr "ا_طبع…"
-
-#: src/main.c:4647
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
 msgstr "املئ الشاشة"
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "ا_ختصارات لوحة المفاتيح"
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "قرّب"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "عَنْ محرِّر النصوص"
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "بعّد"
 
-#: src/main.c:4655
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "تصفير التقريب"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "محرر نصوص افتراضي مبني باستخدام GTK4 وLibadwaita."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "أنشأه"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "تغيّر الملف على القرص"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "غيّر برنامج آخر هذا الملف."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "تجاهل التغييرات وأعد التحميل"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "مستند غير محفوظ"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "تعذّر العثور على الملف «%s». ربما نُقل أو حُذف."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "الملف غير موجود"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "أتريد مسح الملفات الحديثة؟"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr ""
+"ستُزال كل العناصر من قائمة الملفات الحديثة. لا يمكن التراجع عن هذا الإجراء."
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "امسح الكل"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "إزالة من العناصر الأخيرة"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "امسح كل الملفات الحديثة"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "اذهب إلى السطر"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "اذهب"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "الحفظ جارٍ"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "اختر كيفية المتابعة مع العملية الجارية."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "ألغِ وأغلق"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "أغلق بعد الحفظ"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "ألغِ الحفظ"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "تابع الحفظ"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "التحميل جارٍ"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "ألغِ التحميل"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "تابع التحميل"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "غادر ملء الشاشة"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "افتح"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "ابحث في المستندات"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "الملفات الحديثة"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "احفظ باسم…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "ابحث واستبدل"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "اذهب إلى السطر…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "أظهر أرقام السطور"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "تمكين طي التعليمات البرمجية"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "إظهار خارطة النظرة العامة"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "التفاف النص"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "أظهر شريط الحالة"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "إظهار زر الحفظ"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "الطرفية"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "تقسيم لليسار"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "تقسيم للأسفل"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "تقسيم لليمين"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "أغلق العرض"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "عرض"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "الترميز"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "يونكس\\لينكس (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "ويندوز (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "ماك القديم (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "نهاية السطر"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "نوع الملف"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "المستند"
+
+#: src/main.c:5988
 msgid "Preferences"
-msgstr "ال_تفضيلات"
+msgstr "التفضيلات"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "اختصارات لوحة المفاتيح"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "عن ViTE"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "القائمة الرئيسية"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
 msgstr "حفظ (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "لسان جديد"
+msgstr "الألسنة المفتوحة"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr "فشل الحفظ"
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "تعذّرت إعادة تحميل الملف"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "تعذّر فتح الملف"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
 msgstr "موافق"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "فشل الحفظ"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "الترميز الهدف"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -307,137 +732,222 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"لا يمكن تمثيل بعض محارف هذا المستند في %s، فاستُبدلت بعلامة «?» في الملف "
+"المحفوظ.\n"
+"\n"
+"انتقل إلى ترميز UTF-8 للحفاظ على كل المحارف."
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
 msgstr "فُقدت أحرف أثناء الحفظ"
 
-#: src/main.c:5625
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr "ما زال المستند قيد التغيير. احفظه مرة أخرى عند الانتهاء."
+
+#: src/main.c:7308
 msgid "Could not start save operation. Check permissions or disk space."
 msgstr "تعذر بدء عملية الحفظ. تحقق من الأذونات أو مساحة القرص."
 
-#: src/main.c:5712
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
 msgstr "لا يمكن حفظ بعض الأحرف بترميز %s.\\nسيتم استبدالها إذا تابعت."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "ترميز غير مدعوم"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "حفظ على أي حال"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "حفظ كـ UTF-8"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "احفظ باسم"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "لا يمكن حفظ إلا الملفات التي يمكن الوصول إليها عبر مسار محلي."
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "خط مخصَّص"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
 msgstr "اسم الخط"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
 msgstr "اختيار..."
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "الإزاحة"
+#: src/preferences.c:210
+msgid "Character"
+msgstr "المحرف"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr "سمة"
+#: src/preferences.c:212
+msgid "Space"
+msgstr "مسافة"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr "سمة اللون"
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "جدولة"
 
-#: src/preferences.c:193
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "المظهر"
+
+#: src/preferences.c:252
 msgid "Display"
 msgstr "العرض"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "ظَلِّل السطر الحالي"
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "أظهر أرقام السطور"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr "الطباعة"
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "الواجهة"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr "لف الأسطر"
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "سمة"
 
-#: src/preferences.c:222
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "المحرر"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "الخط"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "الإزاحة"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "إزاحة تلقائية"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "المسافات لكل جدولة"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "المسافات لكل إزاحة"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "السلوك"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "اعرض الحاشية اليمنى"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "موضع الهامش الأيمن"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "لَف النص"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "الإبراز"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "إزاحة آلية"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "ظَلِّل السطر الحالي"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "ظَلِّل الأقواس المتوافقة"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "جدولات"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "مسافات"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "وضع الإزاحة"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "عرض الجدولة"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "عرض الإزاحة"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr "لسان جديد"
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr "الإزاحة"
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
 msgstr "علامة تبويب: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
 msgstr "<span font_weight='normal'>INS</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
 msgstr "<span font_weight='bold'>OVR</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
 msgstr "علامة تبويب: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "مسافات: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "سكربت صدفة"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "مرر لليسار"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "مرر لليمين"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "انقل لليسار"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "انقل لليمين"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "انقل إلى نافذة جديدة"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "أغلق الألسنة إلى اليسار"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "أغلق الألسنة إلى اليمين"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "أغلق الألسنة الأخرى"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "المبدئي"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "المبدئي الداكن"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "المبدئي الفاتح"

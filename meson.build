@@ -81,9 +81,13 @@ executable('vite',
   dependencies : app_deps,
   install : true)
 
-# Install desktop file
-install_data(
-  'data/io.github.fastrizwaan.ViTE.desktop',
+# Install desktop file, with its translations
+i18n.merge_file(
+  input: 'data/io.github.fastrizwaan.ViTE.desktop',
+  output: 'io.github.fastrizwaan.ViTE.desktop',
+  type: 'desktop',
+  po_dir: 'po',
+  install: true,
   install_dir: join_paths(get_option('datadir'), 'applications')
 )
 
@@ -127,9 +131,13 @@ install_data(
 #   dependencies : [gtk_dep, adw_dep, m_dep],
 #   install : false)
 
-# Install AppData/AppStream metadata
-install_data(
-  'data/io.github.fastrizwaan.ViTE.metainfo.xml',
+# Install AppData/AppStream metadata, with its translations
+i18n.merge_file(
+  input: 'data/io.github.fastrizwaan.ViTE.metainfo.xml',
+  output: 'io.github.fastrizwaan.ViTE.metainfo.xml',
+  type: 'xml',
+  po_dir: 'po',
+  install: true,
   install_dir: join_paths(get_option('datadir'), 'metainfo')
 )
 

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2025-03-03 21:37+0330\n"
 "Last-Translator: Danial Behzadi <dani.behzi@ubuntu.com>\n"
 "Language-Team: Persian <fa@li.org>\n"
@@ -19,88 +19,342 @@ msgstr ""
 "X-DamnedLies-Scope: partial\n"
 "X-Generator: Poedit 3.5\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
+msgstr ""
+
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "ویرایشگر متن"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "ویرایش پرونده‌های متنی با هر اندازه‌ای"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "متن;ویرایشگر;دفترچه;کد;برنامه‌نویسی;گزارش;log;"
+
+#: src/document.c:2588
+#, c-format
+msgid "Not enough disk space in %s"
+msgstr "فضای کافی روی دیسک در %s نیست"
+
+#: src/document.c:2600
+#, c-format
+msgid "Cannot write to the folder %s: %s"
+msgstr "نمی‌توان در شاخهٔ %s نوشت: %s"
+
+#: src/document.c:2650
+#, c-format
+msgid "The file could not be replaced: %s"
+msgstr "پرونده جایگزین نشد: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "بستن"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "تغییر بزرگی و کوچکی حروف شکست خورد"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "فضای کافی روی دیسک برای انجام امن این عملیات نیست."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "رونوشت به سامانه ممکن نیست"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
+msgstr ""
+"متن گزیده برای تخته‌گیرهٔ سامانه بیش از حد بزرگ است.\n"
+"\n"
+"می‌توانید با «رونوشت درونی» متن را بدون مصرف حافظه میان زبانه‌های ViTE جابه‌جا "
+"کنید."
+
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "رونوشت درونی (بدون حافظه)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
+msgstr ""
+"در حال رونوشت %.2f مگابایت. حافظهٔ در دسترس %.2f مگابایت.\n"
+"\n"
+"این عملیات ممکن است برنامه را قفل کند یا به دلیل کمبود حافظه از کار بیندازد."
+
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "عملیات رونوشت بزرگ"
+
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "لغو"
+
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "رونوشت سامانه"
+
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "سند تغییر نکرد."
+
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "برش"
+
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "رونوشت"
+
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "چسباندن"
+
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "حذف"
+
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "برگردان"
+
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "انجام دوباره"
+
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "انتخاب همه"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "حروف کوچک"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "حروف بزرگ"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "حالت عنوان"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "وارونگی بزرگی حروف"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "تغییر بزرگی و کوچیکی"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
+msgid "Plain Text"
+msgstr "متن خام"
+
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+msgid "Header"
+msgstr "هدر"
+
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
+msgid "Desktop Entry"
+msgstr "ورودی دسکتاپ"
+
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "پررنگ‌سازی نحو"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "بدون عنوان"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "پرونده: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "صفحهٔ %d از %d"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "سند ViTE"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "چاپ شکست خورد"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "بدون تاریخچه"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "جای‌گزینی همه"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "در حال فیلتر کردن..."
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
 msgid "No matches"
 msgstr "هیچ موردی یافت نشد"
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d از %zu مطابقت"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
 #, c-format
 msgid "%zu matches"
 msgstr "%zu مورد منطبق"
 
-#: src/find-replace-bar.c:199
+#: src/find-replace-bar.c:430
 #, c-format
 msgid "Finding... %d%% (%zu)"
 msgstr "در حال یافتن... %d%% (%zu)"
 
-#: src/find-replace-bar.c:302
+#: src/find-replace-bar.c:550
 #, c-format
 msgid "Filtering... %d%% (%zu)"
 msgstr "در حال فیلتر کردن... %d%% (%zu)"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
-msgstr "در حال فیلتر کردن..."
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "عبارت باقاعدهٔ نامعتبر"
 
-#: src/find-replace-bar.c:409
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "جست‌وجو شکست خورد"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
 msgid "Finding..."
 msgstr "در حال یافتن..."
 
-#: src/find-replace-bar.c:688
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "در حال جایگزینی… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "جایگزینی شکست خورد، چیزی تغییر نکرد"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "انجام شد (%d جایگزینی)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "لغو شده"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "متن جست‌وجو را وارد کنید"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "در حال جایگزینی…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "توقّف"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "عبارت باقاعدهٔ نامعتبر یا فضای ناکافی دیسک"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "فضای کافی روی دیسک برای جایگزینی نیست"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
 msgid "Find"
 msgstr "یافتن"
 
-#: src/find-replace-bar.c:711
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "یافتن (Shift+Enter برای خط جدید)"
+
+#: src/find-replace-bar.c:994
 msgid "Previous Match"
 msgstr "نتیجهٔ پیشین"
 
-#: src/find-replace-bar.c:715
+#: src/find-replace-bar.c:998
 msgid "Next Match"
 msgstr "نتیجهٔ بعدی"
 
-#: src/find-replace-bar.c:723
+#: src/find-replace-bar.c:1006
 msgid "Toggle Replace"
 msgstr "تغییر وضعیت جایگزینی"
 
-#: src/find-replace-bar.c:741
+#: src/find-replace-bar.c:1035
 msgid "Regular expression"
 msgstr "عبارت باقاعده"
 
-#: src/find-replace-bar.c:745
+#: src/find-replace-bar.c:1039
 msgid "Case sensitive"
 msgstr "حساس به حروف"
 
-#: src/find-replace-bar.c:749
+#: src/find-replace-bar.c:1043
 msgid "Match whole word only"
 msgstr "فقط مطابقت کلمه کامل"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
 msgid "Replace"
 msgstr "جایگزینی"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "جای‌گزینی همه"
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "جایگزینی (Shift+Enter برای خط جدید)"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
-msgid "Plain Text"
-msgstr "متن خام"
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "فیلتر کردن خطوط (Ctrl+Shift+F)"
 
-#: src/main.c:29 src/main.c:4625
-msgid "Header"
-msgstr "هدر"
-
-#: src/main.c:34 src/main.c:4630
-msgid "Desktop Entry"
-msgstr "ورودی دسکتاپ"
-
-#: src/main.c:496
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "ذخیرهٔ تغییرات؟"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"سند باز تغییرات ذخیره‌نشده دارد.\n"
+"تغییراتی که ذخیره نشده‌اند از دست خواهند رفت."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -108,197 +362,369 @@ msgstr ""
 "سندهای گشوده، تغییراتی ذخیره نشده دارند. تغییراتی که ذخیره نشده‌اند از دست "
 "خواهند رفت."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "لغو"
+#: src/main.c:670
+msgid "Discard"
+msgstr "دور انداختن"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
 msgstr "دور انداختن همه"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "ذخیره"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "دور انداختن تغییرات…"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "بدون عنوان %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "بار کردن دوباره از دیسک؟"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"محتوای زبانهٔ کنونی با پروندهٔ روی دیسک جایگزین و تاریخچهٔ برگردان پاک خواهد "
+"شد. تغییرات ذخیره‌نشده از دست خواهند رفت."
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "دور انداختن تغییرات…"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "بار کردن مجدد"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr "حذف از موارد اخیر"
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "عملیات پرونده"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr "‌پاک کردن همه"
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "رفتن به خط"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "خروج از تمام‌صفحه"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "گشودن"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "جست‌وجوی سندها"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "گشودن پرونده"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "زبانهٔ جدید"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "پنجرهٔ جدید"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "ذخیره به _شکل…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "گشودن پرونده"
 
-#: src/main.c:4563
-msgid "Filter Lines"
-msgstr "فیلتر کردن خطوط"
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "ذخیره به شکل"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "جست‌وجو و جایگزینی"
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "بستن زبانه"
 
-#: src/main.c:4565
-msgid "Go to Line…"
-msgstr "رفتن به خط"
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "گشودن مجدد زبانه بسته شده"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "نمایش شمارهٔ خط‌ها"
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "کنش‌های ویرایشگر"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr "فعال‌سازی تاشوی کد"
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr "نمایش نقشه کلی"
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr "واژه‌پیچی"
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr "نمایش نوار وضعیت"
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr "نمایش دکمه ذخیره"
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr "تقسیم به چپ"
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr "تقسیم به پایین"
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr "تقسیم به راست"
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "بستن جست‌وجو"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "نما"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "کدگذاری"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "یونیکس/گنو (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "ویندوز (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr "مک قدیمی (CR)"
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "پایان خط:"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "نام پرونده"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "سندها"
-
-#: src/main.c:4642
+#: src/main.c:1045 src/main.c:5967
 msgid "Print"
 msgstr "چاپ…"
 
-#: src/main.c:4647
+#: src/main.c:1046
+msgid "Quit"
+msgstr "ترک"
+
+#: src/main.c:1052 src/main.c:5884
+msgid "Filter Lines"
+msgstr "فیلتر کردن خطوط"
+
+#: src/main.c:1055
+msgid "Go to Line"
+msgstr "رفتن به خط"
+
+#: src/main.c:1056
+msgid "View Options"
+msgstr "گزینه‌های نما"
+
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
 msgstr "تمام‌صفحه"
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "میان‌برهای صفحه‌کلید"
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "بزرگ‌نمایی"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "دربارهٔ ویرایشگر متن"
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "کوچک‌نمایی"
 
-#: src/main.c:4655
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "بازنشانی بزرگ‌نمایی"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "یک ویرایشگر متن مجازی ساخته‌شده با GTK4 و Libadwaita."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "ساختهٔ"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "پرونده روی دیسک تغییر کرده"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "برنامه‌ای دیگر پرونده را تغییر داده است."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "دور ریختن تغییرات و بار کردن دوباره"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "سند ذخیره‌نشده"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "پروندهٔ «%s» پیدا نشد. ممکن است جابه‌جا یا حذف شده باشد."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "پرونده پیدا نشد"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "پاک‌سازی پرونده‌های اخیر؟"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr ""
+"همهٔ موارد از سیاههٔ پرونده‌های اخیر برداشته می‌شوند. این کنش برگشت‌پذیر نیست."
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "پاک سازی همه"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "حذف از موارد اخیر"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "‌پاک کردن همه"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "رفتن به خط"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "برو"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "در حال ذخیره"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "چگونگی ادامهٔ عملیات جاری را برگزینید."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "لغو و بستن"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "بستن پس از ذخیره"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "لغو ذخیره"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "ادامهٔ ذخیره"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "در حال بار کردن"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "لغو بار کردن"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "ادامهٔ بار کردن"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "خروج از تمام‌صفحه"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "گشودن"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "جست‌وجوی سندها"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "پرونده‌های اخیر"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "ذخیره به شکل…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "جست‌وجو و جایگزینی"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "رفتن به خط…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "نمایش شمارهٔ خط‌ها"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "فعال‌سازی تاشوی کد"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "نمایش نقشه کلی"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "واژه‌پیچی"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "نمایش نوار وضعیت"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "نمایش دکمه ذخیره"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "پایانه"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "تقسیم به چپ"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "تقسیم به پایین"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "تقسیم به راست"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "بستن نما"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "نما"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "کدگذاری"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "یونیکس/گنو (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "ویندوز (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "مک قدیمی (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "پایان خط"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "گونهٔ پرونده"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "سند"
+
+#: src/main.c:5988
 msgid "Preferences"
 msgstr "ترجیحات"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "میان‌برهای صفحه‌کلید"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "دربارهٔ ViTE"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "فهرست اصلی"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
 msgstr "ذخیره (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "زبانهٔ جدید"
+msgstr "زبانه‌های باز"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr "ذخیره ناموفق بود"
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "بار کردن دوبارهٔ پرونده شکست خورد"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "گشودن پرونده شکست خورد"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
 msgstr "تأیید"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "ذخیره ناموفق بود"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "کدگذاری مقصد"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -306,137 +732,224 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"برخی نویسه‌های این سند در %s قابل نمایش نیستند و در پروندهٔ ذخیره‌شده با «?» "
+"جایگزین شدند.\n"
+"\n"
+"برای نگه‌داری همهٔ نویسه‌ها به کدگذاری UTF-8 بروید."
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
 msgstr "نویسه‌ها هنگام ذخیره از دست رفتند"
 
-#: src/main.c:5625
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr "سند هنوز در حال تغییر است. پس از پایان دوباره ذخیره‌اش کنید."
+
+#: src/main.c:7308
 msgid "Could not start save operation. Check permissions or disk space."
 msgstr "امکان شروع عملیات ذخیره وجود ندارد. مجوزها یا فضای دیسک را بررسی کنید."
 
-#: src/main.c:5712
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
-msgstr "برخی کاراکترها در %s قابل ذخیره‌سازی نیستند.\\nدر صورت ادامه دادن جایگزین می‌شوند."
+msgstr ""
+"برخی کاراکترها در %s قابل ذخیره‌سازی نیستند.\\nدر صورت ادامه دادن جایگزین "
+"می‌شوند."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "کدگذاری پشتیبانی‌نشده"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "در هر صورت ذخیره کن"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "ذخیره به‌عنوان UTF-8"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "ذخیره به شکل"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "تنها پرونده‌هایی که از مسیر محلی در دسترسند قابل ذخیره‌اند."
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "قلم سفارشی"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
 msgstr "نام قلم"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
 msgstr "انتخاب..."
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "تورفتگی"
+#: src/preferences.c:210
+msgid "Character"
+msgstr "نویسه"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr "تم"
+#: src/preferences.c:212
+msgid "Space"
+msgstr "فاصله"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr "تم رنگی"
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "جهش"
 
-#: src/preferences.c:193
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "ظاهر"
+
+#: src/preferences.c:252
 msgid "Display"
 msgstr "نمایش"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "پررنگ سازی خط فعلی"
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "نمایش شمارهٔ خط‌ها"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr "تایپوگرافی"
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "واسط"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr "شکاندن خط"
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "تم"
 
-#: src/preferences.c:222
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "ویرایش‌گر"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "قلم"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "تورفتگی"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "تورفتگی خودکار"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "فاصله در هر جهش"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "فاصله در هر تورفتگی"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "رفتار"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "نمایش حاشیهٔ راست"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "موقعیت حاشیهٔ راست"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "شکاندن متن"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "پررنگ‌سازی"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "تورفتگی خودکار"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "پررنگ سازی خط فعلی"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "پُررنگ‌سازی پرانتز‌های متناظر"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "جهش‌ها"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "فاصله‌ها"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "حالت تورفتگی"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "پهنای جهش"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "پهنای تورفتنگی"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
 msgstr "لبه: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
 msgstr "<span font_weight='normal'>INS</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
 msgstr "<span font_weight='bold'>OVR</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
 msgstr "لبه: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "فاصله‌ها: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "کدنوشتهٔ پوسته"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "لغزش به چپ"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "لغزش به راست"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "جابه‌جایی به چپ"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "جابه‌جایی به راست"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "انتقال به پنجرهٔ جدید"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "بستن زبانه‌های چپ"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "بستن زبانه‌های راست"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "بستن دیگر زبانه‌ها"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "پیش‌گزیده"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "پیش‌گزیدهٔ تیره"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "پیش‌گزیدهٔ روشن"

@@ -91,6 +91,7 @@
           <li>Paste and cursor-movement fixes for very large files and lines</li>
           <li>Editing with several cursors works with Enter, Tab, paste and undo</li>
           <li>Many more themes, with more readable colors</li>
+          <li>The whole app is translated into 50 languages, including the right-click menu</li>
           <li>Ready-made downloads: an AppImage and a Flatpak, for x86_64 and ARM</li>
           <li>The status bar shows the right line and column when you open a file or switch tabs</li>
           <li>The terminal is back in the Flatpak, which now asks for fewer permissions</li>

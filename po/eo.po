@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2023-09-14 17:08+0200\n"
 "Last-Translator: Kristjan SCHMIDT <kristjan.schmidt@googlemail.com>\n"
 "Language-Team: Esperanto <gnome-eo-list@gnome.org>\n"
@@ -18,88 +18,343 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
 "X-Generator: Gtranslator 42.0\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
-msgid "No matches"
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
 msgstr ""
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "Tekstredaktilo"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "Redaktu tekstdosierojn de ajna grandeco"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "teksto;redaktilo;notlibro;kodo;programado;protokolo;log;"
+
+#: src/document.c:2588
 #, c-format
-msgid "%zu matches"
-msgstr ""
+msgid "Not enough disk space in %s"
+msgstr "Ne sufiĉas diskospaco en %s"
 
-#: src/find-replace-bar.c:199
+#: src/document.c:2600
 #, c-format
-msgid "Finding... %d%% (%zu)"
-msgstr ""
+msgid "Cannot write to the folder %s: %s"
+msgstr "Ne eblas skribi en la dosierujon %s: %s"
 
-#: src/find-replace-bar.c:302
+#: src/document.c:2650
 #, c-format
-msgid "Filtering... %d%% (%zu)"
+msgid "The file could not be replaced: %s"
+msgstr "Ne eblis anstataŭigi la dosieron: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "Fermi"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "Malsukcesis ŝanĝi usklecon"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "Ne sufiĉas diskospaco por sekure plenumi ĉi tiun operacion."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "Ne eblas kopii al la sistemo"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
 msgstr ""
+"La elektita teksto estas tro granda por la sistema tondujo.\n"
+"\n"
+"Vi povas uzi „Internan kopion” por movi tekston inter langetoj de ViTE sen "
+"uzi memoron."
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "Interna kopio (sen memoro)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
 msgstr ""
+"Kopias %.2f MB. Disponebla memoro: %.2f MB.\n"
+"\n"
+"Ĉi tiu operacio povas frostigi la aplikaĵon aŭ kolapsigi ĝin pro manko de "
+"memoro."
 
-#: src/find-replace-bar.c:409
-msgid "Finding..."
-msgstr ""
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "Granda kopiado"
 
-#: src/find-replace-bar.c:688
-msgid "Find"
-msgstr ""
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "Nuligi"
 
-#: src/find-replace-bar.c:711
-msgid "Previous Match"
-msgstr ""
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "Sistema kopio"
 
-#: src/find-replace-bar.c:715
-msgid "Next Match"
-msgstr ""
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "La dokumento ne estis ŝanĝita."
 
-#: src/find-replace-bar.c:723
-msgid "Toggle Replace"
-msgstr ""
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "Eltondi"
 
-#: src/find-replace-bar.c:741
-msgid "Regular expression"
-msgstr ""
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "Kopii"
 
-#: src/find-replace-bar.c:745
-msgid "Case sensitive"
-msgstr ""
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "Alglui"
 
-#: src/find-replace-bar.c:749
-msgid "Match whole word only"
-msgstr ""
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "Forigi"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
-msgid "Replace"
-msgstr "Anstataŭigi"
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "Malfari"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "Anstataŭigi ĉiujn"
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "Refari"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "Elekti ĉion"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "minuskle"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "MAJUSKLE"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "Majusklaj komencaj literoj"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "iNVERSIGI uSKLECON"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "Ŝanĝi majusklan/minusklan"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
 msgid "Plain Text"
 msgstr "Simpla teksto"
 
-#: src/main.c:29 src/main.c:4625
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
 msgid "Header"
-msgstr ""
+msgstr "Kapdosiero"
 
-#: src/main.c:34 src/main.c:4630
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
 msgid "Desktop Entry"
-msgstr ""
+msgstr "Labortabla ero"
 
-#: src/main.c:496
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "Sintaksa emfazado"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "Sentitole"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "Dosiero: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "Paĝo %d el %d"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "Dokumento de ViTE"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "Presado malsukcesis"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "Neniu historio"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "Anstataŭigi ĉiujn"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "Filtras…"
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
+msgid "No matches"
+msgstr "Nenio kongruas"
+
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d el %zu trafoj"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
+#, c-format
+msgid "%zu matches"
+msgstr "%zu trafoj"
+
+#: src/find-replace-bar.c:430
+#, c-format
+msgid "Finding... %d%% (%zu)"
+msgstr "Serĉas… %d%% (%zu)"
+
+#: src/find-replace-bar.c:550
+#, c-format
+msgid "Filtering... %d%% (%zu)"
+msgstr "Filtras… %d%% (%zu)"
+
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "Nevalida regulesprimo"
+
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "Serĉo malsukcesis"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
+msgid "Finding..."
+msgstr "Serĉas…"
+
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "Anstataŭigas… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "Anstataŭigo malsukcesis, nenio ŝanĝiĝis"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "Farite (%d anstataŭigitaj)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "Nuligita"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "Enigu serĉotan tekston"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "Anstataŭigas…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "Halti"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "Nevalida regula esprimo aŭ ne sufiĉas diskospaco"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "Ne sufiĉas diskospaco por anstataŭigi"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
+msgid "Find"
+msgstr "Serĉi"
+
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "Serĉi (Majuskliga+Eniga por nova linio)"
+
+#: src/find-replace-bar.c:994
+msgid "Previous Match"
+msgstr "Antaŭa trafo"
+
+#: src/find-replace-bar.c:998
+msgid "Next Match"
+msgstr "Sekva trafo"
+
+#: src/find-replace-bar.c:1006
+msgid "Toggle Replace"
+msgstr "Baskuligi anstataŭigon"
+
+#: src/find-replace-bar.c:1035
+msgid "Regular expression"
+msgstr "Regula esprimo"
+
+#: src/find-replace-bar.c:1039
+msgid "Case sensitive"
+msgstr "Usklecodistinge"
+
+#: src/find-replace-bar.c:1043
+msgid "Match whole word only"
+msgstr "Nur tutaj vortoj"
+
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
+msgid "Replace"
+msgstr "Anstataŭigi"
+
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "Anstataŭigi (Majuskliga+Eniga por nova linio)"
+
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "Filtri liniojn (Ctrl+Shift+F)"
+
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "Ĉu konservi ŝanĝojn?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"La malfermita dokumento enhavas nekonservitajn ŝanĝojn.\n"
+"Ŝanĝoj kiuj ne estas konservitaj estos por ĉiam perdita."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -107,197 +362,370 @@ msgstr ""
 "Malfermitaj dokumentoj enhavas nekonservitajn ŝanĝojn. Ŝanĝoj kiuj ne estas "
 "konservitaj estos por ĉiam perdita."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "Nuligi"
+#: src/main.c:670
+msgid "Discard"
+msgstr "Forĵeti"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
 msgstr "Ignori ĉiujn"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "Konservi"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "Forigi ŝanĝojn"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "Sentitole %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "Ĉu reŝargi el disko?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"La enhavo de la nuna langeto estos anstataŭigita per la dosiero sur la disko "
+"kaj la malfara historio estos viŝita. Nekonservitaj ŝanĝoj perdiĝos."
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "Forigi ŝanĝojn"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "Reŝargi"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr ""
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "Dosieraj operacioj"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr ""
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "Iri al linio"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "Forlasi tutekranan reĝimon"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "Malfermi"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "Serĉi dokumentojn"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "Malfermi dosieron"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "Nova langeto"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "Nova fenestro"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "Konservi _kiel…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "Malfermi dosieron"
 
-#: src/main.c:4563
-msgid "Filter Lines"
-msgstr ""
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "Konservi kiel"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "Serĉi/Anstataŭigi"
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "Fermi langeton"
 
-#: src/main.c:4565
-msgid "Go to Line…"
-msgstr "Iri al linio"
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "Remalfermi fermitan langeton"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "Vidigi lininumerojn"
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "Redaktilaj agoj"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr ""
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr ""
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr ""
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr ""
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr ""
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr ""
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr ""
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr ""
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "Fermi la serĉon"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "Vidi"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "Finaĵo de linio:"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "Unikso/Linukso (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "Vindozo (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr ""
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "Finaĵo de linio:"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "Dosiero"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "Dokumentoj"
-
-#: src/main.c:4642
+#: src/main.c:1045 src/main.c:5967
 msgid "Print"
 msgstr "Presi…"
 
-#: src/main.c:4647
+#: src/main.c:1046
+msgid "Quit"
+msgstr "Ĉesi"
+
+#: src/main.c:1052 src/main.c:5884
+msgid "Filter Lines"
+msgstr "Filtri liniojn"
+
+#: src/main.c:1055
+msgid "Go to Line"
+msgstr "Iri al linio"
+
+#: src/main.c:1056
+msgid "View Options"
+msgstr "Vidaj agordoj"
+
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
+msgstr "Tutekrane"
+
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "Enzomi"
+
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "Elzomi"
+
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "Restarigi zomon"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "Virtuala tekstredaktilo kreita per GTK4 kaj Libadwaita."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "Kreita de"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "La dosiero ŝanĝiĝis sur la disko"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "Alia programo ŝanĝis la dosieron."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "Forĵeti ŝanĝojn kaj reŝargi"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "Nekonservita dokumento"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "La dosiero „%s” ne troviĝis. Eble ĝi estis movita aŭ forigita."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "Dosiero ne trovita"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "Ĉu viŝi lastatempajn dosierojn?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
 msgstr ""
+"Ĉiuj eroj estos forigitaj el la listo de lastatempaj dosieroj. Ĉi tiu ago ne "
+"estas malfarebla."
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "Klavkombinoj"
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "Vakigi ĉion"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "Pri Tekstredaktilo"
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "Forigi el lastatempaj"
 
-#: src/main.c:4655
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "Viŝi ĉiujn lastatempajn"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "Iri al linio"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "Iri"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "Konservado progresas"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "Elektu kiel daŭrigi la aktivan operacion."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "Nuligi kaj fermi"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "Fermi post konservado"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "Nuligi konservadon"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "Daŭrigi konservadon"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "Ŝargado progresas"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "Nuligi ŝargadon"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "Daŭrigi ŝargadon"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "Forlasi tutekranan reĝimon"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "Malfermi"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "Serĉi dokumentojn"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "Lastatempaj dosieroj"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "Konservi kiel…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "Serĉi/Anstataŭigi"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "Iri al linio…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "Vidigi lininumerojn"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "Ŝalti kodfaldadon"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "Montri superrigardan mapon"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "Linifaldo"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "Montri statobreton"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "Montri konservbutonon"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "Terminalo"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "Dividi maldekstren"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "Dividi malsupren"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "Dividi dekstren"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "Fermi vidon"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "Vidi"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "Kodoprezento"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "Unikso/Linukso (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "Vindozo (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "Malnova Mac (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "Linifino"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "Dosiertipo"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "Dokumento"
+
+#: src/main.c:5988
 msgid "Preferences"
 msgstr "Agordoj"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "Klavkombinoj"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "Pri ViTE"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "Ĉefa menuo"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
-msgstr ""
+msgstr "Konservi (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "Nova langeto"
+msgstr "Malfermitaj langetoj"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr ""
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "Malsukcesis reŝargi dosieron"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "Malsukcesis malfermi dosieron"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
-msgstr ""
+msgstr "Bone"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "Konservado malsukcesis"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "la cela kodoprezento"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -305,137 +733,225 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"Kelkaj signoj en ĉi tiu dokumento ne estas esprimeblaj en %s kaj estis "
+"anstataŭigitaj per „?” en la konservita dosiero.\n"
+"\n"
+"Ŝanĝu al la kodoprezento UTF-8 por konservi ĉiujn signojn."
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
-msgstr ""
+msgstr "Signoj perdiĝis dum konservado"
 
-#: src/main.c:5625
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr ""
+"La dokumento ankoraŭ estas ŝanĝata. Konservu ĝin denove kiam tio finiĝos."
+
+#: src/main.c:7308
 msgid "Could not start save operation. Check permissions or disk space."
-msgstr ""
+msgstr "Ne eblis komenci konservadon. Kontrolu permesojn aŭ diskospacon."
 
-#: src/main.c:5712
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
-msgstr "Iuj signoj ne povas esti konservitaj en %s.\\nIli estos anstataŭigitaj se vi daūrigas."
+msgstr ""
+"Iuj signoj ne povas esti konservitaj en %s.\\nIli estos anstataŭigitaj se vi "
+"daūrigas."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "Nesubtenata kodigo"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "Konservi ĉiuokaze"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "Konservi kiel UTF-8"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "Konservi kiel"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "Nur dosieroj atingeblaj per loka vojo estas konserveblaj."
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "Propra tiparo"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
-msgstr ""
+msgstr "Tiparnomo"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
-msgstr ""
+msgstr "Elekti…"
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
+#: src/preferences.c:210
+msgid "Character"
+msgstr "Signo"
+
+#: src/preferences.c:212
+msgid "Space"
+msgstr "Spaceto"
+
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "Tabo"
+
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "Aspekto"
+
+#: src/preferences.c:252
+msgid "Display"
+msgstr "Vidigo"
+
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "Vidigi lininumerojn"
+
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "Interfaco"
+
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "Haŭto"
+
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "Redaktilo"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "Tiparo"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
 msgid "Indentation"
 msgstr "Indentaĵo"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr ""
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "Aŭtomata krommarĝeno"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr ""
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "Spacetoj por tabo"
 
-#: src/preferences.c:193
-msgid "Display"
-msgstr ""
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "Spacetoj por krommarĝeno"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "Emfazi aktualan linion"
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "Konduto"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr ""
-
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr ""
-
-#: src/preferences.c:222
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "Vidigi dekstran marĝenon"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "Dekstra marĝeno-pozicio"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "Teksto envolvado"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "Emfazado"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "Aŭtomata deŝovo"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "Emfazi aktualan linion"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "Emfazi parajn krampojn"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "Taboj"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "Spacetoj"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "Krommarĝena reĝimo"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "Larĝo de tabo"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "Indentiglarĝo"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
-msgstr ""
+msgstr "Tabo: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
-msgstr ""
+msgstr "<span font_weight='normal'>INS</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
-msgstr ""
+msgstr "<span font_weight='bold'>OVR</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
-msgstr ""
+msgstr "Tabo: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "Spacetoj: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "Ŝelskripto"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "Rulumi maldekstren"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "Rulumi dekstren"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "Movi maldekstren"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "Movi dekstren"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "Movi al nova fenestro"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "Fermi langetojn maldekstre"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "Fermi langetojn dekstre"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "Fermi aliajn langetojn"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "Implicito"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "Defaŭlta malhela"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "Defaŭlta hela"

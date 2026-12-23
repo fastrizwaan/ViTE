@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor master\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2025-02-13 03:01+1100\n"
 "Last-Translator: Quentin PAGÈS\n"
 "Language-Team: Occitan <totenoc@gmail.com>\n"
@@ -18,284 +18,704 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Generator: Poedit 3.5\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
-msgid "No matches"
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
 msgstr ""
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "Editor de tèxte"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "Editar de fichièrs tèxte de quina talha que siá"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "tèxte;editor;blòt-nòtas;còdi;programacion;jornal;log;"
+
+#: src/document.c:2588
 #, c-format
-msgid "%zu matches"
-msgstr ""
+msgid "Not enough disk space in %s"
+msgstr "Pas pro d’espaci disc dins %s"
 
-#: src/find-replace-bar.c:199
+#: src/document.c:2600
 #, c-format
-msgid "Finding... %d%% (%zu)"
-msgstr ""
+msgid "Cannot write to the folder %s: %s"
+msgstr "Impossible d’escriure dins lo dossièr %s : %s"
 
-#: src/find-replace-bar.c:302
+#: src/document.c:2650
 #, c-format
-msgid "Filtering... %d%% (%zu)"
+msgid "The file could not be replaced: %s"
+msgstr "Lo fichièr a pas pogut èsser remplaçat : %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "Tampar"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "Fracàs del cambiament de cassa"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "I a pas pro d’espaci disc per far aquesta operacion en seguretat."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "Impossible de copiar cap al sistèma"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
 msgstr ""
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "Còpia intèrna (sens RAM)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
 msgstr ""
 
-#: src/find-replace-bar.c:409
-msgid "Finding..."
-msgstr ""
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "Còpia voluminosa"
 
-#: src/find-replace-bar.c:688
-msgid "Find"
-msgstr "Recercar"
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "Anullar"
 
-#: src/find-replace-bar.c:711
-msgid "Previous Match"
-msgstr "Ocurréncia precedenta"
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "Còpia sistèma"
 
-#: src/find-replace-bar.c:715
-msgid "Next Match"
-msgstr "Ocurréncia seguenta"
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "Lo document es pas estat modificat."
 
-#: src/find-replace-bar.c:723
-msgid "Toggle Replace"
-msgstr ""
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "Talhar"
 
-#: src/find-replace-bar.c:741
-msgid "Regular expression"
-msgstr ""
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "Copiar"
 
-#: src/find-replace-bar.c:745
-msgid "Case sensitive"
-msgstr ""
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "Pegar"
 
-#: src/find-replace-bar.c:749
-msgid "Match whole word only"
-msgstr ""
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "Suprimir"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
-msgid "Replace"
-msgstr "Remplaçar"
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "Anullar"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "Cercar/Remplaçar"
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "Restablir"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "Seleccionar tot"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "minusculas"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "MAJUSCULAS"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "Cassa de títol"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "iNVERSAR lA cASSA"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "Modificar la cassa"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
 msgid "Plain Text"
 msgstr "Tèxte brut"
 
-#: src/main.c:29 src/main.c:4625
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
 msgid "Header"
-msgstr ""
+msgstr "Entèsta"
 
-#: src/main.c:34 src/main.c:4630
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
 msgid "Desktop Entry"
-msgstr ""
+msgstr "Entrada de burèu"
 
-#: src/main.c:496
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "Coloracion sintaxica"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "Sens títol"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "Fichièr : %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "Pagina %d de %d"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "Document ViTE"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "Fracàs de l’impression"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "Pas cap d’istoric"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "Tot remplaçar"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "Filtratge…"
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
+msgid "No matches"
+msgstr "Pas cap de resultat"
+
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d de %zu correspondéncias"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
+#, c-format
+msgid "%zu matches"
+msgstr "%zu correspondéncias"
+
+#: src/find-replace-bar.c:430
+#, c-format
+msgid "Finding... %d%% (%zu)"
+msgstr "Recèrca… %d%% (%zu)"
+
+#: src/find-replace-bar.c:550
+#, c-format
+msgid "Filtering... %d%% (%zu)"
+msgstr "Filtratge… %d%% (%zu)"
+
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "Expression regulara invalida"
+
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "La recèrca a fracassat"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
+msgid "Finding..."
+msgstr "Recèrca…"
+
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "Remplaçament… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "Fracàs del remplaçament, res es pas estat modificat"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "Acabat (%d remplaçaments)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "Anullat"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "Picatz lo tèxte de cercar"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "Remplaçament…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "Arrestar"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "Expression regulara invalida o pas pro d’espaci disc"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "Pas pro d’espaci disc per remplaçar"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
+msgid "Find"
+msgstr "Recercar"
+
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "Recercar (Maj+Entrada per una linha novèla)"
+
+#: src/find-replace-bar.c:994
+msgid "Previous Match"
+msgstr "Ocurréncia precedenta"
+
+#: src/find-replace-bar.c:998
+msgid "Next Match"
+msgstr "Ocurréncia seguenta"
+
+#: src/find-replace-bar.c:1006
+msgid "Toggle Replace"
+msgstr "Afichar/amagar lo remplaçament"
+
+#: src/find-replace-bar.c:1035
+msgid "Regular expression"
+msgstr "Expression regulara"
+
+#: src/find-replace-bar.c:1039
+msgid "Case sensitive"
+msgstr "Sensible a la cassa"
+
+#: src/find-replace-bar.c:1043
+msgid "Match whole word only"
+msgstr "Sonque los mots entièrs"
+
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
+msgid "Replace"
+msgstr "Remplaçar"
+
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "Remplaçar (Maj+Entrada per una linha novèla)"
+
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "Filtrar las linhas (Ctrl+Shift+F)"
+
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "Enregistrar las modificacions ?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"Lo document dobèrt conten de modificacions pas enregistradas.\n"
+"Las modificacions pas enregistradas seràn perdudas per totjorn."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
 msgstr ""
+"Los documents dobèrts contenon de modificacions pas enregistradas.\n"
+"Las modificacions pas enregistradas seràn perdudas per totjorn."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "Anullar"
+#: src/main.c:670
+msgid "Discard"
+msgstr "Abandonar"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
 msgstr "Tot ignorar"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "Enregistrar"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "A_bandonar las modificacions"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "Sens títol %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "Recargar dempuèi lo disc ?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "A_bandonar las modificacions"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "Recargar"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr ""
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "Operacions suls fichièrs"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr ""
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "Anar a la linha"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "Quitar lo mòde ecran complet"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "Dobrir"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "Recercar dins del document"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "Dobrir fichièr"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "Onglet novèl"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "Fenèstra novèla"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "Enregistrar _jos…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "Dobrir fichièr"
 
-#: src/main.c:4563
-msgid "Filter Lines"
-msgstr ""
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "Enregistrar jos"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "Cercar/Remplaçar"
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "Tampar l'onglet"
 
-#: src/main.c:4565
-msgid "Go to Line…"
-msgstr "Anar a la linha"
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "Redobrir l'onglet tampat"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "Afichar los numèros de linha"
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "Accions de l’editor"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr ""
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr ""
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr ""
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr ""
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr ""
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr ""
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr ""
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr ""
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "Tampar la recèrca"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "Afichatge"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "Fin de linha :"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "Unix/Linux (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "Windows (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr ""
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "Fin de linha :"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "Fichièr"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "Documents"
-
-#: src/main.c:4642
+#: src/main.c:1045 src/main.c:5967
 msgid "Print"
 msgstr "Imprimir…"
 
-#: src/main.c:4647
+#: src/main.c:1046
+msgid "Quit"
+msgstr "Quitar"
+
+#: src/main.c:1052 src/main.c:5884
+msgid "Filter Lines"
+msgstr "Filtrar las linhas"
+
+#: src/main.c:1055
+msgid "Go to Line"
+msgstr "Anar a la linha"
+
+#: src/main.c:1056
+msgid "View Options"
+msgstr "Opcions d’afichatge"
+
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
+msgstr "Ecran complet"
+
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "Zoom avant"
+
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "Zoom arrièr"
+
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "Reïnicializar lo zoom"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "Un editor de tèxte virtual fach amb GTK4 e Libadwaita."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "Creat per"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "Lo fichièr a cambiat sul disc"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "Un autre programa a modificat lo fichièr."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "Abandonar las modificacions e recargar"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "Document pas enregistrat"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "Lo fichièr « %s » es introbable. Benlèu es estat desplaçat o suprimit."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "Fichièr introbable"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "Escafar los fichièrs recents ?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
 msgstr ""
+"Totes los elements de la lista dels fichièrs recents seràn suprimits. "
+"Aquesta accion se pòt pas anullar."
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "Acorchis de clavièr"
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "Escafar tot"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "A _prepaus de l'Editor de tèxte"
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "Levar dels recents"
 
-#: src/main.c:4655
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "Escafar totes los recents"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "Anar a la linha"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "Anar"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "Enregistrament en cors"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "Causissètz cossí contunhar amb l’operacion en cors."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "Anullar e tampar"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "Tampar aprèp l’enregistrament"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "Anullar l’enregistrament"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "Contunhar l’enregistrament"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "Cargament en cors"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "Anullar lo cargament"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "Contunhar lo cargament"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "Quitar lo mòde ecran complet"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "Dobrir"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "Recercar dins del document"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "Fichièrs recents"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "Enregistrar jos…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "Cercar/Remplaçar"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "Anar a la linha…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "Afichar los numèros de linha"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "Activar lo plegatge del còdi"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "Afichar la mapa d’ensemble"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "Retorn a la linha"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "Afichar la barra d’estat"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "Afichar lo boton Enregistrar"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "Dividir a esquèrra"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "Dividir en bas"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "Dividir a drecha"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "Tampar la vista"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "Afichatge"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "Encodatge"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "Unix/Linux (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "Windows (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "Mac ancian (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "Fin de linha"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "Tipe de fichièr"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "Document"
+
+#: src/main.c:5988
 msgid "Preferences"
 msgstr "Preferéncias"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "Acorchis de clavièr"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "A prepaus de ViTE"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "Menú principal"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
-msgstr ""
+msgstr "Enregistrar (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "Onglet novèl"
+msgstr "Onglets dobèrts"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr ""
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "Fracàs del recargament del fichièr"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "Fracàs de la dobertura del fichièr"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
-msgstr ""
+msgstr "D'acòrdi"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "Fracàs de l’enregistrament"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "l’encodatge cibla"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -304,136 +724,219 @@ msgid ""
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
+msgstr "Caractèrs perduts en enregistrant"
+
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
 msgstr ""
 
-#: src/main.c:5625
+#: src/main.c:7308
 msgid "Could not start save operation. Check permissions or disk space."
 msgstr ""
 
-#: src/main.c:5712
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
-msgstr "Qualques caractèrs pòdon pas èsser salvats en %s.\\nSeran remplaçats se continuatz."
+msgstr ""
+"Qualques caractèrs pòdon pas èsser salvats en %s.\\nSeran remplaçats se "
+"continuatz."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
-msgstr "Encara non suportat"
+msgstr "Encodatge pas pres en carga"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "Salvar de tota res"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "Salvar coma UTF-8"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "Enregistrar jos"
-
-#: src/preferences.c:100
-msgid "Custom Font"
-msgstr "Poliça personalizada"
-
-#: src/preferences.c:106
-msgid "Font Name"
-msgstr ""
-
-#: src/preferences.c:108
-msgid "Select..."
-msgstr ""
-
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "Indentacion"
-
-#: src/preferences.c:170
-msgid "Theme"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
 msgstr ""
 
 #: src/preferences.c:174
-msgid "Color Theme"
-msgstr ""
+msgid "Custom Font"
+msgstr "Poliça personalizada"
 
-#: src/preferences.c:193
-msgid "Display"
-msgstr ""
+#: src/preferences.c:181
+msgid "Font Name"
+msgstr "Nom de la poliça"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "Suslinhar la linha actuala"
+#: src/preferences.c:183
+msgid "Select..."
+msgstr "Seleccionar…"
+
+#: src/preferences.c:210
+msgid "Character"
+msgstr "Caractèr"
 
 #: src/preferences.c:212
-msgid "Typography"
-msgstr ""
+msgid "Space"
+msgstr "Espaci"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr ""
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "Tabulacion"
 
-#: src/preferences.c:222
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "Aparéncia"
+
+#: src/preferences.c:252
+msgid "Display"
+msgstr "Afichatge"
+
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "Afichar los numèros de linha"
+
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "Interfàcia"
+
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "Tèma"
+
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "Editor"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "Poliça"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "Indentacion"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "Indentacion automatica"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "Espacis per tabulacion"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "Espacis per indentacion"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "Compòrtament"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "Afichar lo marge de dreita"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "Posicion del marge de drecha"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "Retorn a la linha"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "Susbrilhança"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "Indentacion"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "Suslinhar la linha actuala"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "Suslinhar las parentèsis correspondentas"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "Tabulacions"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "Espacis"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "Mòde d’indentacion"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "Largor de la tabulacion"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "Largor de l’indentacion"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
-msgstr ""
+msgstr "Tabulacion: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
-msgstr ""
+msgstr "<span font_weight='normal'>INS</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
-msgstr ""
+msgstr "<span font_weight='bold'>OVR</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
-msgstr ""
+msgstr "Tabulacion: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "Espacis: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "Script shell"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "Desfilar a esquèrra"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "Desfilar a drecha"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "Desplaçar a esquèrra"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "Desplaçar a drecha"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "Desplaçar dins una novèla fenèstra"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "Tampar los onglets a esquèrra"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "Tampar los onglets a drecha"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "Tampar los autres onglets"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "Per defaut"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "Escur per defaut"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "Clar per defaut"

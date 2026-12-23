@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2025-05-26 10:17+0200\n"
 "Last-Translator: Antonio Marin <gnmer.6qxyg@slmail.me>\n"
 "Language-Team: Romanian <gnomero-list@lists.sourceforge.net>\n"
@@ -20,88 +20,344 @@ msgstr ""
 "20)) ? 1 : 2);\n"
 "X-Generator: Gtranslator 48.0\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
+msgstr ""
+
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "Editor de text"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "Editați fișiere text de orice dimensiune"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "text;editor;notițe;cod;programare;jurnal;log;"
+
+#: src/document.c:2588
+#, c-format
+msgid "Not enough disk space in %s"
+msgstr "Spațiu insuficient pe disc în %s"
+
+#: src/document.c:2600
+#, c-format
+msgid "Cannot write to the folder %s: %s"
+msgstr "Nu se poate scrie în dosarul %s: %s"
+
+#: src/document.c:2650
+#, c-format
+msgid "The file could not be replaced: %s"
+msgstr "Fișierul nu a putut fi înlocuit: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "Închide"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "Schimbarea majusculelor a eșuat"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr ""
+"Nu există suficient spațiu pe disc pentru a efectua această operație în "
+"siguranță."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "Nu se poate copia în sistem"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
+msgstr ""
+"Textul selectat este prea mare pentru clipboardul sistemului.\n"
+"\n"
+"Puteți folosi „Copiere internă” pentru a muta text între filele ViTE fără a "
+"folosi memorie."
+
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "Copiere internă (fără RAM)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
+msgstr ""
+"Se copiază %.2f MB. RAM disponibil: %.2f MB.\n"
+"\n"
+"Această operație poate bloca aplicația sau poate cauza erori de memorie."
+
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "Copiere de mari dimensiuni"
+
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "Anulează"
+
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "Copiere în sistem"
+
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "Documentul nu a fost modificat."
+
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "Taie"
+
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "Copiază"
+
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "Lipește"
+
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "Șterge"
+
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "Anulează"
+
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "Refă"
+
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "Selectează tot"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "litere mici"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "MAJUSCULE"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "Inițiale majuscule"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "iNVERSEAZĂ mAJUSCULELE"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "Schimbă majusculele"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
+msgid "Plain Text"
+msgstr "Text simplu"
+
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+msgid "Header"
+msgstr "Antet"
+
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
+msgid "Desktop Entry"
+msgstr "Intrare desktop"
+
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "Evidențierea sintaxei"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "Neintitulat"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "Fișier: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "Pagina %d din %d"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "Document ViTE"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "Tipărirea a eșuat"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "Fără istoric"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "Înlocuiește tot"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "Filtrare..."
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
 msgid "No matches"
 msgstr "Nicio potrivire"
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d din %zu potriviri"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
 #, c-format
 msgid "%zu matches"
 msgstr "%zu potriviri"
 
-#: src/find-replace-bar.c:199
+#: src/find-replace-bar.c:430
 #, c-format
 msgid "Finding... %d%% (%zu)"
 msgstr "Căutare... %d%% (%zu)"
 
-#: src/find-replace-bar.c:302
+#: src/find-replace-bar.c:550
 #, c-format
 msgid "Filtering... %d%% (%zu)"
 msgstr "Filtrare... %d%% (%zu)"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
-msgstr "Filtrare..."
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "Expresie regulată nevalidă"
 
-#: src/find-replace-bar.c:409
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "Căutarea a eșuat"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
 msgid "Finding..."
 msgstr "Căutare..."
 
-#: src/find-replace-bar.c:688
-msgid "Find"
-msgstr ""
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "Se înlocuiește… %.0f%%"
 
-#: src/find-replace-bar.c:711
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "Înlocuirea a eșuat, nu s-a modificat nimic"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "Gata (%d înlocuiri)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "Anulat"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "Introduceți textul de căutat"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "Se înlocuiește…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "Oprește"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "Expresie regulată nevalidă sau spațiu insuficient pe disc"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "Spațiu insuficient pe disc pentru înlocuire"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
+msgid "Find"
+msgstr "Caută"
+
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "Caută (Shift+Enter pentru linie nouă)"
+
+#: src/find-replace-bar.c:994
 msgid "Previous Match"
 msgstr "Potrivirea anterioară"
 
-#: src/find-replace-bar.c:715
+#: src/find-replace-bar.c:998
 msgid "Next Match"
 msgstr "Potrivirea următoare"
 
-#: src/find-replace-bar.c:723
+#: src/find-replace-bar.c:1006
 msgid "Toggle Replace"
 msgstr "Comută înlocuirea"
 
-#: src/find-replace-bar.c:741
+#: src/find-replace-bar.c:1035
 msgid "Regular expression"
 msgstr "Expresie regulată"
 
-#: src/find-replace-bar.c:745
+#: src/find-replace-bar.c:1039
 msgid "Case sensitive"
 msgstr "Diferențiere majuscule"
 
-#: src/find-replace-bar.c:749
+#: src/find-replace-bar.c:1043
 msgid "Match whole word only"
 msgstr "Doar cuvinte întregi"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
 msgid "Replace"
 msgstr "Înlocuiește"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "Înlocuiește tot"
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "Înlocuiește (Shift+Enter pentru linie nouă)"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
-msgid "Plain Text"
-msgstr "Text simplu"
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "Filtrează liniile (Ctrl+Shift+F)"
 
-#: src/main.c:29 src/main.c:4625
-msgid "Header"
-msgstr "Antet"
-
-#: src/main.c:34 src/main.c:4630
-msgid "Desktop Entry"
-msgstr "Intrare desktop"
-
-#: src/main.c:496
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "Să salvez modificările?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"Documentul deschis conține modificări nesalvate.\n"
+"Modificările care nu sunt salvate vor fi pierdute definitiv."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -109,197 +365,371 @@ msgstr ""
 "Documentele deschise conțin modificări nesalvate. Modificările care nu sunt "
 "salvate vor fi pierdute definitiv."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "Anulează"
+#: src/main.c:670
+msgid "Discard"
+msgstr "Abandonează"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
 msgstr "Nu salva nimic"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "Salvează"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "Nu salva modificările…"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "Neintitulat %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "Reîncărcați de pe disc?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"Conținutul filei curente va fi înlocuit cu cel al fișierului de pe disc, iar "
+"istoricul de anulare va fi șters. Modificările nesalvate se vor pierde."
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "Nu salva modificările…"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "Reîncarcă"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr "Elimină din cele recente"
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "Operațiuni cu fișiere"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr "Ște_rge tot"
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "Du-te la rândul"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "Micșorează fereastra"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "D_eschide"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "Caută documente"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "Nu s-a putut deschide fișierul"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "Filă nouă"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "Fereastră nouă"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "S_alvează cu nume…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "Deschide un fișier"
 
-#: src/main.c:4563
-msgid "Filter Lines"
-msgstr "Filtrează liniile"
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "Salvează cu nume"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "Caută/Înlocuiește"
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "Închide fila"
 
-#: src/main.c:4565
-msgid "Go to Line…"
-msgstr "Du-te la rândul"
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "Redeschide tabul închis"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "Afișează numerotarea rândurilor"
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "Acțiuni ale editorului"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr "Activează plierea codului"
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr "Arată harta de ansamblu"
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr "Încadrarea textului"
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr "Arată bara de stare"
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr "Arată butonul de salvare"
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr "Divide la stânga"
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr "Divide în jos"
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr "Divide la dreapta"
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "Închide căutarea"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "Vizualizare"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "Codar_e"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "Unix/Linux (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "Windows (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr "Mac moștenit (CR)"
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "Schimbă codarea"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "Numele fișierului"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "Documente"
-
-#: src/main.c:4642
+#: src/main.c:1045 src/main.c:5967
 msgid "Print"
 msgstr "Tipărește…"
 
-#: src/main.c:4647
+#: src/main.c:1046
+msgid "Quit"
+msgstr "Ieșire"
+
+#: src/main.c:1052 src/main.c:5884
+msgid "Filter Lines"
+msgstr "Filtrează liniile"
+
+#: src/main.c:1055
+msgid "Go to Line"
+msgstr "Du-te la rândul"
+
+#: src/main.c:1056
+msgid "View Options"
+msgstr "Opțiuni de vizualizare"
+
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
 msgstr "Pe tot ecranul"
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "Scurtături de _tastatură"
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "Mărește"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "D_espre Text"
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "Micșorează"
 
-#: src/main.c:4655
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "Resetează zoomul"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "Un editor de text virtual creat cu GTK4 și Libadwaita."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "Creat de"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "Fișierul s-a modificat pe disc"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "Fișierul a fost modificat de alt program."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "Renunță la modificări și reîncarcă"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "Document nesalvat"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr ""
+"Fișierul „%s” nu a fost găsit. Este posibil să fi fost mutat sau șters."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "Fișierul nu a fost găsit"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "Goliți lista de fișiere recente?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr ""
+"Toate elementele vor fi eliminate din lista de fișiere recente. Această "
+"acțiune nu poate fi anulată."
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "Șterge tot"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "Elimină din cele recente"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "Șterge tot"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "Du-te la rândul"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "Mergi"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "Salvare în curs"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "Alegeți cum continuați cu operația în curs."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "Anulează și închide"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "Închide după salvare"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "Anulează salvarea"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "Continuă salvarea"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "Încărcare în curs"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "Anulează încărcarea"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "Continuă încărcarea"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "Ieși din ecran complet"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "Deschide"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "Caută documente"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "Fișiere recente"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "Salvează cu nume…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "Caută/Înlocuiește"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "Du-te la rândul…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "Afișează numerotarea rândurilor"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "Activează plierea codului"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "Arată harta de ansamblu"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "Încadrarea textului"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "Arată bara de stare"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "Arată butonul de salvare"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "Divide la stânga"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "Divide în jos"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "Divide la dreapta"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "Închide vizualizarea"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "Vizualizare"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "Codare"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "Unix/Linux (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "Windows (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "Mac moștenit (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "Sfârșit de linie"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "Tip de fișier"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "Document"
+
+#: src/main.c:5988
 msgid "Preferences"
-msgstr "P_referințe"
+msgstr "Preferințe"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "Scurtături de tastatură"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "Despre ViTE"
+
+#: src/main.c:5996
 msgid "Main Menu"
-msgstr "Opțiuni"
+msgstr "Meniu principal"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
 msgstr "Salvează (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "Filă nouă"
+msgstr "File deschise"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr "Salvare eșuată"
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "Fișierul nu a putut fi reîncărcat"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "Fișierul nu a putut fi deschis"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
 msgstr "OK"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "Salvare eșuată"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "codificarea țintă"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -307,137 +737,227 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"Unele caractere din acest document nu pot fi reprezentate în %s și au fost "
+"înlocuite cu „?” în fișierul salvat.\n"
+"\n"
+"Treceți la codificarea UTF-8 pentru a păstra toate caracterele."
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
 msgstr "Caractere pierdute în timpul salvării"
 
-#: src/main.c:5625
-msgid "Could not start save operation. Check permissions or disk space."
-msgstr "Nu s-a putut porni operația de salvare. Verificați permisiunile sau spațiul pe disc."
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr ""
+"Documentul este încă în curs de modificare. Salvați-l din nou după ce se "
+"termină."
 
-#: src/main.c:5712
+#: src/main.c:7308
+msgid "Could not start save operation. Check permissions or disk space."
+msgstr ""
+"Nu s-a putut porni operația de salvare. Verificați permisiunile sau spațiul "
+"pe disc."
+
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
-msgstr "Unele caractere nu pot fi salvate în %s.\\nVor fi înlocuite dacă continuați."
+msgstr ""
+"Unele caractere nu pot fi salvate în %s.\\nVor fi înlocuite dacă continuați."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "Codificare neacceptată"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "Salvează oricum"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "Salvează ca UTF-8"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "Salvează cu nume"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "Pot fi salvate doar fișierele accesibile printr-o cale locală."
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "Caractere personalizate"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
 msgstr "Nume font"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
 msgstr "Selectează..."
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "Alineat"
+#: src/preferences.c:210
+msgid "Character"
+msgstr "Caracter"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr "Temă"
+#: src/preferences.c:212
+msgid "Space"
+msgstr "Spațiu"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr "Temă de culori"
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "Tabulator"
 
-#: src/preferences.c:193
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "Aspect"
+
+#: src/preferences.c:252
 msgid "Display"
 msgstr "Afișaj"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "Evidențiază rândul curent"
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "Afișează numerotarea rândurilor"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr "Tipografie"
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "Interfață"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr "Rând nou"
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "Temă"
 
-#: src/preferences.c:222
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "Editor"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "Font"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "Alineat"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "Indentare automată"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "Spații per tabulator"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "Spații per indentare"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "Comportament"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "Arată marginea dreaptă"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "Poziția marginii din dreapta"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "Automat pe un rând nou"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "Evidențiere"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "Indentare automată"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "Evidențiază rândul curent"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "Evidențiază parantezele pereche"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "Taburi"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "Spații"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "Mod de indentare"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "Lățime Tab"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "Lățime alineat"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
 msgstr "Tab: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
 msgstr "<span font_weight='normal'>INS</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
 msgstr "<span font_weight='bold'>SUP</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
 msgstr "Tab: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "Spații: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "Script shell"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "Derulează la stânga"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "Derulează la dreapta"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "Mută la stânga"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "Mută la dreapta"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "Mută în fereastră nouă"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "Închide filele din stânga"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "Închide filele din dreapta"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "Închide celelalte file"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "Implicit"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "Implicit întunecat"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "Implicit luminos"

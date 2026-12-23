@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2025-03-29 11:03+0700\n"
 "Last-Translator: Cas Pascal <casboi86@gmail.com>\n"
 "Language-Team: Vietnamese <gnome-vi-list@gnome.org>\n"
@@ -18,88 +18,343 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Gtranslator 48.0\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
+msgstr ""
+
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "Soạn thảo văn bản"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "Sửa tập tin văn bản với mọi kích cỡ"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "văn bản;trình soạn thảo;sổ ghi chép;mã nguồn;lập trình;nhật ký;log;"
+
+#: src/document.c:2588
+#, c-format
+msgid "Not enough disk space in %s"
+msgstr "Không đủ chỗ trống trên đĩa trong %s"
+
+#: src/document.c:2600
+#, c-format
+msgid "Cannot write to the folder %s: %s"
+msgstr "Không thể ghi vào thư mục %s: %s"
+
+#: src/document.c:2650
+#, c-format
+msgid "The file could not be replaced: %s"
+msgstr "Không thể thay thế tập tin: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "Đóng"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "Đổi kiểu chữ hoa/thường thất bại"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr ""
+"Không đủ chỗ trống trên đĩa để thực hiện thao tác này một cách an toàn."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "Không thể chép vào hệ thống"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
+msgstr ""
+"Văn bản đã chọn quá lớn so với clipboard của hệ thống.\n"
+"\n"
+"Bạn có thể dùng “Chép nội bộ” để chuyển văn bản giữa các thẻ ViTE mà không "
+"tốn bộ nhớ."
+
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "Chép nội bộ (không tốn RAM)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
+msgstr ""
+"Đang chép %.2f MB. RAM còn trống: %.2f MB.\n"
+"\n"
+"Thao tác này có thể làm ứng dụng bị treo hoặc đổ vỡ do thiếu bộ nhớ."
+
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "Thao tác chép lớn"
+
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "Hủy"
+
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "Chép vào hệ thống"
+
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "Tài liệu không bị thay đổi."
+
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "Cắt"
+
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "Chép"
+
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "Dán"
+
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "Xóa bỏ"
+
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "Hoàn tác"
+
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "Làm lại"
+
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "Chọn tất cả"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "chữ thường"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "CHỮ HOA"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "Chữ Tựa"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "đẢO cHỮ hOA/tHƯỜNG"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "Chuyển đổi HOA/thường"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
+msgid "Plain Text"
+msgstr "Văn bản Thường"
+
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+msgid "Header"
+msgstr "Tập tin tiêu đề"
+
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
+msgid "Desktop Entry"
+msgstr "Mục nhập máy tính"
+
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "Tô sáng cú pháp"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "Không tên"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "Tập tin: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "Trang %d trên %d"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "Tài liệu ViTE"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "In thất bại"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "Không có lịch sử"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "Thay thế hết"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "Đang lọc…"
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
 msgid "No matches"
 msgstr "Không có kết quả"
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d trên %zu kết quả khớp"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
 #, c-format
 msgid "%zu matches"
 msgstr "%zu kết quả"
 
-#: src/find-replace-bar.c:199
+#: src/find-replace-bar.c:430
 #, c-format
 msgid "Finding... %d%% (%zu)"
 msgstr "Đang tìm... %d%% (%zu)"
 
-#: src/find-replace-bar.c:302
+#: src/find-replace-bar.c:550
 #, c-format
 msgid "Filtering... %d%% (%zu)"
 msgstr "Đang lọc... %d%% (%zu)"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
-msgstr "Bộ _lọc"
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "Biểu thức chính quy không hợp lệ"
 
-#: src/find-replace-bar.c:409
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "Lỗi tìm"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
 msgid "Finding..."
 msgstr "Tìm…"
 
-#: src/find-replace-bar.c:688
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "Đang thay thế… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "Thay thế thất bại, không có gì thay đổi"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "Xong (đã thay %d chỗ)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "Bị hủy bỏ"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "Nhập văn bản cần tìm"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "Đang thay thế…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "Dừng"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "Biểu thức chính quy không hợp lệ hoặc không đủ chỗ trên đĩa"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "Không đủ chỗ trống trên đĩa để thay thế"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
 msgid "Find"
 msgstr "Tìm"
 
-#: src/find-replace-bar.c:711
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "Tìm (Shift+Enter để xuống dòng)"
+
+#: src/find-replace-bar.c:994
 msgid "Previous Match"
 msgstr "Kết quả Trước"
 
-#: src/find-replace-bar.c:715
+#: src/find-replace-bar.c:998
 msgid "Next Match"
 msgstr "Kết quả Sau"
 
-#: src/find-replace-bar.c:723
+#: src/find-replace-bar.c:1006
 msgid "Toggle Replace"
-msgstr "Thay thế"
+msgstr "Bật/tắt thay thế"
 
-#: src/find-replace-bar.c:741
+#: src/find-replace-bar.c:1035
 msgid "Regular expression"
-msgstr "Biểu thức chính qu_y"
+msgstr "Biểu thức chính quy"
 
-#: src/find-replace-bar.c:745
+#: src/find-replace-bar.c:1039
 msgid "Case sensitive"
 msgstr "Phân biệt HOA/thường"
 
-#: src/find-replace-bar.c:749
+#: src/find-replace-bar.c:1043
 msgid "Match whole word only"
-msgstr "Chỉ khớp với ng_uyên từ"
+msgstr "Chỉ khớp với nguyên từ"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
 msgid "Replace"
 msgstr "Thay thế"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "Thay thế hết"
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "Thay thế (Shift+Enter để xuống dòng)"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
-msgid "Plain Text"
-msgstr "Văn bản Thường"
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "Lọc dòng (Ctrl+Shift+F)"
 
-#: src/main.c:29 src/main.c:4625
-msgid "Header"
-msgstr "Tiêu đề đầu"
-
-#: src/main.c:34 src/main.c:4630
-msgid "Desktop Entry"
-msgstr "Mục nhập máy tính"
-
-#: src/main.c:496
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "Lưu thay đổi?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"Tài liệu đang mở có thay đổi chưa lưu.\n"
+"Các thay đổi mà chưa được lưu sẽ bị mất vĩnh viễn."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -107,197 +362,370 @@ msgstr ""
 "Mở tài liệu có chứa các thay đổi chưa được lưu lại. Các thay đổi mà chưa "
 "được lưu sẽ bị mất vĩnh viễn."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "Hủy"
+#: src/main.c:670
+msgid "Discard"
+msgstr "Bãi bỏ"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
-msgstr "Hủy _tất cả"
+msgstr "Hủy tất cả"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "Lưu"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "Hủ_y thay đổi…"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "Không tên %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "Tải lại từ đĩa?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"Nội dung thẻ hiện tại sẽ được thay bằng tập tin trên đĩa và lịch sử hoàn tác "
+"sẽ bị xóa. Các thay đổi chưa lưu sẽ bị mất."
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "Hủ_y thay đổi…"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "Tải lại"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr "Xóa khỏi mục gần đây"
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "Thao tác tập tin"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr "Xoá Tất cả"
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "Nhảy tới dòng"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "Thoát Toàn màn hình"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "Mở"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "Tìm kiếm tài liệu"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "Không thể mở tập tin"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "Thẻ Mới"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "Cửa sổ Mới"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "Lư_u thành…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "Mở tập tin"
 
-#: src/main.c:4563
-msgid "Filter Lines"
-msgstr "Lọc dòng"
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "Lưu thành"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "Tìm/Thay Thế"
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "Đóng thẻ"
 
-#: src/main.c:4565
-msgid "Go to Line…"
-msgstr "Nhảy tới dòng"
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "Mở lại thẻ đã đóng"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "Hiện số dòng"
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "Thao tác soạn thảo"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr "Cho phép _ngắt dòng dài"
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr "Hiện bản đồ tổng quan"
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr "Ngắt dòng"
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr "Hiện thanh trạng thái"
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr "Hiện nút lưu"
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr "Chia sang trái"
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr "Chia xuống"
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr "Chia sang phải"
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "Đóng Tìm kiếm"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "Xem"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "Mã hoá"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "Unix/Linux (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "Windows (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr "Mac cũ (CR)"
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "Kết thúc dòng:"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "Tên Tập tin"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "Tài liệu"
-
-#: src/main.c:4642
+#: src/main.c:1045 src/main.c:5967
 msgid "Print"
 msgstr "In…"
 
-#: src/main.c:4647
+#: src/main.c:1046
+msgid "Quit"
+msgstr "Thoát"
+
+#: src/main.c:1052 src/main.c:5884
+msgid "Filter Lines"
+msgstr "Lọc dòng"
+
+#: src/main.c:1055
+msgid "Go to Line"
+msgstr "Nhảy tới dòng"
+
+#: src/main.c:1056
+msgid "View Options"
+msgstr "Tùy chọn hiển thị"
+
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
 msgstr "Toàn Màn hình"
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "Phím tắt bàn phím"
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "Phóng to"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "Giới thiệu Phần mềm soạn thảo văn bản"
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "Thu nhỏ"
 
-#: src/main.c:4655
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "Đặt lại mức thu phóng"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "Trình soạn thảo văn bản ảo xây dựng bằng GTK4 và Libadwaita."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "Tạo bởi"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "Tập tin đã thay đổi trên đĩa"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "Tập tin đã bị một chương trình khác thay đổi."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "Bỏ thay đổi và tải lại"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "Tài liệu chưa lưu"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "Không tìm thấy tập tin “%s”. Có thể nó đã bị di chuyển hoặc xóa."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "Không tìm thấy tập tin"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "Xóa danh sách tập tin gần đây?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr ""
+"Mọi mục trong danh sách tập tin gần đây sẽ bị gỡ bỏ. Không thể hoàn tác thao "
+"tác này."
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "Xoá Hết"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "Xóa khỏi mục gần đây"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "Xoá Tất cả"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "Nhảy tới dòng"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "Đi"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "Đang lưu"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "Chọn cách tiếp tục với thao tác đang chạy."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "Hủy và đóng"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "Đóng sau khi lưu"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "Hủy lưu"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "Tiếp tục lưu"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "Đang tải"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "Hủy tải"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "Tiếp tục tải"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "Thoát Toàn màn hình"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "Mở"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "Tìm kiếm tài liệu"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "Tập tin gần đây"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "Lưu thành…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "Tìm/Thay Thế"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "Nhảy tới dòng…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "Hiện số dòng"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "Cho phép gập mã"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "Hiện bản đồ tổng quan"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "Ngắt dòng"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "Hiện thanh trạng thái"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "Hiện nút lưu"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "Thiết bị cuối"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "Chia sang trái"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "Chia xuống"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "Chia sang phải"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "Đóng khung nhìn"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "Xem"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "Mã hoá"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "Unix/Linux (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "Windows (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "Mac cũ (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "Kết thúc dòng"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "Kiểu tập tin"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "Tài liệu"
+
+#: src/main.c:5988
 msgid "Preferences"
 msgstr "Tùy thích"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "Phím tắt bàn phím"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "Giới thiệu ViTE"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "Trình đơn"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
 msgstr "Tab mới (Ctrl+T)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "Thẻ Mới"
+msgstr "Các thẻ đang mở"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr "Lưu thất bại"
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "Không thể tải lại tập tin"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "Không thể mở tập tin"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
 msgstr "OK"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "Lưu thất bại"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "bảng mã đích"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -305,137 +733,224 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"Một số ký tự trong tài liệu này không thể biểu diễn bằng %s và đã được thay "
+"bằng “?” trong tập tin đã lưu.\n"
+"\n"
+"Hãy chuyển sang bảng mã UTF-8 để giữ mọi ký tự."
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
 msgstr "Mất ký tự khi lưu"
 
-#: src/main.c:5625
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr "Tài liệu vẫn đang được thay đổi. Hãy lưu lại khi hoàn tất."
+
+#: src/main.c:7308
 msgid "Could not start save operation. Check permissions or disk space."
 msgstr "Không thể bắt đầu thao tác lưu. Kiểm tra quyền hoặc không gian đĩa."
 
-#: src/main.c:5712
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
-msgstr "Một số ký tự không thể được lưu trong %s.\\nChúng sế bị thay thế nếu bạn tiếp tục."
+msgstr ""
+"Một số ký tự không thể được lưu trong %s.\\nChúng sế bị thay thế nếu bạn "
+"tiếp tục."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "Mã hóa không được hỗ trợ"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "Vẫn lưu"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "Lưu dưới dạng UTF-8"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "Lưu thành"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "Chỉ có thể lưu các tập tin truy cập được qua đường dẫn cục bộ."
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "Phông chữ tự chọn"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
 msgstr "Tên tập tin"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
-msgstr "Chọn"
+msgstr "Chọn…"
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "Thụt lề"
+#: src/preferences.c:210
+msgid "Character"
+msgstr "Ký tự"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr "Chủ đề"
+#: src/preferences.c:212
+msgid "Space"
+msgstr "Dấu cách"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr "Chủ đề màu sắc"
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "Tab"
 
-#: src/preferences.c:193
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "Diện mạo"
+
+#: src/preferences.c:252
 msgid "Display"
 msgstr "Hiển thị"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "Tô sáng dòng hiện tại"
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "Hiện số dòng"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr "Kiểu chữ"
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "Giao diện"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr "Ngắt Dòng"
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "Chủ đề"
 
-#: src/preferences.c:222
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "Bộ soạn thảo"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "Phông chữ"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "Thụt lề"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "Tự động thụt lề"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "Số dấu cách mỗi tab"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "Số dấu cách mỗi mức thụt lề"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "Ứng xử"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "Hiện lề phải"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "Vị trí lề phải"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "Ngắt dòng dài"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "Tô sáng"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "Thụt lề tự động"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "Tô sáng dòng hiện tại"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "Tô sáng ngoặc khớp"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "Tab"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "Dấu cách"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "Kiểu thụt lề"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "Chiều rộng tab"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "Khoảng thụt lề"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
 msgstr "Tab: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
 msgstr "<span font_weight='normal'>CHÊ</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
 msgstr "<span font_weight='bold'>GHI</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
 msgstr "Tab: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "Dấu cách: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "Kịch bản shell"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "Cuộn bên trái"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "Cuộn bên phải"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "Chuyển sang trái"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "Chuyển sang phải"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "Chuyển vào cửa sổ mới"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "Đóng các thẻ bên trái"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "Đóng các thẻ bên phải"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "Đóng những thẻ khác"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "Mặc định"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "Mặc định tối"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "Mặc định sáng"

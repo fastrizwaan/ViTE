@@ -87,7 +87,7 @@ Most of these are in the main menu (☰), under **View** and **Document**, or in
 - **Outside changes noticed.** If another program changes your open file, ViTE offers to reload it. F5 reloads it any time.
 - **Printing** (Ctrl+P) with the file name and page numbers on each page, and line numbers if you have them turned on
 
-The menus and messages are translated, fully or partly, into more than 50 languages.
+ViTE speaks 50 languages, including right-to-left ones such as Arabic, Persian and Hebrew, and four more in part (Abkhaz, Friulian, Interlingue and Kabyle). It follows your system language. Many of the translations were made by machine, so if something reads oddly in your language, please [tell us](https://github.com/fastrizwaan/ViTE/issues) or fix its file in the `po` folder.
 
 ## Handy shortcuts
 
@@ -161,6 +161,7 @@ The last two need Meson, Ninja, a C compiler and the development packages for `g
 - Pasting and moving the cursor work better in very large files
 - Editing in several places at once works properly with Enter, Tab, paste and undo
 - Many more themes, with more readable colors
+- The whole app is translated into 50 languages, including the right-click menu and the app menu entry
 - Ready-made downloads: an AppImage and a Flatpak
 - The terminal is back in the Flatpak, which now asks for fewer permissions
 - Many crash fixes

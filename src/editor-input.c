@@ -333,49 +333,49 @@ static void right_click(GtkGestureClick *gesture G_GNUC_UNUSED,
 
     /* Section 1: Clipboard */
     GMenu *s1 = g_menu_new();
-    g_menu_append(s1, "Cut", "ctx.cut");
-    g_menu_append(s1, "Copy", "ctx.copy");
-    g_menu_append(s1, "Paste", "ctx.paste");
-    g_menu_append(s1, "Delete", "ctx.delete");
+    g_menu_append(s1, _("Cut"), "ctx.cut");
+    g_menu_append(s1, _("Copy"), "ctx.copy");
+    g_menu_append(s1, _("Paste"), "ctx.paste");
+    g_menu_append(s1, _("Delete"), "ctx.delete");
     g_menu_append_section(menu, NULL, G_MENU_MODEL(s1));
     g_object_unref(s1);
 
     /* Section 2: Undo/Redo */
     GMenu *s2 = g_menu_new();
-    g_menu_append(s2, "Undo", "ctx.undo");
-    g_menu_append(s2, "Redo", "ctx.redo");
+    g_menu_append(s2, _("Undo"), "ctx.undo");
+    g_menu_append(s2, _("Redo"), "ctx.redo");
     g_menu_append_section(menu, NULL, G_MENU_MODEL(s2));
     g_object_unref(s2);
 
     /* Section 3: Selection */
     GMenu *s3 = g_menu_new();
-    g_menu_append(s3, "Select All", "ctx.select-all");
+    g_menu_append(s3, _("Select All"), "ctx.select-all");
 
     /* Change Case Submenu */
     GMenu *case_menu = g_menu_new();
-    g_menu_append(case_menu, "lower case", "ctx.change-case(0)");
-    g_menu_append(case_menu, "UPPER CASE", "ctx.change-case(1)");
-    g_menu_append(case_menu, "Title Case", "ctx.change-case(2)");
-    g_menu_append(case_menu, "iNVERT cASE", "ctx.change-case(3)");
-    g_menu_append_submenu(s3, "Change Case", G_MENU_MODEL(case_menu));
+    g_menu_append(case_menu, _("lower case"), "ctx.change-case(0)");
+    g_menu_append(case_menu, _("UPPER CASE"), "ctx.change-case(1)");
+    g_menu_append(case_menu, _("Title Case"), "ctx.change-case(2)");
+    g_menu_append(case_menu, _("iNVERT cASE"), "ctx.change-case(3)");
+    g_menu_append_submenu(s3, _("Change Case"), G_MENU_MODEL(case_menu));
     g_object_unref(case_menu);
 
     /* Syntax Highlighting Override */
     GMenu *syntax_menu = g_menu_new();
-    g_menu_append(syntax_menu, "Plain Text", "ctx.set-syntax::plain");
+    g_menu_append(syntax_menu, _("Plain Text"), "ctx.set-syntax::plain");
     g_menu_append(syntax_menu, "C", "ctx.set-syntax::c");
     g_menu_append(syntax_menu, "C++", "ctx.set-syntax::cpp");
     g_menu_append(syntax_menu, "Python", "ctx.set-syntax::python");
     g_menu_append(syntax_menu, "Bash", "ctx.set-syntax::bash");
     g_menu_append(syntax_menu, "Rust", "ctx.set-syntax::rust");
-    g_menu_append(syntax_menu, "Header", "ctx.set-syntax::h");
+    g_menu_append(syntax_menu, _("Header"), "ctx.set-syntax::h");
     g_menu_append(syntax_menu, "YAML", "ctx.set-syntax::yaml");
     g_menu_append(syntax_menu, "JSON", "ctx.set-syntax::json");
     g_menu_append(syntax_menu, "XML/HTML", "ctx.set-syntax::xml");
     g_menu_append(syntax_menu, "JavaScript", "ctx.set-syntax::javascript");
     g_menu_append(syntax_menu, "Markdown", "ctx.set-syntax::markdown");
-    g_menu_append(syntax_menu, "Desktop Entry", "ctx.set-syntax::desktop");
-    g_menu_append_submenu(s3, "Syntax Highlight", G_MENU_MODEL(syntax_menu));
+    g_menu_append(syntax_menu, _("Desktop Entry"), "ctx.set-syntax::desktop");
+    g_menu_append_submenu(s3, _("Syntax Highlight"), G_MENU_MODEL(syntax_menu));
     g_object_unref(syntax_menu);
 
     g_menu_append_section(menu, NULL, G_MENU_MODEL(s3));

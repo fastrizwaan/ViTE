@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2024-11-06 06:26+0100\n"
 "Last-Translator: Марко М. Костић <marko.m.kostic@gmail.com>\n"
 "Language-Team: Serbian <gnome-sr@googlegroups.com>\n"
@@ -20,88 +20,342 @@ msgstr ""
 "n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
 "X-Generator: Poedit 3.4.4\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
+msgstr ""
+
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "Уређивач текста"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "Уређујте текстуалне датотеке било које величине"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "текст;уређивач;бележница;код;програмирање;дневник;лог;"
+
+#: src/document.c:2588
+#, c-format
+msgid "Not enough disk space in %s"
+msgstr "Нема довољно простора на диску у %s"
+
+#: src/document.c:2600
+#, c-format
+msgid "Cannot write to the folder %s: %s"
+msgstr "Не могу да пишем у фасциклу %s: %s"
+
+#: src/document.c:2650
+#, c-format
+msgid "The file could not be replaced: %s"
+msgstr "Не могу да заменим датотеку: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "Затвори"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "Промена величине слова није успела"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "Нема довољно простора на диску за безбедно извршење ове радње."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "Не могу да умножим у систем"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
+msgstr ""
+"Изабрани текст је превелик за системску оставу.\n"
+"\n"
+"Можете да користите „Унутрашње умножавање“ да преместите текст између "
+"језичака ViTE-а без употребе меморије."
+
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "Унутрашње умножавање (без RAM-а)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
+msgstr ""
+"Умножавам %.2f MB. Доступна меморија: %.2f MB.\n"
+"\n"
+"Ова радња може да заледи програм или да изазове пад због недостатка меморије."
+
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "Умножавање велике количине"
+
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "Откажи"
+
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "Системско умножавање"
+
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "Документ није измењен."
+
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "Исеци"
+
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "Копирај"
+
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "Убаци"
+
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "Обриши"
+
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "Опозови"
+
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "Понови"
+
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "Изабери све"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "мала слова"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "ВЕЛИКА СЛОВА"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "Велико Почетно Слово"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "оБРНИ вЕЛИЧИНУ сЛОВА"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "Измени величину слова"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
+msgid "Plain Text"
+msgstr "Обичан текст"
+
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+msgid "Header"
+msgstr "Датотека заглавља"
+
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
+msgid "Desktop Entry"
+msgstr "Ставка радне површине"
+
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "Истицање синтаксе"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "Неименована"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "Датотека: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "Страница %d од %d"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "ViTE документ"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "Штампање није успело"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "Нема историјата"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "Замени све"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "Филтрирање..."
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
 msgid "No matches"
 msgstr "Нема подударности"
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d од %zu поклапања"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
 #, c-format
 msgid "%zu matches"
 msgstr "%zu подударности"
 
-#: src/find-replace-bar.c:199
+#: src/find-replace-bar.c:430
 #, c-format
 msgid "Finding... %d%% (%zu)"
 msgstr "Проналажење... %d%% (%zu)"
 
-#: src/find-replace-bar.c:302
+#: src/find-replace-bar.c:550
 #, c-format
 msgid "Filtering... %d%% (%zu)"
 msgstr "Филтрирање... %d%% (%zu)"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
-msgstr "Филтрирање..."
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "Неисправан регуларни израз"
 
-#: src/find-replace-bar.c:409
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "Није успела претрага"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
 msgid "Finding..."
 msgstr "Проналажење..."
 
-#: src/find-replace-bar.c:688
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "Замењујем… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "Замена није успела, ништа није измењено"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "Готово (замењено: %d)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "Отказано"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "Унесите текст за претрагу"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "Замењујем…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "Заустави"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "Неисправан регуларни израз или нема довољно простора на диску"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "Нема довољно простора на диску за замену"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
 msgid "Find"
 msgstr "Пронађи"
 
-#: src/find-replace-bar.c:711
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "Пронађи (Shift+Enter за нови ред)"
+
+#: src/find-replace-bar.c:994
 msgid "Previous Match"
 msgstr "Претходно поклапање"
 
-#: src/find-replace-bar.c:715
+#: src/find-replace-bar.c:998
 msgid "Next Match"
 msgstr "Наредно поклапање"
 
-#: src/find-replace-bar.c:723
+#: src/find-replace-bar.c:1006
 msgid "Toggle Replace"
 msgstr "Промени замену"
 
-#: src/find-replace-bar.c:741
+#: src/find-replace-bar.c:1035
 msgid "Regular expression"
 msgstr "Регуларни израз"
 
-#: src/find-replace-bar.c:745
+#: src/find-replace-bar.c:1039
 msgid "Case sensitive"
 msgstr "Разликуј мала/велика слова"
 
-#: src/find-replace-bar.c:749
+#: src/find-replace-bar.c:1043
 msgid "Match whole word only"
 msgstr "Подударај само целе речи"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
 msgid "Replace"
 msgstr "Замени"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "Нађи и замени"
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "Замени (Shift+Enter за нови ред)"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
-msgid "Plain Text"
-msgstr "Обичан текст"
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "Филтрирај редове (Ctrl+Shift+F)"
 
-#: src/main.c:29 src/main.c:4625
-msgid "Header"
-msgstr "Заглавље"
-
-#: src/main.c:34 src/main.c:4630
-msgid "Desktop Entry"
-msgstr "Ставка радне површине"
-
-#: src/main.c:496
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "Сачувати измене?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"Отворени документ садржи несачуване измене.\n"
+"Несачуване измене биће трајно изгубљене."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -109,197 +363,370 @@ msgstr ""
 "Отворена документа садрже несачуване измене. Несачуване измене биће трајно "
 "изгубљене."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "Откажи"
+#: src/main.c:670
+msgid "Discard"
+msgstr "Одбаци"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
-msgstr "О_дбаци све"
+msgstr "Одбаци све"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "Сачувај"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "Одбаци измене"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "Неименована %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "Поново учитати са диска?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"Садржај тренутног језичка биће замењен датотеком са диска, а историјат "
+"опозива очишћен. Несачуване измене биће изгубљене."
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "Одбаци измене"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "Поново учитај"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr "Уклони из недавних"
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "Радње са датотекама"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr ""
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "Иди на ред"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "Напустите цео екран"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "Отвори"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "Претражи документе"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "Отвори датотеку"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "Нови језичак"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "Нови прозор"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "Сачувај _као…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "Отвори датотеку"
 
-#: src/main.c:4563
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "Сачувај као"
+
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "Затвори језичак"
+
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "Поново отвори затворени језичак"
+
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "Радње уређивача"
+
+#: src/main.c:1045 src/main.c:5967
+msgid "Print"
+msgstr "Штампај…"
+
+#: src/main.c:1046
+msgid "Quit"
+msgstr "Изађи"
+
+#: src/main.c:1052 src/main.c:5884
 msgid "Filter Lines"
 msgstr "Филтрирај редове"
 
-#: src/main.c:4564
+#: src/main.c:1055
+msgid "Go to Line"
+msgstr "Иди на ред"
+
+#: src/main.c:1056
+msgid "View Options"
+msgstr "Опције прегледа"
+
+#: src/main.c:1057 src/main.c:5972
+msgid "Fullscreen"
+msgstr "Преко целог екрана"
+
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "Увећај"
+
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "Умањи"
+
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "Врати величину"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "Виртуелни уређивач текста направљен помоћу GTK4 и Libadwaita."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "Аутор"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "Датотека је измењена на диску"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "Датотеку је изменио други програм."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "Одбаци измене и поново учитај"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "Несачувани документ"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "Датотека „%s“ није пронађена. Можда је премештена или обрисана."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "Датотека није пронађена"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "Очистити недавне датотеке?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr ""
+"Све ставке биће уклоњене са списка недавних датотека. Ова радња се не може "
+"опозвати."
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "Очисти све"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "Уклони из недавних"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "Очисти све недавно"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "Иди на ред"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "Иди"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "Чување је у току"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "Изаберите како да наставите са радњом која је у току."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "Откажи и затвори"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "Затвори након чувања"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "Откажи чување"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "Настави чување"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "Учитавање је у току"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "Откажи учитавање"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "Настави учитавање"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "Напустите цео екран"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "Отвори"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "Претражи документе"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "Недавне датотеке"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "Сачувај као…"
+
+#: src/main.c:5885
 msgid "Find/Replace"
 msgstr "Нађи и замени"
 
-#: src/main.c:4565
+#: src/main.c:5886
 msgid "Go to Line…"
-msgstr "Иди на ред"
+msgstr "Иди на ред…"
 
-#: src/main.c:4574 src/preferences.c:196
+#: src/main.c:5895
 msgid "Display Line Numbers"
 msgstr "Приказ бројева редова"
 
-#: src/main.c:4575 src/preferences.c:197
+#: src/main.c:5896 src/preferences.c:332
 msgid "Enable Code Folding"
 msgstr "Омогући преклапање кода"
 
-#: src/main.c:4576 src/preferences.c:198
+#: src/main.c:5897 src/preferences.c:263
 msgid "Show Overview Map"
 msgstr "Прикажи мапу прегледа"
 
-#: src/main.c:4577
+#: src/main.c:5898 src/preferences.c:256
 msgid "Word Wrap"
 msgstr "Прелом речи"
 
-#: src/main.c:4578
+#: src/main.c:5899
 msgid "Show Status Bar"
 msgstr "Прикажи линију стања"
 
-#: src/main.c:4579 src/preferences.c:203
+#: src/main.c:5900 src/preferences.c:266
 msgid "Show Save Button"
 msgstr "Прикажи дугме за чување"
 
-#: src/main.c:4584
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "Терминал"
+
+#: src/main.c:5908
 msgid "Split Left"
 msgstr "Подели лево"
 
-#: src/main.c:4585 src/main.c:4588
+#: src/main.c:5909 src/main.c:5912
 msgid "Split Down"
 msgstr "Подели доле"
 
-#: src/main.c:4587
+#: src/main.c:5911
 msgid "Split Right"
 msgstr "Подели десно"
 
-#: src/main.c:4590
+#: src/main.c:5914
 msgid "Close View"
-msgstr "Затвори претрагу"
+msgstr "Затвори преглед"
 
-#: src/main.c:4593
+#: src/main.c:5917
 msgid "View"
 msgstr "Преглед"
 
-#: src/main.c:4608 src/status-bar.c:466
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
 msgid "Encoding"
-msgstr "Завршетак реда:"
+msgstr "Кодирање"
 
-#: src/main.c:4612 src/status-bar.c:133
+#: src/main.c:5936 src/status-bar.c:138
 msgid "Unix/Linux (LF)"
 msgstr "Уникс/Линукс (LF)"
 
-#: src/main.c:4613 src/status-bar.c:134
+#: src/main.c:5937 src/status-bar.c:139
 msgid "Windows (CRLF)"
 msgstr "Виндоус (CR+LF)"
 
-#: src/main.c:4614 src/status-bar.c:135
+#: src/main.c:5938 src/status-bar.c:140
 msgid "Legacy Mac (CR)"
 msgstr "Застарели Mac (CR)"
 
-#: src/main.c:4615 src/status-bar.c:473
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
 msgid "Line Ending"
-msgstr "Завршетак реда:"
+msgstr "Завршетак реда"
 
-#: src/main.c:4631 src/status-bar.c:454
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
 msgid "File Type"
-msgstr "Датотека"
+msgstr "Врста датотеке"
 
-#: src/main.c:4634
+#: src/main.c:5959
 msgid "Document"
-msgstr "Документи"
+msgstr "Документ"
 
-#: src/main.c:4642
-msgid "Print"
-msgstr "Штам_пај…"
-
-#: src/main.c:4647
-msgid "Fullscreen"
-msgstr ""
-
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "Пречице на та_статури"
-
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "О уређивачу текста"
-
-#: src/main.c:4655
+#: src/main.c:5988
 msgid "Preferences"
 msgstr "Поставке"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "Пречице на тастатури"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "О програму ViTE"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "Главни мени"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
 msgstr "Сачувај (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "Нови језичак"
+msgstr "Отворени језичци"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr "Чување није успело"
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "Поновно учитавање датотеке није успело"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "Отварање датотеке није успело"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
 msgstr "У реду"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "Чување није успело"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "циљном кодирању"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -307,137 +734,225 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"Неки знакови у овом документу не могу да се прикажу у %s и замењени су "
+"знаком „?“ у сачуваној датотеци.\n"
+"\n"
+"Пређите на UTF-8 кодирање да бисте сачували све знакове."
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
 msgstr "Симболи изгубљени приликом чувања"
 
-#: src/main.c:5625
-msgid "Could not start save operation. Check permissions or disk space."
-msgstr "Није могуће покренути операцију чувања. Проверите дозволе или простор на диску."
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr "Документ се још увек мења. Сачувајте га поново када се то заврши."
 
-#: src/main.c:5712
+#: src/main.c:7308
+msgid "Could not start save operation. Check permissions or disk space."
+msgstr ""
+"Није могуће покренути операцију чувања. Проверите дозволе или простор на "
+"диску."
+
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
-msgstr "Неки знакови не могу бити сачувани у %s.\\nБиће замењени ако наставите."
+msgstr ""
+"Неки знакови не могу бити сачувани у %s.\\nБиће замењени ако наставите."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "Неподржано кодирање"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "Сачувај свеједно"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "Сачувај као UTF-8"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "Сачувај као"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "Могу да се сачувају само датотеке доступне преко локалне путање."
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "Произвољни фонт"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
 msgstr "Назив фонта"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
 msgstr "Изабери..."
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "Увлачење"
+#: src/preferences.c:210
+msgid "Character"
+msgstr "Знак"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr "Тема"
+#: src/preferences.c:212
+msgid "Space"
+msgstr "Размак"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr "Тема боја"
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "Табулатор"
 
-#: src/preferences.c:193
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "Изглед"
+
+#: src/preferences.c:252
 msgid "Display"
 msgstr "Приказ"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "Истицање текућег реда"
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "Приказ бројева редова"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr "Типографија"
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "Сучеље"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr ""
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "Тема"
 
-#: src/preferences.c:222
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "Уређивач"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "Фонт"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "Увлачење"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "Самостално увлачење"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "Размака по табулатору"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "Размака по увлачењу"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "Понашање"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "Приказ десне маргине"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "Положај десне маргине"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "Прелом текста"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "Истицање"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "Увлачење"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "Истицање текућег реда"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "Истицање упарених заграда"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "Табулатори"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "Размаци"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "Режим увлачења"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "Ширина табулатора"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "Ширина увлачења"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
 msgstr "Таб: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
 msgstr "<span font_weight='normal'>УМЕ</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
 msgstr "<span font_weight='bold'>ЗАМ</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
 msgstr "Таб: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "Размаци: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "Скрипта љуске"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "Помери улево"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "Помери удесно"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "Премести лево"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "Премести десно"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "Премести у нови прозор"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "Затвори језичке лево"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "Затвори језичке десно"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "Затвори остале језичке"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "Основно"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "Подразумевана тамна"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "Подразумевана светла"

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Gnome Nepali Translation Project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2024-05-28 20:43+0545\n"
 "Last-Translator: Pawan Chitrakar <chautari@gmail.com>\n"
 "Language-Team: Nepali Team <chautari@gmail.com>\n"
@@ -18,88 +18,341 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Poedit 3.4.2\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
-msgid "No matches"
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
 msgstr ""
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "पाठ सम्पादक"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "जुनसुकै आकारका पाठ फाइलहरू सम्पादन गर्नुहोस्"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "पाठ;सम्पादक;नोटप्याड;कोड;प्रोग्रामिङ;लग;"
+
+#: src/document.c:2588
 #, c-format
-msgid "%zu matches"
-msgstr ""
+msgid "Not enough disk space in %s"
+msgstr "%s मा डिस्कमा पर्याप्त ठाउँ छैन"
 
-#: src/find-replace-bar.c:199
+#: src/document.c:2600
 #, c-format
-msgid "Finding... %d%% (%zu)"
-msgstr ""
+msgid "Cannot write to the folder %s: %s"
+msgstr "फोल्डर %s मा लेख्न सकिएन: %s"
 
-#: src/find-replace-bar.c:302
+#: src/document.c:2650
 #, c-format
-msgid "Filtering... %d%% (%zu)"
+msgid "The file could not be replaced: %s"
+msgstr "फाइल प्रतिस्थापन गर्न सकिएन: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "बन्द गर्नुहोस्"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "अक्षरको रूप बदल्न असफल"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "यो कार्य सुरक्षित रूपमा गर्न डिस्कमा पर्याप्त ठाउँ छैन।"
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "प्रणालीमा प्रतिलिपि गर्न सकिएन"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
 msgstr ""
+"चयन गरिएको पाठ प्रणालीको क्लिपबोर्डका लागि धेरै ठूलो छ।\n"
+"\n"
+"मेमोरी प्रयोग नगरी ViTE ट्याबहरूबीच पाठ सार्न ‘आन्तरिक प्रतिलिपि’ प्रयोग गर्नुहोस्।"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "आन्तरिक प्रतिलिपि (र्‍याम बिना)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
 msgstr ""
+"%.2f MB प्रतिलिपि हुँदैछ। उपलब्ध र्‍याम %.2f MB छ।\n"
+"\n"
+"यस कार्यले एप रोकिन वा मेमोरी अभावले बन्द हुन सक्छ।"
 
-#: src/find-replace-bar.c:409
-msgid "Finding..."
-msgstr ""
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "ठूलो प्रतिलिपि कार्य"
 
-#: src/find-replace-bar.c:688
-msgid "Find"
-msgstr ""
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "रद्द"
 
-#: src/find-replace-bar.c:711
-msgid "Previous Match"
-msgstr "अघिल्लो फेला पार्नुहोस्"
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "प्रणाली प्रतिलिपि"
 
-#: src/find-replace-bar.c:715
-msgid "Next Match"
-msgstr "पछिल्लो फेला पार्नुहोस्"
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "कागजात परिवर्तन भएन।"
 
-#: src/find-replace-bar.c:723
-msgid "Toggle Replace"
-msgstr ""
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "काट्नुहोस्"
 
-#: src/find-replace-bar.c:741
-msgid "Regular expression"
-msgstr ""
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "प्रतिलिपि गर्नुहोस्"
 
-#: src/find-replace-bar.c:745
-msgid "Case sensitive"
-msgstr ""
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "टाँस्नुहोस्"
 
-#: src/find-replace-bar.c:749
-msgid "Match whole word only"
-msgstr ""
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "मेट्नुहोस्"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
-msgid "Replace"
-msgstr "बदलनुहोस्"
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "पूर्वस्थितिमा फर्काउनुहोस्"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "सबै प्रतिस्थापन गर्नुहोस्"
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "फेरि गर्नुहोस्"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "सबैछान्नुहोस्"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "साना अक्षर"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "ठूला अक्षर"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "शीर्षक वर्ण"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "अक्षर उल्टाउनुहोस्"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "अक्षरको रूप बदल्नुहोस्"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
 msgid "Plain Text"
 msgstr "सादा पाठ"
 
-#: src/main.c:29 src/main.c:4625
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
 msgid "Header"
-msgstr ""
+msgstr "हेडर"
 
-#: src/main.c:34 src/main.c:4630
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
 msgid "Desktop Entry"
-msgstr ""
+msgstr "डेस्कटप प्रविष्टि"
 
-#: src/main.c:496
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "सिन्ट्याक्स हाइलाइट"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "शीर्षक विहिन"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "फाइल: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "पृष्ठ %d / %d"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "ViTE कागजात"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "मुद्रण असफल"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "इतिहास छैन"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "सबै प्रतिस्थापन गर्नुहोस्"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "फिल्टर हुँदैछ…"
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
+msgid "No matches"
+msgstr "मिल्दोहरू छैन"
+
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%2$zu मध्ये %1$d मिलान"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
+#, c-format
+msgid "%zu matches"
+msgstr "%zu मिलान"
+
+#: src/find-replace-bar.c:430
+#, c-format
+msgid "Finding... %d%% (%zu)"
+msgstr "खोजिँदैछ… %d%% (%zu)"
+
+#: src/find-replace-bar.c:550
+#, c-format
+msgid "Filtering... %d%% (%zu)"
+msgstr "फिल्टर हुँदैछ… %d%% (%zu)"
+
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "अमान्य नियमित अभिव्यक्ति"
+
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "खोजी असफल"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
+msgid "Finding..."
+msgstr "खोजिँदैछ…"
+
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "प्रतिस्थापन हुँदैछ… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "प्रतिस्थापन असफल, केही परिवर्तन भएन"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "सम्पन्न (%d प्रतिस्थापित)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "रद्द भयो"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "खोजी पाठ प्रविष्ट गर्नुहोस्"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "प्रतिस्थापन हुँदैछ…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "रोक्नुहोस्"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "अमान्य नियमित अभिव्यक्ति, वा डिस्कमा पर्याप्त ठाउँ छैन"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "प्रतिस्थापनका लागि डिस्कमा पर्याप्त ठाउँ छैन"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
+msgid "Find"
+msgstr "खोज्नुस्"
+
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "खोज्नुस् (नयाँ लाइनका लागि Shift+Enter)"
+
+#: src/find-replace-bar.c:994
+msgid "Previous Match"
+msgstr "अघिल्लो फेला पार्नुहोस्"
+
+#: src/find-replace-bar.c:998
+msgid "Next Match"
+msgstr "पछिल्लो फेला पार्नुहोस्"
+
+#: src/find-replace-bar.c:1006
+msgid "Toggle Replace"
+msgstr "प्रतिस्थापन देखाउनुहोस्/लुकाउनुहोस्"
+
+#: src/find-replace-bar.c:1035
+msgid "Regular expression"
+msgstr "नियमित अभिव्यक्ति"
+
+#: src/find-replace-bar.c:1039
+msgid "Case sensitive"
+msgstr "केस सम्वेदनशील"
+
+#: src/find-replace-bar.c:1043
+msgid "Match whole word only"
+msgstr "पूरा शब्द मात्र"
+
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
+msgid "Replace"
+msgstr "बदलनुहोस्"
+
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "बदलनुहोस् (नयाँ लाइनका लागि Shift+Enter)"
+
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "लाइनहरू फिल्टर गर्नुहोस् (Ctrl+Shift+F)"
+
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "परिवर्तनहरू बचत गर्नुहुन्छ?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"खुला कागजातमा बचत नगरिएका परिवर्तनहरू छन्।\n"
+"बचत नगरिएका परिवर्तनहरू स्थायी रूपले नष्ट हुनेछन् ।"
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -107,197 +360,368 @@ msgstr ""
 "खुला कागजातले बचत नगरिएको परिवर्तनहरू समाविष्ट गर्दछ । बचत नगरिएका परिवर्तनहरू स्थायी "
 "रूपले नष्ट हुनेछन् ।"
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "रद्द"
+#: src/main.c:670
+msgid "Discard"
+msgstr "त्याग्नुहोस्"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
 msgstr "सबै छोड्नुहोस्"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "बचत गर्नुस"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "परिवर्तनहरू छोड्नुहोस्"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "शीर्षक विहिन %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "डिस्कबाट पुनः लोड गर्ने?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"हालको ट्याबको सामग्री डिस्कको फाइलले प्रतिस्थापन हुनेछ र पूर्ववत इतिहास मेटिनेछ। बचत "
+"नगरिएका परिवर्तनहरू हराउनेछन्।"
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "परिवर्तनहरू छोड्नुहोस्"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "पुन: लोड गर्नुहोस्"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr ""
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "फाइल सञ्चालनहरू"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr ""
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "लाइनमा जानुहोस्"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "पूरा पर्दा छोड्नुहोस्"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "खुला"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "कागजातहरू खोजी गर्नुहोस्"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "फाइल खोल्नुहोस्"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "नयाँ ट्याब"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "नयाँ सञ्झ्याल"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "बचत गर्नुहोस्…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "फाइल खोल्नुहोस्"
 
-#: src/main.c:4563
-msgid "Filter Lines"
-msgstr ""
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "यसमा बचत गर्नुहोस्"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "फेला पार्नुहोस् र प्रतिस्थापन गर्नुहोस्"
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "ट्याब बन्द गर्नुहोस्"
 
-#: src/main.c:4565
-msgid "Go to Line…"
-msgstr "लाइनमा जानुहोस्"
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "बन्द गरिएको पुन:खोल्नुहोस्"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "पङ्क्ति सङ्ख्या प्रदर्शन गर्नुहोस्"
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "सम्पादक कार्यहरू"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr ""
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr ""
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr ""
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr ""
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr ""
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr ""
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr ""
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr ""
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "खोज बन्द गर्नुहोस्"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "दृश्य"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "पङ्ति समाप्त:"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "युनिक्स्/लिनक्स् (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "विन्डोहरू (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr ""
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "पङ्ति समाप्त:"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "फाईल"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "कागजातहरू"
-
-#: src/main.c:4642
+#: src/main.c:1045 src/main.c:5967
 msgid "Print"
 msgstr "मुद्रण…"
 
-#: src/main.c:4647
+#: src/main.c:1046
+msgid "Quit"
+msgstr "अन्त्य गर्नुहोस्"
+
+#: src/main.c:1052 src/main.c:5884
+msgid "Filter Lines"
+msgstr "लाइनहरू फिल्टर गर्नुहोस्"
+
+#: src/main.c:1055
+msgid "Go to Line"
+msgstr "लाइनमा जानुहोस्"
+
+#: src/main.c:1056
+msgid "View Options"
+msgstr "दृश्य विकल्पहरू"
+
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
-msgstr ""
+msgstr "पूरा पर्दा"
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "कुञ्जीपाटी सर्टकट"
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "जुम बढाउनुहोस्"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "पाठ सम्पादकका बारेमा"
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "जुम घटाउनुहोस्"
 
-#: src/main.c:4655
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "जुम रिसेट गर्नुहोस्"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "GTK4 र Libadwaita प्रयोग गरी बनाइएको भर्चुअल पाठ सम्पादक।"
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "निर्माता"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "डिस्कमा फाइल परिवर्तन भएको छ"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "अर्को कार्यक्रमले फाइल परिवर्तन गरेको छ।"
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "परिवर्तनहरू त्यागी पुनः लोड गर्नुहोस्"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "बचत नगरिएको कागजात"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "फाइल ‘%s’ फेला परेन। यो सारिएको वा मेटाइएको हुन सक्छ।"
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "फाइल फेला परेन"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "हालका फाइलहरू खाली गर्ने?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr "हालका फाइलहरूको सूचीबाट सबै वस्तुहरू हटाइनेछन्। यो कार्य पूर्ववत गर्न सकिँदैन।"
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "सबै खाली गर्नुहोस्"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "हालकाबाट हटाउनुहोस्"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "सबै हालका खाली गर्नुहोस्"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "लाइनमा जानुहोस्"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "जानुहोस्"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "बचत हुँदैछ"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "जारी कार्यलाई के गर्ने छान्नुहोस्।"
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "रद्द गरी बन्द गर्नुहोस्"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "बचतपछि बन्द गर्नुहोस्"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "बचत रद्द गर्नुहोस्"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "बचत जारी राख्नुहोस्"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "लोड हुँदैछ"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "लोड रद्द गर्नुहोस्"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "लोड जारी राख्नुहोस्"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "पूरा पर्दा छोड्नुहोस्"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "खोल्नुहोस्"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "कागजातहरू खोजी गर्नुहोस्"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "हालैका फाइल"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "बचत गर्नुहोस्…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "फेला पार्नुहोस् र प्रतिस्थापन गर्नुहोस्"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "लाइनमा जानुहोस्…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "पङ्क्ति सङ्ख्या प्रदर्शन गर्नुहोस्"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "कोड फोल्डिङ सक्षम पार्नुहोस्"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "सिंहावलोकन नक्सा देखाउनुहोस्"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "शब्द लपेट"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "स्थिति पट्टी देखाउनुहोस्"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "बचत बटन देखाउनुहोस्"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "टर्मिनल"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "बायाँ विभाजन"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "तल विभाजन"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "दायाँ विभाजन"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "दृश्य बन्द गर्नुहोस्"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "दृश्य"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "सङ्केतन"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "युनिक्स्/लिनक्स् (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "विन्डोहरू (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "पुरानो Mac (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "पङ्क्ति अन्त्य"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "फाइल प्रकार"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "कागजात"
+
+#: src/main.c:5988
 msgid "Preferences"
 msgstr "प्राथमिकता"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "कुञ्जीपाटी सर्टकट"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "ViTE बारे"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "मुख्य मेनु"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
-msgstr ""
+msgstr "बचत गर्नुस (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "नयाँ ट्याब"
+msgstr "खुला ट्याबहरू"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr ""
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "फाइल पुनः लोड गर्न असफल"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "फाइल खोल्न असफल"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
-msgstr ""
+msgstr "ठिक छ"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "बचत असफल"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "लक्षित सङ्केतन"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -305,137 +729,224 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"यस कागजातका केही अक्षरहरू %s मा देखाउन सकिँदैन, त्यसैले बचत गरिएको फाइलमा ती ‘?’ ले "
+"प्रतिस्थापन गरिए।\n"
+"\n"
+"सबै अक्षरहरू जोगाउन UTF-8 सङ्केतनमा जानुहोस्।"
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
-msgstr ""
+msgstr "बचत गर्दा अक्षरहरू हराए"
 
-#: src/main.c:5625
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr "कागजात अझै परिवर्तन हुँदैछ। सकिएपछि फेरि बचत गर्नुहोस्।"
+
+#: src/main.c:7308
 msgid "Could not start save operation. Check permissions or disk space."
-msgstr ""
+msgstr "बचत सुरु गर्न सकिएन। अनुमति वा डिस्क ठाउँ जाँच गर्नुहोस्।"
 
-#: src/main.c:5712
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
-msgstr "केही अक्षरहरू %s मा सुरक्षित गर्न सकिँदैन।\\nयदि जारी राख्नुभयो भने तिनीहरू प्रतिस्थापित हुनेछन्।"
+msgstr ""
+"केही अक्षरहरू %s मा सुरक्षित गर्न सकिँदैन।\\nयदि जारी राख्नुभयो भने तिनीहरू प्रतिस्थापित "
+"हुनेछन्।"
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "असमर्थित इन्कोडिङ"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "जे होस् सुरक्षित गर्नुस्"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "UTF-8 को रूपमा सुरक्षित गर्नुस्"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "यसमा बचत गर्नुहोस्"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "स्थानीय मार्गबाट पुग्न सकिने फाइलहरू मात्र बचत गर्न सकिन्छ।"
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "अनुकूल फन्ट"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
-msgstr ""
+msgstr "वर्णको नाम"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
-msgstr ""
+msgstr "चयन गर्नुहोस्…"
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
+#: src/preferences.c:210
+msgid "Character"
+msgstr "क्यारेक्टर"
+
+#: src/preferences.c:212
+msgid "Space"
+msgstr "खाली ठाउँ"
+
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "ट्याब"
+
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "रूप"
+
+#: src/preferences.c:252
+msgid "Display"
+msgstr "डिस्प्ले"
+
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "पङ्क्ति सङ्ख्या प्रदर्शन गर्नुहोस्"
+
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "इन्टरफेस"
+
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "विषयवस्तु"
+
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "सम्पादक"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "फन्ट"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
 msgid "Indentation"
 msgstr "इन्डेन्टेसन"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr ""
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "स्वतः इन्डेन्ट"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr ""
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "प्रति ट्याब खाली ठाउँ"
 
-#: src/preferences.c:193
-msgid "Display"
-msgstr ""
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "प्रति इन्डेन्ट खाली ठाउँ"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "हालको लाइन हाइलाइट गर्नुहोस्"
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "व्यवहार"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr ""
-
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr ""
-
-#: src/preferences.c:222
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "दायाँ सीमान्त प्रदर्शन गर्नुहोस्"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "दायाँ सीमान्त स्थिति"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "पाठ बेराइ"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "हाइलाइट"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "इन्डेन्टेसन"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "हालको लाइन हाइलाइट गर्नुहोस्"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "मिल्ने कोष्ठकलाई हाइलाइट गर्नुहोस्"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "ट्याबहरु"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "खाली ठाउँहरू"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "इन्डेन्ट मोड"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "ट्याब चौडाइ"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "इन्डेन्ट चौडाइ"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
-msgstr ""
+msgstr "ट्याब: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
-msgstr ""
+msgstr "<span font_weight='normal'>INS</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
-msgstr ""
+msgstr "<span font_weight='bold'>OVR</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
-msgstr ""
+msgstr "ट्याब: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "खाली ठाउँहरू: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "शेल स्क्रिप्ट"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "बायाँ स्क्रोल गर्नुहोस्"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "दायाँ स्क्रोल गर्नुहोस्"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "बाँया सार्नुहोस्"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "दाँया सार्नुहोस्"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "नयाँ सञ्झ्याल सार्नुहोस्"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "बायाँका ट्याबहरू बन्द गर्नुहोस्"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "दायाँका ट्याबहरू बन्द गर्नुहोस्"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "अन्य ट्याबहरू बन्द गर्नुहोस्"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "पूर्वनिर्धारित"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "पूर्वनिर्धारित गाढा"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "पूर्वनिर्धारित हल्का"

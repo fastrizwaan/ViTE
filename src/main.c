@@ -701,7 +701,7 @@ reset_tab_to_empty(ViteWindow *win, ViteTab *tab)
         document_free(doc);
     }
 
-    char *title = g_strdup_printf("Untitled %d", untitled_count++);
+    char *title = g_strdup_printf(_("Untitled %d"), untitled_count++);
     vite_tab_set_title(tab, title);
     g_object_set_data_full(G_OBJECT(tab), "original_title", g_strdup(title), g_free);
     g_free(title);
@@ -1028,6 +1028,38 @@ on_fullscreen_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_
     }
 }
 
+
+/* The texts of the shortcuts window, for xgettext: it does not look into the
+ * GtkBuilder strings below. */
+static const char *const shortcuts_texts[] G_GNUC_UNUSED = {
+    N_("File Operations"),
+    N_("New Tab"),
+    N_("New Window"),
+    N_("Open File"),
+    N_("Save"),
+    N_("Save As"),
+    N_("Reload"),
+    N_("Close Tab"),
+    N_("Reopen Closed Tab"),
+    N_("Editor Actions"),
+    N_("Print"),
+    N_("Quit"),
+    N_("Undo"),
+    N_("Redo"),
+    N_("Cut"),
+    N_("Copy"),
+    N_("Paste"),
+    N_("Filter Lines"),
+    N_("Find"),
+    N_("Replace"),
+    N_("Go to Line"),
+    N_("View Options"),
+    N_("Fullscreen"),
+    N_("Zoom In"),
+    N_("Zoom Out"),
+    N_("Reset Zoom"),
+};
+
 static void
 on_shortcuts_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNUC_UNUSED, gpointer user_data)
 {
@@ -1232,11 +1264,11 @@ on_about_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNUC_
     adw_about_dialog_set_version(about, "0.2");
     adw_about_dialog_set_developer_name(about, "Mohammed Asif Ali Rizvan");
     adw_about_dialog_set_license_type(about, GTK_LICENSE_GPL_3_0);
-    adw_about_dialog_set_comments(about, "A Virtual Text Editor built with GTK4 and Libadwaita.");
+    adw_about_dialog_set_comments(about, _("A Virtual Text Editor built with GTK4 and Libadwaita."));
     adw_about_dialog_set_website(about, "https://github.com/fastrizwaan/ViTE");
     adw_about_dialog_set_issue_url(about, "https://github.com/fastrizwaan/ViTE/issues");
     
-    adw_about_dialog_add_credit_section(about, "Created By", (const char *[]) { "Mohammed Asif Ali Rizvan", NULL });
+    adw_about_dialog_add_credit_section(about, _("Created By"), (const char *[]) { "Mohammed Asif Ali Rizvan", NULL });
     
     adw_dialog_present(ADW_DIALOG(about), GTK_WIDGET(win->window));
 }
@@ -1975,13 +2007,13 @@ on_document_content_changed(Document *doc, void *user_data)
             } else {
                  /* Text is all whitespace or empty - Restore original title */
                  const char *orig = g_object_get_data(G_OBJECT(tab), "original_title");
-                 vite_tab_set_title(tab, orig ? orig : "Untitled");
+                 vite_tab_set_title(tab, orig ? orig : _("Untitled"));
             }
             g_free(stripped);
         } else {
              /* Empty document */
              const char *orig = g_object_get_data(G_OBJECT(tab), "original_title");
-             vite_tab_set_title(tab, orig ? orig : "Untitled");
+             vite_tab_set_title(tab, orig ? orig : _("Untitled"));
         }
         g_free(line);
         
@@ -2026,7 +2058,7 @@ on_document_modified(Document *doc G_GNUC_UNUSED, gboolean modified, void *user_
     /* If an untitled document is reverted to its original unmodified state, force the title reset */
     if (!modified && !document_get_file_path(doc)) {
         const char *orig = g_object_get_data(G_OBJECT(tab), "original_title");
-        vite_tab_set_title(tab, orig ? orig : "Untitled");
+        vite_tab_set_title(tab, orig ? orig : _("Untitled"));
     }
     
     /* Update window title if this is the active tab */
@@ -2158,7 +2190,7 @@ on_tab_clicked (ViteTab *tab, gpointer user_data)
              if (g_strcmp0(lang_name, "Plain Text") == 0) {
                  vite_status_bar_set_file_type(VITE_STATUS_BAR(win->status_bar), NULL, lang_changed);
              } else {
-                 vite_status_bar_set_file_type(VITE_STATUS_BAR(win->status_bar), lang_name, lang_changed);
+                 vite_status_bar_set_file_type(VITE_STATUS_BAR(win->status_bar), lang_name ? _(lang_name) : NULL, lang_changed);
              }
              
              /* BIND Menu Actions to Editor Properties */
@@ -4344,7 +4376,7 @@ create_new_tab (ViteWindow *win, const char *title, Document *doc)
     /* Handle untitled numbering */
     if (g_strcmp0(title, "Untitled") == 0) {
         g_free(final_title);
-        final_title = g_strdup_printf("Untitled %d", untitled_count++);
+        final_title = g_strdup_printf(_("Untitled %d"), untitled_count++);
     }
     
     GtkWidget *tab = vite_tab_new(final_title);

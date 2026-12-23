@@ -1,4 +1,5 @@
 #include "syntax-internal.h"
+#include <glib/gi18n.h>
 #include <string.h>
 
 /* --- Theme-Driven Color System --- */
@@ -210,12 +211,12 @@ syntax_context_get_language_name(SyntaxContext *ctx)
     switch (ctx->lang) {
         case LANG_C: return "C";
         case LANG_PYTHON: return "Python";
-        case LANG_BASH: return "Shell Script";
+        case LANG_BASH: return N_("Shell Script");
         case LANG_JAVASCRIPT: return "JavaScript";
         case LANG_JSON: return "JSON";
         case LANG_YAML: return "YAML";
         case LANG_XML: return "XML/HTML";
-        case LANG_DESKTOP: return "Desktop Entry";
+        case LANG_DESKTOP: return N_("Desktop Entry");
         case LANG_RUST: return "Rust";
         case LANG_MARKDOWN: return "Markdown";
         case LANG_NONE: 

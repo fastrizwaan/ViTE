@@ -688,7 +688,7 @@ vite_tab_init (ViteTab *self)
     gtk_widget_set_margin_start(self->scroll_wrapper, 8);
     gtk_widget_set_margin_end(self->scroll_wrapper, 8);
     
-    self->label = gtk_label_new("Untitled");
+    self->label = gtk_label_new(_("Untitled"));
     gtk_label_set_ellipsize(GTK_LABEL(self->label), PANGO_ELLIPSIZE_NONE);
     gtk_label_set_single_line_mode(GTK_LABEL(self->label), TRUE);
     gtk_widget_set_hexpand(self->label, TRUE);

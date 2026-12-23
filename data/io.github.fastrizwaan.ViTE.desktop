@@ -1,13 +1,13 @@
 [Desktop Entry]
 Name=Virtual Text Editor
-GenericName=Virtual Text Editor
+GenericName=Text Editor
 Type=Application
-Comment=A high-performance text editor
+Comment=Edit text files of any size
 Exec=vite %F
 MimeType=text/plain;text/x-python;text/x-csrc;text/x-chdr;text/javascript;text/css;text/html;application/json;application/xml;text/markdown;text/x-yaml;text/x-sh;
 Icon=io.github.fastrizwaan.ViTE
 StartupNotify=true
 Terminal=false
 Categories=Utility;TextEditor;Development;GTK;
-Keywords=text;editor;code;development;programming;syntax;highlighting;
+Keywords=text;editor;notepad;code;programming;log;
 StartupWMClass=io.github.fastrizwaan.ViTE

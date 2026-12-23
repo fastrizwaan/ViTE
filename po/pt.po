@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor gnome-41\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2025-08-08 17:41+0100\n"
 "Last-Translator: Hugo Carvalho <hugokarvalho@hotmail.com>\n"
 "Language-Team: Portuguese < https://l10n.gnome.org/teams/pt/>\n"
@@ -25,88 +25,344 @@ msgstr ""
 "X-DL-State: Translating\n"
 "X-Generator: Poedit 3.6\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
+msgstr ""
+
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "Editor de texto"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "Edite ficheiros de texto de qualquer tamanho"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "texto;editor;bloco de notas;código;programação;registo;log;"
+
+#: src/document.c:2588
+#, c-format
+msgid "Not enough disk space in %s"
+msgstr "Espaço em disco insuficiente em %s"
+
+#: src/document.c:2600
+#, c-format
+msgid "Cannot write to the folder %s: %s"
+msgstr "Não é possível escrever na pasta %s: %s"
+
+#: src/document.c:2650
+#, c-format
+msgid "The file could not be replaced: %s"
+msgstr "Não foi possível substituir o ficheiro: %s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "Fechar"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "Falha ao mudar maiúsculas/minúsculas"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr ""
+"Não há espaço em disco suficiente para realizar esta operação em segurança."
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "Não é possível copiar para o sistema"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
+msgstr ""
+"O texto selecionado é demasiado grande para a área de transferência do "
+"sistema.\n"
+"\n"
+"Pode usar a «Cópia interna» para mover texto entre separadores do ViTE sem "
+"usar memória."
+
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "Cópia interna (sem RAM)"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
+msgstr ""
+"A copiar %.2f MB. RAM disponível: %.2f MB.\n"
+"\n"
+"Esta operação pode bloquear a aplicação ou causar falhas de memória."
+
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "Cópia de grande dimensão"
+
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "Cópia do sistema"
+
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "O documento não foi alterado."
+
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "Cortar"
+
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "Copiar"
+
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "Colar"
+
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "Eliminar"
+
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "Desfazer"
+
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "Refazer"
+
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "Selecionar tudo"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "minúsculas"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "MAIÚSCULAS"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "Iniciais Maiúsculas"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "iNVERTER mAIÚSCULAS"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "Alterar maiúsculas/minúsculas"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
+msgid "Plain Text"
+msgstr "Texto simples"
+
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+msgid "Header"
+msgstr "Ficheiro de cabeçalho"
+
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
+msgid "Desktop Entry"
+msgstr "Entrada de desktop"
+
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "Realce de sintaxe"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "Sem título"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "Ficheiro: %s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "Página %d de %d"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "Documento do ViTE"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "Falha ao imprimir"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "Sem histórico"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "Substituir Todas"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "Filtrando..."
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
 msgid "No matches"
 msgstr "Nenhuma correspondência"
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "%d de %zu correspondências"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
 #, c-format
 msgid "%zu matches"
 msgstr "%zu correspondências"
 
-#: src/find-replace-bar.c:199
+#: src/find-replace-bar.c:430
 #, c-format
 msgid "Finding... %d%% (%zu)"
 msgstr "Localizando... %d%% (%zu)"
 
-#: src/find-replace-bar.c:302
+#: src/find-replace-bar.c:550
 #, c-format
 msgid "Filtering... %d%% (%zu)"
 msgstr "Filtrando... %d%% (%zu)"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
-msgstr "Filtrando..."
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "Expressão regular inválida"
 
-#: src/find-replace-bar.c:409
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "Falha na procura"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
 msgid "Finding..."
 msgstr "Localizando..."
 
-#: src/find-replace-bar.c:688
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "A substituir… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "Falha ao substituir, nada foi alterado"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "Concluído (%d substituições)"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "Cancelado"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "Introduza o texto a procurar"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "A substituir…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "Parar"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "Expressão regular inválida ou espaço em disco insuficiente"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "Espaço em disco insuficiente para substituir"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
 msgid "Find"
 msgstr "Localizar"
 
-#: src/find-replace-bar.c:711
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "Localizar (Shift+Enter para nova linha)"
+
+#: src/find-replace-bar.c:994
 msgid "Previous Match"
 msgstr "Correspondência anterior"
 
-#: src/find-replace-bar.c:715
+#: src/find-replace-bar.c:998
 msgid "Next Match"
 msgstr "Correspondência seguinte"
 
-#: src/find-replace-bar.c:723
+#: src/find-replace-bar.c:1006
 msgid "Toggle Replace"
 msgstr "Alternar substituição"
 
-#: src/find-replace-bar.c:741
+#: src/find-replace-bar.c:1035
 msgid "Regular expression"
 msgstr "Expressão regular"
 
-#: src/find-replace-bar.c:745
+#: src/find-replace-bar.c:1039
 msgid "Case sensitive"
 msgstr "Sensível a maiúsculas"
 
-#: src/find-replace-bar.c:749
+#: src/find-replace-bar.c:1043
 msgid "Match whole word only"
 msgstr "Coincidir apenas palavra completa"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
 msgid "Replace"
 msgstr "Substituir"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "Substituir Todas"
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "Substituir (Shift+Enter para nova linha)"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
-msgid "Plain Text"
-msgstr "Texto simples"
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "Filtrar linhas (Ctrl+Shift+F)"
 
-#: src/main.c:29 src/main.c:4625
-msgid "Header"
-msgstr "Cabeçalho"
-
-#: src/main.c:34 src/main.c:4630
-msgid "Desktop Entry"
-msgstr "Entrada de desktop"
-
-#: src/main.c:496
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "Gravar as alterações?"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"O documento aberto contém alterações não gravadas.\n"
+"Quando não gravadas, são definitivamente perdidas."
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
@@ -114,197 +370,372 @@ msgstr ""
 "Documentos abertos possuem alterações não gravadas. Quando não gravadas, são "
 "definitivamente perdidas."
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "Cancelar"
+#: src/main.c:670
+msgid "Discard"
+msgstr "Descartar"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
 msgstr "Descartar tudo"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "Gravar"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "Descartar alterações…"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "Sem título %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "Recarregar do disco?"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"O conteúdo do separador atual será substituído pelo do ficheiro em disco e o "
+"histórico de desfazer será limpo. As alterações não gravadas serão perdidas."
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "Descartar alterações…"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "Recarregar"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr "Remover dos recentes"
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "Operações de ficheiros"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr "Descartar tudo"
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "Ir para linha"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "Sair de ecrã inteiro"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "Abrir"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "Procurar documentos"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "Abrir ficheiro"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "Novo Separador"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "Nova janela"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "Gr_avar como…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "Abrir ficheiro"
 
-#: src/main.c:4563
-msgid "Filter Lines"
-msgstr "Filtrar linhas"
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "Gravar como"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "Procurar/substituir"
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "Fechar separador"
 
-#: src/main.c:4565
-msgid "Go to Line…"
-msgstr "Ir para linha"
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "Reabrir separador fechado"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "Mostrar números de linha"
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "Ações do editor"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr "Ativar dobragem de código"
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr "Mostrar mapa de visão geral"
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr "Ajuste de linha"
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr "Mostrar barra de estado"
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr "Mostrar botão de guardar"
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr "Dividir para a esquerda"
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr "Dividir para baixo"
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr "Dividir para a direita"
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "Fechar procura"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "Visualização"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "Codificação"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "Unix/Linux (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "Windows (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr "Mac legado (CR)"
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "Fim da linha:"
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "Ficheiro"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "Documentos"
-
-#: src/main.c:4642
+#: src/main.c:1045 src/main.c:5967
 msgid "Print"
 msgstr "Imprimir…"
 
-#: src/main.c:4647
+#: src/main.c:1046
+msgid "Quit"
+msgstr "Sair"
+
+#: src/main.c:1052 src/main.c:5884
+msgid "Filter Lines"
+msgstr "Filtrar linhas"
+
+#: src/main.c:1055
+msgid "Go to Line"
+msgstr "Ir para linha"
+
+#: src/main.c:1056
+msgid "View Options"
+msgstr "Opções de visualização"
+
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
 msgstr "Ecrã inteiro"
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "A_talhos de teclado"
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "Ampliar"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "Acerca do Editor de te_xto"
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "Reduzir"
 
-#: src/main.c:4655
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "Repor zoom"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "Um editor de texto virtual criado com GTK4 e Libadwaita."
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "Criado por"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "O ficheiro foi alterado no disco"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "O ficheiro foi alterado por outro programa."
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "Descartar alterações e recarregar"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "Documento não gravado"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr ""
+"Não foi possível encontrar o ficheiro «%s». Pode ter sido movido ou "
+"eliminado."
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "Ficheiro não encontrado"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "Limpar ficheiros recentes?"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr ""
+"Todos os itens da lista de ficheiros recentes serão removidos. Esta ação não "
+"pode ser desfeita."
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "Limpar todos"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "Remover dos recentes"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "Limpar todos os recentes"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "Ir para linha"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "Ir"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "Gravação em curso"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "Escolha como prosseguir com a operação em curso."
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "Cancelar e fechar"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "Fechar após gravar"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "Cancelar gravação"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "Continuar a gravar"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "Carregamento em curso"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "Cancelar carregamento"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "Continuar a carregar"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "Sair de ecrã inteiro"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "Abrir"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "Procurar documentos"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "Ficheiros recentes"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "Gravar como…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "Procurar/substituir"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "Ir para linha…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "Mostrar números de linha"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "Ativar dobragem de código"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "Mostrar mapa de visão geral"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "Ajuste de linha"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "Mostrar barra de estado"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "Mostrar botão de guardar"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "Dividir para a esquerda"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "Dividir para baixo"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "Dividir para a direita"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "Fechar vista"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "Visualização"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "Codificação"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "Unix/Linux (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "Windows (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "Mac legado (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "Fim de linha"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "Tipo de ficheiro"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "Documento"
+
+#: src/main.c:5988
 msgid "Preferences"
 msgstr "Preferências"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "Atalhos de teclado"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "Acerca do ViTE"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "Menu Principal"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
 msgstr "Guardar (Ctrl+S)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "Novo Separador"
+msgstr "Separadores abertos"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr "Falha ao guardar"
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "Falha ao recarregar o ficheiro"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "Falha ao abrir o ficheiro"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
 msgstr "OK"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "Falha ao guardar"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "a codificação de destino"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -312,137 +743,227 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"Alguns caracteres deste documento não podem ser representados em %s e foram "
+"substituídos por «?» no ficheiro gravado.\n"
+"\n"
+"Mude para a codificação UTF-8 para preservar todos os caracteres."
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
 msgstr "Caracteres perdidos ao guardar"
 
-#: src/main.c:5625
-msgid "Could not start save operation. Check permissions or disk space."
-msgstr "Não foi possível iniciar a operação de gravação. Verifique as permissões ou o espaço em disco."
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr ""
+"O documento ainda está a ser alterado. Grave-o novamente quando terminar."
 
-#: src/main.c:5712
+#: src/main.c:7308
+msgid "Could not start save operation. Check permissions or disk space."
+msgstr ""
+"Não foi possível iniciar a operação de gravação. Verifique as permissões ou "
+"o espaço em disco."
+
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
-msgstr "Alguns caracteres não podem ser guardados em %s.\\nSerão substituídos se continuar."
+msgstr ""
+"Alguns caracteres não podem ser guardados em %s.\\nSerão substituídos se "
+"continuar."
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "Codificação não suportada"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "Guardar mesmo assim"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "Guardar como UTF-8"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "Gravar como"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "Só é possível gravar ficheiros acessíveis através de um caminho local."
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "Letra personalizada"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
 msgstr "Nome da fonte"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
 msgstr "Selecionar..."
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "Indentação"
+#: src/preferences.c:210
+msgid "Character"
+msgstr "Carácter"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr "Tema"
+#: src/preferences.c:212
+msgid "Space"
+msgstr "Espaço"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr "Tema de cor"
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "Tabulação"
 
-#: src/preferences.c:193
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "Aparência"
+
+#: src/preferences.c:252
 msgid "Display"
 msgstr "Exibição"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "Realçar a linha atual"
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "Mostrar números de linha"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr "Tipografia"
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "Interface"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr "Quebra de linha"
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "Tema"
 
-#: src/preferences.c:222
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "Editor"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "Letra"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "Indentação"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "Indentação automática"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "Espaços por tabulação"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "Espaços por indentação"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "Comportamento"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "Mostrar margem direita"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "Posição da margem direita"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "Ajuste à largura"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "Realce"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "Indentação automática"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "Realçar a linha atual"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "Realçar parênteses correspondentes"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "Tabs"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "Espaços"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "Modo de indentação"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "Largura da tabulação"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "Largura de indentação"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
 msgstr "Tab: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
 msgstr "<span font_weight='normal'>INS</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
 msgstr "<span font_weight='bold'>SOB</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
 msgstr "Tab: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "Espaços: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "Script de shell"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "Rolar à esquerda"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "Rolar à direita"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "Mover para a esquerda"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "Mover para a direita"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "Mover para nova janela"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "Fechar separadores à esquerda"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "Fechar separadores à direita"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "Fechar outros separadores"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "Predefinição"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "Predefinido escuro"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "Predefinido claro"

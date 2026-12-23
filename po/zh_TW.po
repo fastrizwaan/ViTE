@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnome-text-editor main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-28 23:07+0530\n"
+"POT-Creation-Date: 2026-12-23 19:20+0530\n"
 "PO-Revision-Date: 2025-03-22 22:42+0800\n"
 "Last-Translator: taijuin <taijuin@gmail.com>\n"
 "Language-Team: Chinese (Traditional) <http://darkbear.mercusysddns.com/"
@@ -20,284 +20,705 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.5\n"
 
-#: src/find-replace-bar.c:132 src/find-replace-bar.c:152
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+msgid "Virtual Text Editor"
+msgstr ""
+
+#: data/io.github.fastrizwaan.ViTE.desktop:3
+msgid "Text Editor"
+msgstr "文字編輯器"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:5
+msgid "Edit text files of any size"
+msgstr "編輯任何大小的文字檔"
+
+#: data/io.github.fastrizwaan.ViTE.desktop:12
+msgid "text;editor;notepad;code;programming;log;"
+msgstr "文字;編輯器;記事本;程式碼;程式設計;記錄;text;editor;"
+
+#: src/document.c:2588
+#, c-format
+msgid "Not enough disk space in %s"
+msgstr "%s 的磁碟空間不足"
+
+#: src/document.c:2600
+#, c-format
+msgid "Cannot write to the folder %s: %s"
+msgstr "無法寫入資料夾 %s：%s"
+
+#: src/document.c:2650
+#, c-format
+msgid "The file could not be replaced: %s"
+msgstr "無法取代檔案：%s"
+
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/tab.c:1051
+msgid "Close"
+msgstr "關閉"
+
+#: src/editor-actions.c:998 src/editor-input.c:190
+msgid "Change Case Failed"
+msgstr "變更大小寫失敗"
+
+#: src/editor-actions.c:999
+msgid "There is not enough disk space to perform this operation safely."
+msgstr "磁碟空間不足，無法安全地執行此操作。"
+
+#: src/editor-clipboard.c:138
+msgid "Unable to Copy to System"
+msgstr "無法複製到系統"
+
+#: src/editor-clipboard.c:139
+msgid ""
+"The selected text is too large to copy to the system clipboard.\n"
+"\n"
+"You can use 'Internal Copy' to move text between ViTE tabs without using "
+"memory."
+msgstr ""
+"選取的文字太大，無法複製到系統剪貼簿。\n"
+"\n"
+"您可以使用「內部複製」在 ViTE 分頁之間移動文字，而不佔用記憶體。"
+
+#: src/editor-clipboard.c:144 src/editor-clipboard.c:666
+msgid "Internal Copy (Zero RAM)"
+msgstr "內部複製（不佔記憶體）"
+
+#: src/editor-clipboard.c:652
+#, c-format
+msgid ""
+"Copying %.2f MB. Available RAM is %.2f MB.\n"
+"\n"
+"This operation may freeze the application or cause memory crashes."
+msgstr ""
+"正在複製 %.2f MB。可用記憶體為 %.2f MB。\n"
+"\n"
+"此操作可能使應用程式停止回應，或因記憶體不足而當掉。"
+
+#: src/editor-clipboard.c:656
+msgid "Large Copy Operation"
+msgstr "大量複製操作"
+
+#. Buttons
+#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
+#: src/main.c:7427
+msgid "Cancel"
+msgstr "取消"
+
+#: src/editor-clipboard.c:667
+msgid "System Copy"
+msgstr "系統複製"
+
+#: src/editor-input.c:190
+msgid "The document was not changed."
+msgstr "文件未變更。"
+
+#: src/editor-input.c:336 src/main.c:1049
+msgid "Cut"
+msgstr "剪下"
+
+#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+msgid "Copy"
+msgstr "複製"
+
+#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+msgid "Paste"
+msgstr "貼上"
+
+#: src/editor-input.c:339
+msgid "Delete"
+msgstr "刪除"
+
+#: src/editor-input.c:345 src/main.c:1047
+msgid "Undo"
+msgstr "復原"
+
+#: src/editor-input.c:346 src/main.c:1048
+msgid "Redo"
+msgstr "重做"
+
+#: src/editor-input.c:352
+msgid "Select All"
+msgstr "全選"
+
+#: src/editor-input.c:356
+msgid "lower case"
+msgstr "小寫 (abc)"
+
+#: src/editor-input.c:357
+msgid "UPPER CASE"
+msgstr "大寫 (ABC)"
+
+#: src/editor-input.c:358
+msgid "Title Case"
+msgstr "標題大小寫"
+
+#: src/editor-input.c:359
+msgid "iNVERT cASE"
+msgstr "反轉大小寫"
+
+#: src/editor-input.c:360
+msgid "Change Case"
+msgstr "變更大小寫"
+
+#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/status-bar.c:532 src/status-bar.c:618
+msgid "Plain Text"
+msgstr "純文字"
+
+#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+msgid "Header"
+msgstr "標頭檔"
+
+#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
+#: src/syntax.c:219
+msgid "Desktop Entry"
+msgstr "桌面項目"
+
+#: src/editor-input.c:378
+msgid "Syntax Highlight"
+msgstr "語法突顯"
+
+#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
+#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+msgid "Untitled"
+msgstr "未命名"
+
+#: src/editor-print.c:167
+#, c-format
+msgid "File: %s"
+msgstr "檔案：%s"
+
+#. 2. Footer: page number
+#: src/editor-print.c:186
+#, c-format
+msgid "Page %d of %d"
+msgstr "第 %d 頁，共 %d 頁"
+
+#: src/editor-print.c:278
+msgid "ViTE Document"
+msgstr "ViTE 文件"
+
+#: src/editor-print.c:304
+msgid "Printing Failed"
+msgstr "列印失敗"
+
+#: src/find-replace-bar.c:163
+msgid "No history"
+msgstr "沒有歷史記錄"
+
+#: src/find-replace-bar.c:240 src/find-replace-bar.c:766
+#: src/find-replace-bar.c:1102
+msgid "Replace All"
+msgstr "全部取代"
+
+#: src/find-replace-bar.c:346 src/find-replace-bar.c:642
+msgid "Filtering..."
+msgstr "篩選中…"
+
+#: src/find-replace-bar.c:355 src/find-replace-bar.c:380
+#: src/find-replace-bar.c:435
 msgid "No matches"
 msgstr "無相符"
 
-#: src/find-replace-bar.c:135 src/find-replace-bar.c:157
-#: src/find-replace-bar.c:204
+#: src/find-replace-bar.c:360 src/find-replace-bar.c:385
+#: src/find-replace-bar.c:440
+#, c-format
+msgid "%d of %zu matches"
+msgstr "第 %d 個，共 %zu 個符合"
+
+#: src/find-replace-bar.c:362 src/find-replace-bar.c:387
+#: src/find-replace-bar.c:442
 #, c-format
 msgid "%zu matches"
 msgstr "%zu 個相符"
 
-#: src/find-replace-bar.c:199
+#: src/find-replace-bar.c:430
 #, c-format
 msgid "Finding... %d%% (%zu)"
 msgstr "尋找中... %d%% (%zu)"
 
-#: src/find-replace-bar.c:302
+#: src/find-replace-bar.c:550
 #, c-format
 msgid "Filtering... %d%% (%zu)"
 msgstr "篩選中... %d%% (%zu)"
 
-#: src/find-replace-bar.c:371
-msgid "Filtering..."
-msgstr "過濾條件(_F)"
+#: src/find-replace-bar.c:605
+msgid "Invalid regular expression"
+msgstr "正規表示式無效"
 
-#: src/find-replace-bar.c:409
+#: src/find-replace-bar.c:605
+msgid "Search failed"
+msgstr "搜尋失敗"
+
+#. UNIFIED APPROACH: Use async search for ALL files.
+#. * Stores matches in mmap'd file (disk-backed).
+#. * Uses binary search for O(log N) viewport lookup.
+#. * Highlights only visible matches to keep UI memory low.
+#: src/find-replace-bar.c:672
 msgid "Finding..."
 msgstr "尋找中..."
 
-#: src/find-replace-bar.c:688
+#: src/find-replace-bar.c:759
+#, c-format
+msgid "Replacing... %.0f%%"
+msgstr "正在取代… %.0f%%"
+
+#: src/find-replace-bar.c:769
+msgid "Replacing failed, nothing was changed"
+msgstr "取代失敗，未變更任何內容"
+
+#: src/find-replace-bar.c:779
+#, c-format
+msgid "Done (%d replaced)"
+msgstr "完成（已取代 %d 處）"
+
+#: src/find-replace-bar.c:790
+msgid "Cancelled"
+msgstr "已取消"
+
+#: src/find-replace-bar.c:803
+msgid "Enter search text"
+msgstr "輸入搜尋文字"
+
+#: src/find-replace-bar.c:832
+msgid "Replacing..."
+msgstr "正在取代…"
+
+#: src/find-replace-bar.c:833
+msgid "Stop"
+msgstr "停止"
+
+#: src/find-replace-bar.c:835
+msgid "Invalid regular expression, or not enough disk space"
+msgstr "正規表示式無效，或磁碟空間不足"
+
+#: src/find-replace-bar.c:836
+msgid "Not enough disk space to replace"
+msgstr "磁碟空間不足，無法取代"
+
+#. Restore UI for Find
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
 msgid "Find"
 msgstr "尋找"
 
-#: src/find-replace-bar.c:711
+#: src/find-replace-bar.c:966
+msgid "Find (Shift+Enter for newline)"
+msgstr "尋找 （Shift+Enter 換行）"
+
+#: src/find-replace-bar.c:994
 msgid "Previous Match"
 msgstr "上一個符合項目"
 
-#: src/find-replace-bar.c:715
+#: src/find-replace-bar.c:998
 msgid "Next Match"
 msgstr "下一個相符項目"
 
-#: src/find-replace-bar.c:723
+#: src/find-replace-bar.c:1006
 msgid "Toggle Replace"
-msgstr "取代(_R)"
+msgstr "切換取代"
 
-#: src/find-replace-bar.c:741
+#: src/find-replace-bar.c:1035
 msgid "Regular expression"
-msgstr "常規表達式(_G)"
+msgstr "常規表達式"
 
-#: src/find-replace-bar.c:745
+#: src/find-replace-bar.c:1039
 msgid "Case sensitive"
-msgstr "區分大小寫(_A)"
+msgstr "區分大小寫"
 
-#: src/find-replace-bar.c:749
+#: src/find-replace-bar.c:1043
 msgid "Match whole word only"
-msgstr "只符合整個字詞(_E)"
+msgstr "只符合整個字詞"
 
-#: src/find-replace-bar.c:782 src/find-replace-bar.c:794
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
 msgid "Replace"
-msgstr "取代為"
+msgstr "取代"
 
-#: src/find-replace-bar.c:798
-msgid "Replace All"
-msgstr "全部取代(_A)"
+#: src/find-replace-bar.c:1077
+msgid "Replace (Shift+Enter for newline)"
+msgstr "取代 （Shift+Enter 換行）"
 
-#: src/main.c:23 src/main.c:4619 src/status-bar.c:229 src/status-bar.c:454
-#: src/status-bar.c:534
-msgid "Plain Text"
-msgstr "純文字"
+#. Update UI for Filter
+#: src/find-replace-bar.c:1184
+msgid "Filter lines (Ctrl+Shift+F)"
+msgstr "篩選行 (Ctrl+Shift+F)"
 
-#: src/main.c:29 src/main.c:4625
-msgid "Header"
-msgstr "標頭"
-
-#: src/main.c:34 src/main.c:4630
-msgid "Desktop Entry"
-msgstr "桌面項目"
-
-#: src/main.c:496
+#: src/main.c:598
 msgid "Save Changes?"
 msgstr "要儲存更動嗎？"
 
-#: src/main.c:501
+#: src/main.c:600
+msgid ""
+"Open document contains unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr "開啟的文件含有未儲存的變更。"
+
+#: src/main.c:601
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
 msgstr "下列文件含有尚未儲存的更動，若不儲存將永久遺失。"
 
-#: src/main.c:578 src/main.c:712 src/main.c:5720
-msgid "Cancel"
-msgstr "取消"
+#: src/main.c:670
+msgid "Discard"
+msgstr "捨棄"
 
-#: src/main.c:579
+#: src/main.c:670
 msgid "Discard All"
-msgstr "捨棄全部(_D)"
+msgstr "捨棄全部"
 
-#: src/main.c:580 src/main.c:4555 src/main.c:4666
+#. Save Button
+#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
 msgid "Save"
 msgstr "儲存"
 
-#: src/main.c:709
-msgid "Discard Changes?"
-msgstr "捨棄變更(_D)…"
+#: src/main.c:704 src/main.c:4379
+#, c-format
+msgid "Untitled %d"
+msgstr "未命名 %d"
 
-#: src/main.c:710
+#: src/main.c:923
+msgid "Reload from Disk?"
+msgstr "要從磁碟重新載入嗎？"
+
+#: src/main.c:924
 msgid ""
-"This will undo all changes and clear undo/redo history. The document will "
-"return to its last saved (or opened) state."
+"This will replace the current tab with file contents from disk and clear "
+"undo/redo history. Unsaved changes will be lost."
 msgstr ""
+"目前分頁的內容將被磁碟上的檔案取代，復原歷史也會清除。未儲存的變更將會遺失。"
 
-#: src/main.c:713 src/main.c:4557
-msgid "Discard Changes"
-msgstr "捨棄變更(_D)…"
+#: src/main.c:927 src/main.c:1041 src/main.c:5878
+msgid "Reload"
+msgstr "重新載入"
 
-#: src/main.c:2998
-msgid "Remove from Recents"
-msgstr "從最近項目中移除"
+#: src/main.c:1035
+msgid "File Operations"
+msgstr "檔案作業"
 
-#: src/main.c:3004
-msgid "Clear All Recents"
-msgstr "全部清除(_C)"
-
-#: src/main.c:3426
-msgid "Go to Line:"
-msgstr "前往列號"
-
-#: src/main.c:4339
-msgid "Leave Fullscreen"
-msgstr "離開全螢幕"
-
-#: src/main.c:4464
-msgid "Open"
-msgstr "開啟"
-
-#: src/main.c:4491
-msgid "Search documents"
-msgstr "搜尋文件"
-
-#: src/main.c:4531
-msgid "Open File"
-msgstr "無法開啟檔案"
-
-#: src/main.c:4541
+#: src/main.c:1036 src/main.c:5858
 msgid "New Tab"
 msgstr "新分頁"
 
-#: src/main.c:4551
+#: src/main.c:1037 src/main.c:5870
 msgid "New Window"
 msgstr "開新視窗"
 
-#: src/main.c:4556
-msgid "Save As…"
-msgstr "另存為(_A)…"
+#. Styling to look like single button by default
+#. By default AdwSplitButton looks joined. We can add specific classes if needed.
+#: src/main.c:1038 src/main.c:5848
+msgid "Open File"
+msgstr "開啟檔案"
 
-#: src/main.c:4563
+#: src/main.c:1040 src/main.c:7545
+msgid "Save As"
+msgstr "另存新檔"
+
+#: src/main.c:1042
+msgid "Close Tab"
+msgstr "關閉分頁"
+
+#: src/main.c:1043
+msgid "Reopen Closed Tab"
+msgstr "重新開啟關閉的分頁"
+
+#: src/main.c:1044
+msgid "Editor Actions"
+msgstr "編輯器動作"
+
+#: src/main.c:1045 src/main.c:5967
+msgid "Print"
+msgstr "列印…"
+
+#: src/main.c:1046
+msgid "Quit"
+msgstr "結束"
+
+#: src/main.c:1052 src/main.c:5884
 msgid "Filter Lines"
 msgstr "篩選行"
 
-#: src/main.c:4564
-msgid "Find/Replace"
-msgstr "尋找與取代"
-
-#: src/main.c:4565
-msgid "Go to Line…"
+#: src/main.c:1055
+msgid "Go to Line"
 msgstr "前往列號"
 
-#: src/main.c:4574 src/preferences.c:196
-msgid "Display Line Numbers"
-msgstr "顯示列號"
+#: src/main.c:1056
+msgid "View Options"
+msgstr "檢視選項"
 
-#: src/main.c:4575 src/preferences.c:197
-msgid "Enable Code Folding"
-msgstr "啟用換列功能(_W)"
-
-#: src/main.c:4576 src/preferences.c:198
-msgid "Show Overview Map"
-msgstr "顯示概覽圖"
-
-#: src/main.c:4577
-msgid "Word Wrap"
-msgstr "自動換行"
-
-#: src/main.c:4578
-msgid "Show Status Bar"
-msgstr "顯示狀態列"
-
-#: src/main.c:4579 src/preferences.c:203
-msgid "Show Save Button"
-msgstr "顯示儲存按鈕"
-
-#: src/main.c:4584
-msgid "Split Left"
-msgstr "向左分割"
-
-#: src/main.c:4585 src/main.c:4588
-msgid "Split Down"
-msgstr "向下分割"
-
-#: src/main.c:4587
-msgid "Split Right"
-msgstr "向右分割"
-
-#: src/main.c:4590
-msgid "Close View"
-msgstr "關閉搜尋"
-
-#: src/main.c:4593
-msgid "View"
-msgstr "檢視"
-
-#: src/main.c:4608 src/status-bar.c:466
-msgid "Encoding"
-msgstr "編碼(_E)"
-
-#: src/main.c:4612 src/status-bar.c:133
-msgid "Unix/Linux (LF)"
-msgstr "Unix/Linux (LF)"
-
-#: src/main.c:4613 src/status-bar.c:134
-msgid "Windows (CRLF)"
-msgstr "Windows (CR+LF)"
-
-#: src/main.c:4614 src/status-bar.c:135
-msgid "Legacy Mac (CR)"
-msgstr "舊版 Mac (CR)"
-
-#: src/main.c:4615 src/status-bar.c:473
-msgid "Line Ending"
-msgstr "換列字元："
-
-#: src/main.c:4631 src/status-bar.c:454
-msgid "File Type"
-msgstr "檔案名稱"
-
-#: src/main.c:4634
-msgid "Document"
-msgstr "文件"
-
-#: src/main.c:4642
-msgid "Print"
-msgstr "列印(_P)…"
-
-#: src/main.c:4647
+#: src/main.c:1057 src/main.c:5972
 msgid "Fullscreen"
 msgstr "全螢幕"
 
-#: src/main.c:4653
-msgid "Keyboard Shortcuts"
-msgstr "鍵盤快捷鍵(_K)"
+#: src/main.c:1058 src/main.c:6017
+msgid "Zoom In"
+msgstr "拉近"
 
-#: src/main.c:4654
-msgid "About Virtual Text Editor"
-msgstr "關於文字編輯器(_B)"
+#: src/main.c:1059 src/main.c:6008
+msgid "Zoom Out"
+msgstr "拉遠"
 
-#: src/main.c:4655
+#: src/main.c:1060 src/main.c:6012
+msgid "Reset Zoom"
+msgstr "重設遠近縮放"
+
+#: src/main.c:1267
+msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
+msgstr "以 GTK4 和 Libadwaita 打造的虛擬文字編輯器。"
+
+#: src/main.c:1271
+msgid "Created By"
+msgstr "作者"
+
+#: src/main.c:1734 src/main.c:4286
+msgid "File Has Changed on Disk"
+msgstr "磁碟上的檔案已變更"
+
+#: src/main.c:1738 src/main.c:4287
+msgid "The file has been changed by another program."
+msgstr "該檔案已被其他程式變更。"
+
+#. Right side: Reload Button and Close Button
+#: src/main.c:1745
+msgid "Discard Changes and Reload"
+msgstr "捨棄變更並重新載入"
+
+#: src/main.c:1897
+msgid "Unsaved Document"
+msgstr "未儲存的文件"
+
+#: src/main.c:3515
+#, c-format
+msgid "The file '%s' could not be found. It may have been moved or deleted."
+msgstr "找不到檔案「%s」。它可能已被移動或刪除。"
+
+#: src/main.c:3528
+msgid "File Not Found"
+msgstr "找不到檔案"
+
+#: src/main.c:4016
+msgid "Clear Recent Files?"
+msgstr "要清除最近的檔案嗎？"
+
+#: src/main.c:4017
+msgid ""
+"This will remove all items from your recent files list. This action cannot "
+"be undone."
+msgstr "將從最近檔案清單中移除所有項目。此動作無法復原。"
+
+#: src/main.c:4020
+msgid "Clear All"
+msgstr "全部清除"
+
+#: src/main.c:4056
+msgid "Remove from Recents"
+msgstr "從最近項目中移除"
+
+#: src/main.c:4063
+msgid "Clear All Recents"
+msgstr "全部清除"
+
+#: src/main.c:4539
+msgid "Go to Line:"
+msgstr "前往列號"
+
+#: src/main.c:4554
+msgid "Go"
+msgstr "前往"
+
+#. Default to Saving logic
+#: src/main.c:5480 src/tab.c:976
+msgid "Save in Progress"
+msgstr "正在儲存"
+
+#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+msgid "Choose how to proceed with the active operation."
+msgstr "請選擇如何處理進行中的操作。"
+
+#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+msgid "Cancel & Close"
+msgstr "取消並關閉"
+
+#: src/main.c:5483 src/tab.c:980
+msgid "Close after Save"
+msgstr "儲存後關閉"
+
+#: src/main.c:5484 src/tab.c:981
+msgid "Cancel Saving"
+msgstr "取消儲存"
+
+#: src/main.c:5485 src/tab.c:982
+msgid "Continue Saving"
+msgstr "繼續儲存"
+
+#. Loading
+#: src/main.c:5490 src/tab.c:968
+msgid "Load in Progress"
+msgstr "正在載入"
+
+#: src/main.c:5493 src/tab.c:971
+msgid "Cancel Loading"
+msgstr "取消載入"
+
+#: src/main.c:5494 src/tab.c:972
+msgid "Continue Loading"
+msgstr "繼續載入"
+
+#: src/main.c:5642
+msgid "Leave Fullscreen"
+msgstr "離開全螢幕"
+
+#: src/main.c:5781
+msgid "Open"
+msgstr "開啟"
+
+#: src/main.c:5808 src/main.c:6062
+msgid "Search documents"
+msgstr "搜尋文件"
+
+#. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
+#. AdwSplitButton documentation suggests "dropdown-tooltip" property.
+#: src/main.c:5852
+msgid "Recent Files"
+msgstr "最近的檔案"
+
+#: src/main.c:5877
+msgid "Save As…"
+msgstr "另存為…"
+
+#: src/main.c:5885
+msgid "Find/Replace"
+msgstr "尋找與取代"
+
+#: src/main.c:5886
+msgid "Go to Line…"
+msgstr "前往列號…"
+
+#: src/main.c:5895
+msgid "Display Line Numbers"
+msgstr "顯示列號"
+
+#: src/main.c:5896 src/preferences.c:332
+msgid "Enable Code Folding"
+msgstr "啟用程式碼摺疊"
+
+#: src/main.c:5897 src/preferences.c:263
+msgid "Show Overview Map"
+msgstr "顯示概覽圖"
+
+#: src/main.c:5898 src/preferences.c:256
+msgid "Word Wrap"
+msgstr "自動換行"
+
+#: src/main.c:5899
+msgid "Show Status Bar"
+msgstr "顯示狀態列"
+
+#: src/main.c:5900 src/preferences.c:266
+msgid "Show Save Button"
+msgstr "顯示儲存按鈕"
+
+#: src/main.c:5902
+msgid "Terminal"
+msgstr "終端機"
+
+#: src/main.c:5908
+msgid "Split Left"
+msgstr "向左分割"
+
+#: src/main.c:5909 src/main.c:5912
+msgid "Split Down"
+msgstr "向下分割"
+
+#: src/main.c:5911
+msgid "Split Right"
+msgstr "向右分割"
+
+#: src/main.c:5914
+msgid "Close View"
+msgstr "關閉檢視"
+
+#: src/main.c:5917
+msgid "View"
+msgstr "檢視"
+
+#. Encoding
+#: src/main.c:5932 src/status-bar.c:544
+msgid "Encoding"
+msgstr "編碼"
+
+#: src/main.c:5936 src/status-bar.c:138
+msgid "Unix/Linux (LF)"
+msgstr "Unix/Linux (LF)"
+
+#: src/main.c:5937 src/status-bar.c:139
+msgid "Windows (CRLF)"
+msgstr "Windows (CR+LF)"
+
+#: src/main.c:5938 src/status-bar.c:140
+msgid "Legacy Mac (CR)"
+msgstr "舊版 Mac (CR)"
+
+#. Line Ending
+#. Line Ending
+#: src/main.c:5939 src/status-bar.c:551
+msgid "Line Ending"
+msgstr "行尾"
+
+#. File Type
+#: src/main.c:5956 src/status-bar.c:532
+msgid "File Type"
+msgstr "檔案類型"
+
+#: src/main.c:5959
+msgid "Document"
+msgstr "文件"
+
+#: src/main.c:5988
 msgid "Preferences"
-msgstr "偏好設定(_R)"
+msgstr "偏好設定"
 
-#: src/main.c:4662
+#: src/main.c:5989
+msgid "Keyboard Shortcuts"
+msgstr "鍵盤快捷鍵"
+
+#: src/main.c:5990
+msgid "About ViTE"
+msgstr "關於 ViTE"
+
+#: src/main.c:5996
 msgid "Main Menu"
 msgstr "主選單"
 
-#: src/main.c:4667
+#: src/main.c:6031
 msgid "Save (Ctrl+S)"
 msgstr "新分頁 (Ctrl+T)"
 
-#: src/main.c:4681
+#: src/main.c:6045
 msgid "Open Tabs"
-msgstr "新分頁"
+msgstr "開啟的分頁"
 
-#: src/main.c:5562 src/main.c:5624
-msgid "Save Failed"
-msgstr "儲存失敗"
+#: src/main.c:6448
+msgid "Failed to reload file"
+msgstr "重新載入檔案失敗"
 
-#: src/main.c:5563 src/main.c:5594 src/main.c:5626
+#: src/main.c:6448
+msgid "Failed to open file"
+msgstr "開啟檔案失敗"
+
+#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
 msgid "OK"
 msgstr "確定"
 
-#: src/main.c:5588
+#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
+#: src/main.c:7520
+msgid "Save Failed"
+msgstr "儲存失敗"
+
+#: src/main.c:7238
+msgid "the target encoding"
+msgstr "目標編碼"
+
+#: src/main.c:7255
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -305,137 +726,223 @@ msgid ""
 "\n"
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
+"此文件中的某些字元無法以 %s 表示，在儲存的檔案中已取代為「?」。\n"
+"\n"
+"切換到 UTF-8 編碼可保留所有字元。"
 
-#: src/main.c:5593
+#: src/main.c:7260
 msgid "Characters Lost During Save"
 msgstr "保存期間遺失字元"
 
-#: src/main.c:5625
+#: src/main.c:7300 src/main.c:7487
+msgid ""
+"The document is still being changed. Save it again when that has finished."
+msgstr "文件仍在變更中。請在完成後再次儲存。"
+
+#: src/main.c:7308
 msgid "Could not start save operation. Check permissions or disk space."
 msgstr "無法開始儲存操作。請檢查權限或磁碟空間。"
 
-#: src/main.c:5712
+#: src/main.c:7419
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
 msgstr ""
+"部分字元無法以 %s 儲存。\n"
+"若繼續，它們將被取代。"
 
-#: src/main.c:5717
+#: src/main.c:7424
 msgid "Unsupported Encoding"
 msgstr "不支援的編碼"
 
-#: src/main.c:5721
+#: src/main.c:7428
 msgid "Save Anyway"
 msgstr "仍然儲存"
 
-#: src/main.c:5722
+#: src/main.c:7429
 msgid "Save as UTF-8"
 msgstr "儲存為 UTF-8"
 
-#: src/main.c:5786
-msgid "Save As"
-msgstr "另存新檔"
+#: src/main.c:7520
+msgid "Only files that can be reached through a local path can be saved."
+msgstr "只能儲存可透過本機路徑存取的檔案。"
 
-#: src/preferences.c:100
+#: src/preferences.c:174
 msgid "Custom Font"
 msgstr "自訂字型"
 
-#: src/preferences.c:106
+#: src/preferences.c:181
 msgid "Font Name"
 msgstr "字型"
 
-#: src/preferences.c:108
+#: src/preferences.c:183
 msgid "Select..."
-msgstr "選擇(_S)"
+msgstr "選擇…"
 
-#: src/preferences.c:126 src/preferences.c:228 src/status-bar.c:460
-msgid "Indentation"
-msgstr "縮排"
+#: src/preferences.c:210
+msgid "Character"
+msgstr "字元"
 
-#: src/preferences.c:170
-msgid "Theme"
-msgstr "主題"
+#: src/preferences.c:212
+msgid "Space"
+msgstr "空格"
 
-#: src/preferences.c:174
-msgid "Color Theme"
-msgstr "顏色主題"
+#: src/preferences.c:212
+msgid "Tab"
+msgstr "定位字元"
 
-#: src/preferences.c:193
+#: src/preferences.c:246
+msgid "Appearance"
+msgstr "外觀"
+
+#: src/preferences.c:252
 msgid "Display"
 msgstr "顯示"
 
-#: src/preferences.c:199
-msgid "Highlight Current Line"
-msgstr "標明目前的列"
+#: src/preferences.c:255
+msgid "Show Line Numbers"
+msgstr "顯示列號"
 
-#: src/preferences.c:212
-msgid "Typography"
-msgstr "排版"
+#: src/preferences.c:260
+msgid "Interface"
+msgstr "介面"
 
-#: src/preferences.c:219
-msgid "Line Wrap"
-msgstr "換行"
+#: src/preferences.c:274
+msgid "Theme"
+msgstr "主題"
 
-#: src/preferences.c:222
+#: src/preferences.c:301
+msgid "Editor"
+msgstr "編輯器"
+
+#: src/preferences.c:307
+msgid "Font"
+msgstr "字型"
+
+#. Indentation (Tab Width)
+#: src/preferences.c:314 src/status-bar.c:538
+msgid "Indentation"
+msgstr "縮排"
+
+#: src/preferences.c:318
+msgid "Auto Indentation"
+msgstr "自動縮排"
+
+#: src/preferences.c:324
+msgid "Spaces Per Tab"
+msgstr "每個定位字元的空格數"
+
+#: src/preferences.c:325
+msgid "Spaces Per Indent"
+msgstr "每層縮排的空格數"
+
+#: src/preferences.c:329
+msgid "Behavior"
+msgstr "行為"
+
+#: src/preferences.c:333
 msgid "Display Right Margin"
 msgstr "顯示右邊邊界"
 
-#: src/preferences.c:223
+#: src/preferences.c:334
 msgid "Right Margin Position"
 msgstr "右側邊界位置"
 
-#: src/preferences.c:224
-msgid "Text Wrapping"
-msgstr "文字換行"
+#: src/preferences.c:338
+msgid "Highlighting"
+msgstr "突顯"
 
-#: src/preferences.c:231
-msgid "Automatic Indentation"
-msgstr "自動縮排"
+#: src/preferences.c:341
+msgid "Highlight Current Line"
+msgstr "標明目前的列"
 
-#: src/preferences.c:233 src/status-bar.c:379
+#: src/preferences.c:342
+msgid "Highlight Matching Brackets"
+msgstr "標明顯示成對的括號"
+
+#: src/status-bar.c:402
+msgid "Tabs"
+msgstr "定位字元"
+
+#: src/status-bar.c:403
+msgid "Spaces"
+msgstr "空格"
+
+#: src/status-bar.c:404
+msgid "Indentation Mode"
+msgstr "縮排方式"
+
+#: src/status-bar.c:412
 msgid "Tab Width"
 msgstr "Tab 寬度"
 
-#: src/preferences.c:234
-msgid "Indent Width"
-msgstr "縮排寬度"
-
-#: src/status-bar.c:369
-msgid "Tabs"
-msgstr ""
-
-#: src/status-bar.c:370
-msgid "Spaces"
-msgstr ""
-
-#: src/status-bar.c:371
-msgid "Indentation Mode"
-msgstr ""
-
-#: src/status-bar.c:460
+#: src/status-bar.c:538
 msgid "Tab: 4"
 msgstr "分頁: 4"
 
-#: src/status-bar.c:515
+#: src/status-bar.c:595
 msgid "<span font_weight='normal'>INS</span>"
 msgstr "<span font_weight='normal'>插入</span>"
 
-#: src/status-bar.c:517
+#: src/status-bar.c:597
 msgid "<span font_weight='bold'>OVR</span>"
 msgstr "<span font_weight='bold'>覆蓋</span>"
 
-#: src/status-bar.c:525
-#, c-format
-msgid "Ln %d, Col %d"
-msgstr ""
-
-#: src/status-bar.c:587
+#: src/status-bar.c:677
 #, c-format
 msgid "Tab: %d"
 msgstr "分頁: %d"
 
-#: src/status-bar.c:589
+#: src/status-bar.c:679
 #, c-format
 msgid "Spaces: %d"
-msgstr ""
+msgstr "空格: %d"
+
+#: src/syntax.c:214
+msgid "Shell Script"
+msgstr "Shell 指令稿"
+
+#: src/tab-bar.c:527
+msgid "Scroll Left"
+msgstr "向左捲動"
+
+#: src/tab-bar.c:550
+msgid "Scroll Right"
+msgstr "向右捲動"
+
+#: src/tab.c:1013
+msgid "Move Left"
+msgstr "左移"
+
+#: src/tab.c:1014
+msgid "Move Right"
+msgstr "右移"
+
+#: src/tab.c:1034
+msgid "Move to New Window"
+msgstr "移至新視窗"
+
+#: src/tab.c:1048
+msgid "Close Tabs to Left"
+msgstr "關閉左側分頁"
+
+#: src/tab.c:1049
+msgid "Close Tabs to Right"
+msgstr "關閉右側分頁"
+
+#: src/tab.c:1050
+msgid "Close Other Tabs"
+msgstr "關閉其他分頁"
+
+#: src/theme-manager.c:1951
+msgid "Default"
+msgstr "預設值"
+
+#: src/theme-manager.c:1959
+msgid "Default Dark"
+msgstr "預設深色"
+
+#: src/theme-manager.c:1966
+msgid "Default Light"
+msgstr "預設淺色"

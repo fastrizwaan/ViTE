@@ -1,4 +1,5 @@
 #include "theme-manager.h"
+#include <glib/gi18n.h>
 #include <adwaita.h>
 #include <json-glib/json-glib.h>
 #include <glib/gstdio.h>
@@ -1947,7 +1948,7 @@ theme_manager_init(void)
 
     /* ALWAYS set up initial built-in themes first */
     ViteTheme *fallback_auto = g_new0(ViteTheme, 1);
-    fallback_auto->name = g_strdup("Default");
+    fallback_auto->name = g_strdup(N_("Default"));
     fallback_auto->file_path = NULL;
     /* Start with dark as dummy, will be overridden upon apply */
     set_default_dark_theme(fallback_auto);
@@ -1955,14 +1956,14 @@ theme_manager_init(void)
     g_ptr_array_add(all_themes, fallback_auto);
 
     ViteTheme *fallback_dark = g_new0(ViteTheme, 1);
-    fallback_dark->name = g_strdup("Default Dark");
+    fallback_dark->name = g_strdup(N_("Default Dark"));
     fallback_dark->file_path = NULL;
     set_default_dark_theme(fallback_dark);
     resolve_syntax_colors(fallback_dark, NULL);
     g_ptr_array_add(all_themes, fallback_dark);
     
     ViteTheme *fallback_light = g_new0(ViteTheme, 1);
-    fallback_light->name = g_strdup("Default Light");
+    fallback_light->name = g_strdup(N_("Default Light"));
     fallback_light->file_path = NULL;
     set_default_light_theme(fallback_light);
     resolve_syntax_colors(fallback_light, NULL);

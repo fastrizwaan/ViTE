@@ -1,4 +1,5 @@
 #include "tab-bar.h"
+#include <glib/gi18n.h>
 
 struct _ViteTabBar {
     GtkBox parent_instance;
@@ -523,7 +524,7 @@ vite_tab_bar_init (ViteTabBar *self)
     self->start_button = gtk_button_new_from_icon_name("go-previous-symbolic");
     gtk_widget_add_css_class(self->start_button, "tab-bar-nav-button");
     gtk_widget_set_size_request(self->start_button, 26, 32);
-    gtk_widget_set_tooltip_text(self->start_button, "Scroll Left");
+    gtk_widget_set_tooltip_text(self->start_button, _("Scroll Left"));
     gtk_widget_set_visible(self->start_button, FALSE);
     g_signal_connect(self->start_button, "clicked", G_CALLBACK(on_scroll_start_clicked), self);
     gtk_box_append(GTK_BOX(self), self->start_button);
@@ -546,7 +547,7 @@ vite_tab_bar_init (ViteTabBar *self)
     self->end_button = gtk_button_new_from_icon_name("go-next-symbolic");
     gtk_widget_add_css_class(self->end_button, "tab-bar-nav-button");
     gtk_widget_set_size_request(self->end_button, 26, 32);
-    gtk_widget_set_tooltip_text(self->end_button, "Scroll Right");
+    gtk_widget_set_tooltip_text(self->end_button, _("Scroll Right"));
     gtk_widget_set_visible(self->end_button, FALSE);
     g_signal_connect(self->end_button, "clicked", G_CALLBACK(on_scroll_end_clicked), self);
     gtk_box_append(GTK_BOX(self), self->end_button);

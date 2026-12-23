@@ -1,4 +1,5 @@
 #include "document.h"
+#include <glib/gi18n.h>
 #include "compact-matches.h"
 #include <string.h>
 #include <stdio.h>
@@ -2584,7 +2585,7 @@ document_save_async_start(Document *doc, const char *path, GError **error)
     char *dir = g_path_get_dirname(task->target_path);
     size_t total_size = document_get_length(doc);
     if (!check_disk_space(dir, total_size + (total_size / 20) + (1024 * 1024))) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_NO_SPACE, "Not enough disk space in %s", dir);
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_NO_SPACE, _("Not enough disk space in %s"), dir);
         g_free(dir);
         document_save_task_free(task);
         return NULL;
@@ -2596,7 +2597,7 @@ document_save_async_start(Document *doc, const char *path, GError **error)
     if (task->fd < 0) {
         int err = errno;
         g_set_error(error, G_IO_ERROR, g_io_error_from_errno(err),
-                    "Cannot write to the folder %s: %s", dir, strerror(err));
+                    _("Cannot write to the folder %s: %s"), dir, strerror(err));
         g_free(temp_path);
         g_free(dir);
         document_save_task_free(task);
@@ -2646,7 +2647,7 @@ document_save_async_finish(DocumentSaveTask *task, GError **error)
     } else if (rename(task->temp_path, task->target_path) < 0) {
         int err = errno;
         g_set_error(error, G_IO_ERROR, g_io_error_from_errno(err),
-                    "Rename failed: %s", strerror(err));
+                    _("The file could not be replaced: %s"), strerror(err));
     } else {
         g_clear_pointer(&task->temp_path, g_free);
         document_set_file_path(task->doc, task->path); /* also records the new mtime */

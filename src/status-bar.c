@@ -275,12 +275,12 @@ static const FileTypeEntry file_types[] = {
     { "Python", "python" },
     { "Bash", "bash" },
     { "Rust", "rust" },
-    { "Header", "h" },
+    { N_("Header"), "h" },
     { "YAML", "yaml" },
     { "JSON", "json" },
     { "XML", "xml" },
     { "JavaScript", "javascript" },
-    { "Desktop Entry", "desktop" },
+    { N_("Desktop Entry"), "desktop" },
     { "Markdown", "markdown" },
     { NULL, NULL }
 };
