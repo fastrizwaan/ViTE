@@ -82,6 +82,7 @@ render_context_init(SnapshotRenderContext *ctx, EditorWidget *self, GtkSnapshot 
         self->color_background = theme->editor_bg;
         self->color_gutter_bg = theme->gutter_bg;
         self->color_line_number = theme->gutter_fg;
+        self->color_line_number_active = theme->gutter_active_fg;
         self->color_line_highlight = theme->line_highlight;
         self->color_selection = theme->selection;
         self->color_find_match = theme->find_match;
@@ -102,6 +103,8 @@ render_context_init(SnapshotRenderContext *ctx, EditorWidget *self, GtkSnapshot 
         self->color_line_highlight.alpha = ctx->is_dark ? 0.04 : 0.03;
         self->color_line_number = self->color_text;
         self->color_line_number.alpha = 0.5;
+        self->color_line_number_active = self->color_text;
+        self->color_line_number_active.alpha = 0.9;
         self->color_selection = (GdkRGBA){0.2, 0.4, 0.8, 0.35};
         self->color_find_match = (GdkRGBA){1.0, 0.8, 0.4, 0.2};
         self->color_find_match_highlight = ctx->is_dark ? (GdkRGBA){0.8, 0.8, 0.8, 0.15} : (GdkRGBA){0.6, 0.6, 0.6, 0.2};
@@ -109,7 +112,6 @@ render_context_init(SnapshotRenderContext *ctx, EditorWidget *self, GtkSnapshot 
     
     guint64 theme_revision = theme_manager_get_revision();
     if (self->last_theme_dark_mode != ctx->is_dark || self->last_theme_revision != theme_revision) {
-        syntax_set_theme_mode(ctx->is_dark);
         if (self->syntax_ctx) syntax_context_invalidate_cache(self->syntax_ctx);
         self->last_theme_dark_mode = ctx->is_dark;
         self->last_theme_revision = theme_revision;
@@ -423,8 +425,7 @@ render_single_line(SnapshotRenderContext *ctx, size_t phys_line, double current_
         pango_layout_set_width(ctx->lnum_layout, (int)(MAX(lnum_w, 1.0) * PANGO_SCALE));
         GdkRGBA gfg = self->color_line_number; /* Use distinct color (alpha handled in init) */
         
-        /* Ensure distinct color for highlighted line number if needed, currently just bold */
-        if (is_highlighted) gfg.alpha = 0.9;
+        if (is_highlighted) gfg = self->color_line_number_active;
         /* Active search match: color the number like the match outline so its line is easy
            to find (darker on light themes to stay readable) */
         if (is_match_line) gfg = ctx->is_dark ? (GdkRGBA){1.0, 0.6, 0.0, 1.0} : (GdkRGBA){0.72, 0.36, 0.0, 1.0};

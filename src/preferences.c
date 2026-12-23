@@ -220,9 +220,8 @@ create_indent_style_row(void)
 }
 
 static void
-on_theme_changed(GObject *combo, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data)
+on_theme_changed(GObject *combo, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data G_GNUC_UNUSED)
 {
-    EditorWidget *editor = EDITOR_WIDGET(user_data);
     gpointer item = adw_combo_row_get_selected_item(ADW_COMBO_ROW(combo));
     if (!item) return;
     
@@ -232,17 +231,6 @@ on_theme_changed(GObject *combo, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_
     theme_manager_apply_theme(name);
     theme_manager_save_selection(name);
     
-    /* Invalidate syntax cache on the current editor */
-    SyntaxContext *ctx = editor_widget_get_syntax_context(editor);
-    if (ctx) syntax_context_invalidate_cache(ctx);
-    gtk_widget_queue_draw(GTK_WIDGET(editor));
-
-    /* Also invalidate all other editors across all tabs */
-    GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(editor));
-    if (root) {
-        /* Queue a redraw of the entire window so all widgets pick up new colors */
-        gtk_widget_queue_draw(GTK_WIDGET(root));
-    }
 }
 
 void show_preferences_dialog(GtkWindow *parent, EditorWidget *editor)

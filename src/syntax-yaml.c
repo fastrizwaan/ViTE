@@ -49,7 +49,7 @@ syntax_highlight_yaml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
             
             if (found_colon && !complex_key) {
                 /* Highlight everything up to colon as Key (Red) */
-                add_color_attr(ctx, attrs, cur, probe, COLOR_VARIABLE);
+                add_color_attr(ctx, attrs, cur, probe, COLOR_TAG); /* Key */
                 cur = probe + 1; /* Skip colon */
                 
                 /* Highlight the colon itself as Punctuation (Orange) per request */
@@ -273,7 +273,7 @@ syntax_highlight_yaml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
             gboolean delim = (cur == len || g_ascii_isspace(text[cur]) || strchr(":#,]}", text[cur]));
             
             if (is_key) {
-                 add_color_attr(ctx, attrs, start_pos, cur, COLOR_VARIABLE); /* Red */
+                 add_color_attr(ctx, attrs, start_pos, cur, COLOR_TAG); /* Key */
                  continue;
             }
             

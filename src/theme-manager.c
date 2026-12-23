@@ -2,6 +2,8 @@
 #include <adwaita.h>
 #include <json-glib/json-glib.h>
 #include <glib/gstdio.h>
+#include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include "editor-widget.h"
@@ -9,6 +11,7 @@
 /* --- Static State --- */
 static GPtrArray *all_themes = NULL;  /* ViteTheme* */
 static ViteTheme *current_theme = NULL;
+static ViteTheme *override_theme = NULL; /* replaces current_theme while printing */
 static GtkCssProvider *current_css_provider = NULL;
 static guint64 theme_revision = 0;
 
@@ -36,7 +39,8 @@ notify_theme_changed_listeners(void)
 {
     if (!theme_changed_listeners) return;
 
-    for (guint i = 0; i < theme_changed_listeners->len; i++) {
+    /* Backwards, because a listener may remove itself */
+    for (guint i = theme_changed_listeners->len; i-- > 0; ) {
         ThemeChangedListener *listener = g_ptr_array_index(theme_changed_listeners, i);
         if (listener && listener->callback) {
             listener->callback(current_theme, listener->user_data);
@@ -50,16 +54,40 @@ is_default_theme(const char *name)
 {
     return (g_strcmp0(name, "Default Dark") == 0 ||
             g_strcmp0(name, "Default Light") == 0 ||
-            g_strcmp0(name, "Default") == 0 ||
-            g_strcmp0(name, "Default Dark") == 0 ||
-            g_strcmp0(name, "Default Light") == 0);
+            g_strcmp0(name, "Default") == 0);
 }
 
 /* --- Built-in Default Palettes --- */
 
+/* Prepare a palette for being filled (again): optional UI colors are marked as unset
+ * and syntax colors cleared, so nothing of a previous palette is left over */
+static void
+reset_palette(ViteTheme *theme)
+{
+    GdkRGBA *optional[] = {
+        &theme->window_bg, &theme->window_fg,
+        &theme->popover_bg, &theme->popover_fg,
+        &theme->border_color, &theme->hover_bg, &theme->dim_fg, &theme->accent_bg,
+        &theme->card_bg, &theme->card_fg,
+        &theme->dialog_bg, &theme->dialog_fg,
+        &theme->dialog_titlebar_bg, &theme->dialog_titlebar_fg,
+        &theme->entry_bg, &theme->entry_fg, &theme->entry_border,
+        &theme->entry_active_bg, &theme->entry_active_fg, &theme->entry_active_border,
+    };
+    for (guint i = 0; i < G_N_ELEMENTS(optional); i++) {
+        *optional[i] = (GdkRGBA){0, 0, 0, -1.0};
+    }
+
+    memset(theme->syntax, 0, sizeof(theme->syntax));
+    memset(theme->syntax_style, 0, sizeof(theme->syntax_style));
+    memset(theme->has_style_set, 0, sizeof(theme->has_style_set));
+}
+
 static void
 set_default_dark_theme(ViteTheme *theme)
 {
+    reset_palette(theme);
+
     /* Default Adwaita Dark */
     gdk_rgba_parse(&theme->editor_bg, "#1e1e1e");
     gdk_rgba_parse(&theme->editor_fg, "#ffffff");
@@ -116,82 +144,322 @@ set_default_dark_theme(ViteTheme *theme)
     pango_color_parse(&theme->syntax[COLOR_BRACKET_6], "#87cefa");
     pango_color_parse(&theme->syntax[COLOR_BRACKET_UNMATCHED], "#ff1111");
 
-    theme->window_bg.alpha = -1.0;
-    theme->window_fg.alpha = -1.0;
-    theme->popover_bg.alpha = -1.0;
-    theme->popover_fg.alpha = -1.0;
-    theme->border_color.alpha = -1.0;
-    theme->hover_bg.alpha = -1.0;
-    theme->dim_fg.alpha = -1.0;
-    theme->accent_bg.alpha = -1.0;
-    theme->card_bg.alpha = -1.0;
-    theme->card_fg.alpha = -1.0;
-    theme->dialog_bg.alpha = -1.0;
-    theme->dialog_fg.alpha = -1.0;
-    theme->entry_bg.alpha = -1.0;
-    theme->entry_fg.alpha = -1.0;
-    theme->entry_border.alpha = -1.0;
-    theme->entry_active_bg.alpha = -1.0;
-    theme->entry_active_fg.alpha = -1.0;
-    theme->entry_active_border.alpha = -1.0;
-
-
     theme->is_dark = TRUE;
 }
 
-static void
-apply_theme_inheritance_and_fallback(ViteTheme *theme, int *slot_scores)
+static PangoColor
+rgba_to_pango(const GdkRGBA *c)
 {
-    /* Fallback inheritance: unset slots inherit from parent scope colors and styles.
-     * This matches how VSCode inherits styles from broader scopes. */
-    #define INHERIT(child, parent) \
-        if (!theme->has_style_set[child] && theme->has_style_set[parent]) { \
-            theme->syntax_style[child] = theme->syntax_style[parent]; \
-        } \
-        if ((!slot_scores || slot_scores[child] == 0) && (!slot_scores || slot_scores[parent] > 0)) { \
-            theme->syntax[child] = theme->syntax[parent]; \
-        }
+    return (PangoColor){ (guint16)lround(c->red * 65535), (guint16)lround(c->green * 65535), (guint16)lround(c->blue * 65535) };
+}
 
-    INHERIT(COLOR_PREPROC,    COLOR_KEYWORD)    /* preprocessor ← keyword */
-    INHERIT(COLOR_OPERATOR,   COLOR_KEYWORD)    /* operator ← keyword */
-    INHERIT(COLOR_LOGICAL,    COLOR_OPERATOR)   /* logical ← operator ← keyword */
-    INHERIT(COLOR_LOGICAL,    COLOR_KEYWORD)    /* logical ← keyword (if operator also unset) */
-    INHERIT(COLOR_MEMBER, COLOR_VARIABLE)   /* C member ← variable */
-    INHERIT(COLOR_PROPERTY,   COLOR_VARIABLE)   /* property ← variable */
-    INHERIT(COLOR_KEYWORD_CONTROL, COLOR_KEYWORD)/* control keyword ← keyword */
-    INHERIT(COLOR_KEYWORD,    COLOR_KEYWORD_CONTROL)/* keyword ← control keyword */
-    INHERIT(COLOR_CONSTANT,   COLOR_NUMBER)     /* constant ← number */
-    INHERIT(COLOR_DECORATOR,  COLOR_FUNCTION)   /* decorator ← function */
-    INHERIT(COLOR_BUILTIN,    COLOR_FUNCTION)   /* builtin ← function */
-    
-    INHERIT(COLOR_STORAGE,    COLOR_KEYWORD)    /* storage (primitive types) ← keyword */
-    INHERIT(COLOR_CONSTANT_LANG, COLOR_CONSTANT)/* true/false ← constant */
-    #undef INHERIT
+static double
+relative_luminance(const GdkRGBA *c)
+{
+    double v[3] = { c->red, c->green, c->blue };
+    for (int i = 0; i < 3; i++) {
+        v[i] = v[i] <= 0.04045 ? v[i] / 12.92 : pow((v[i] + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
 
-    /* For any completely unset slots (even after inheritance), fall back to editor foreground */
-    PangoColor fg_pango;
-    fg_pango.red   = (guint16)(theme->editor_fg.red   * 65535);
-    fg_pango.green = (guint16)(theme->editor_fg.green * 65535);
-    fg_pango.blue  = (guint16)(theme->editor_fg.blue  * 65535);
+/* WCAG contrast ratio, from 1 to 21 */
+static double
+contrast_ratio(const GdkRGBA *a, const GdkRGBA *b)
+{
+    double la = relative_luminance(a), lb = relative_luminance(b);
+    return (MAX(la, lb) + 0.05) / (MIN(la, lb) + 0.05);
+}
 
+/* Shift a color towards fg until it is readable as text on bg */
+static GdkRGBA
+ensure_readable(GdkRGBA color, const GdkRGBA *bg, const GdkRGBA *fg)
+{
+    for (int i = 0; i < 10 && contrast_ratio(&color, bg) < 3.0; i++) {
+        color.red   += (fg->red   - color.red)   * 0.2f;
+        color.green += (fg->green - color.green) * 0.2f;
+        color.blue  += (fg->blue  - color.blue)  * 0.2f;
+    }
+    return color;
+}
+
+/* The foreground of some themes can hardly be told from the background. Everything is
+ * written in it, so it is corrected, and with it the syntax colors that are the same.
+ * Other colors are left alone, faint comments for example may be intended. */
+static void
+fix_unreadable_foreground(ViteTheme *theme)
+{
+    const GdkRGBA white = {1, 1, 1, 1}, black = {0, 0, 0, 1};
+    const GdkRGBA *bg = &theme->editor_bg;
+    if (contrast_ratio(&theme->editor_fg, bg) >= 3.0) return;
+
+    GdkRGBA old_fg = theme->editor_fg;
+    gboolean to_white = contrast_ratio(&white, bg) > contrast_ratio(&black, bg);
+    theme->editor_fg = ensure_readable(old_fg, bg, to_white ? &white : &black);
+    if (gdk_rgba_equal(&theme->gutter_active_fg, &old_fg)) theme->gutter_active_fg = theme->editor_fg;
+
+    PangoColor from = rgba_to_pango(&old_fg);
+    PangoColor to = rgba_to_pango(&theme->editor_fg);
     for (int i = 0; i < COLOR_SLOT_COUNT; i++) {
-        if (i >= COLOR_BRACKET_1 && i <= COLOR_BRACKET_UNMATCHED) continue;
-        
-        if (!slot_scores) {
-            /* If no slot_scores provided (built-in theme), we check if the slot is empty (all 0s) */
-            if (theme->syntax[i].red == 0 && theme->syntax[i].green == 0 && theme->syntax[i].blue == 0) {
-                 theme->syntax[i] = fg_pango;
-            }
-        } else if (slot_scores[i] == 0) {
-            theme->syntax[i] = fg_pango;
+        if (memcmp(&theme->syntax[i], &from, sizeof(from)) == 0) theme->syntax[i] = to;
+        for (int lang = 0; lang < VITE_LANG_COUNT; lang++) {
+            if (memcmp(&theme->syntax_lang[lang][i], &from, sizeof(from)) == 0) theme->syntax_lang[lang][i] = to;
         }
     }
 }
 
+/* --- Scope Matching Helpers --- */
+
+typedef enum {
+    SCOPE_PRIMARY,  /* the scope the slot stands for */
+    SCOPE_ALIAS,    /* a related scope, only used if there is no rule for a primary one */
+    SCOPE_MARKDOWN, /* only applies to Markdown */
+    SCOPE_JSON      /* only applies to JSON */
+} ScopeKind;
+
+typedef struct {
+    const char *scope;
+    ViteColorSlot slot;
+    ScopeKind kind;
+} ScopeMapping;
+
+/* Every rule is tried on all of these; the best match for a slot wins */
+static const ScopeMapping scope_map[] = {
+    { "keyword.operator.logical",        COLOR_LOGICAL,         SCOPE_PRIMARY },
+    { "keyword.operator.comparison",     COLOR_LOGICAL,         SCOPE_PRIMARY },
+    { "keyword.operator",                COLOR_OPERATOR,        SCOPE_PRIMARY },
+    { "keyword.control.directive",       COLOR_PREPROC,         SCOPE_PRIMARY },
+    { "keyword.control.import",          COLOR_PREPROC,         SCOPE_PRIMARY },
+    { "keyword.control.from",            COLOR_PREPROC,         SCOPE_PRIMARY },
+    { "keyword.control.as",              COLOR_PREPROC,         SCOPE_PRIMARY },
+    { "keyword.control.flow",            COLOR_KEYWORD_CONTROL, SCOPE_PRIMARY },
+    { "keyword.control",                 COLOR_KEYWORD_CONTROL, SCOPE_PRIMARY },
+    { "keyword.function",                COLOR_KEYWORD_CONTROL, SCOPE_ALIAS },
+    { "keyword.other.unit",              COLOR_NUMBER,          SCOPE_ALIAS },
+    { "keyword",                         COLOR_KEYWORD,         SCOPE_PRIMARY },
+    { "storage.type.function",           COLOR_KEYWORD_CONTROL, SCOPE_ALIAS },
+    { "storage.type.class",              COLOR_KEYWORD_CONTROL, SCOPE_ALIAS },
+    { "storage.type",                    COLOR_STORAGE,         SCOPE_PRIMARY },
+    { "storage.modifier",                COLOR_STORAGE,         SCOPE_PRIMARY },
+    { "storage",                         COLOR_STORAGE,         SCOPE_PRIMARY },
+    { "constant.numeric",                COLOR_NUMBER,          SCOPE_PRIMARY },
+    { "constant.language",               COLOR_CONSTANT_LANG,   SCOPE_PRIMARY },
+    { "constant.character.escape",       COLOR_BUILTIN,         SCOPE_PRIMARY },
+    { "constant.other.color",            COLOR_BUILTIN,         SCOPE_ALIAS },
+    { "constant.other.symbol",           COLOR_BUILTIN,         SCOPE_ALIAS },
+    { "constant.variable",               COLOR_NUMBER,          SCOPE_ALIAS },
+    { "constant",                        COLOR_CONSTANT,        SCOPE_PRIMARY },
+    { "variable.parameter",              COLOR_PARAM,           SCOPE_PRIMARY },
+    { "variable.interpolation",          COLOR_VARIABLE,        SCOPE_ALIAS },
+    { "variable.other.readwrite.alias",  COLOR_VARIABLE,        SCOPE_PRIMARY },
+    { "variable.other.readwrite",        COLOR_VARIABLE,        SCOPE_PRIMARY },
+    { "variable.other.property",         COLOR_PROPERTY,        SCOPE_PRIMARY },
+    { "variable.other.member",           COLOR_MEMBER,          SCOPE_PRIMARY },
+    { "variable",                        COLOR_VARIABLE,        SCOPE_PRIMARY },
+    { "string.regexp",                   COLOR_BUILTIN,         SCOPE_ALIAS },
+    { "string",                          COLOR_STRING,          SCOPE_PRIMARY },
+    { "comment",                         COLOR_COMMENT,         SCOPE_PRIMARY },
+    { "entity.name.function",            COLOR_FUNCTION,        SCOPE_PRIMARY },
+    { "entity.name.type",                COLOR_TYPE,            SCOPE_PRIMARY },
+    { "entity.name.class",               COLOR_TYPE,            SCOPE_PRIMARY },
+    { "entity.name.tag",                 COLOR_TAG,             SCOPE_PRIMARY },
+    { "entity.name.section",             COLOR_FUNCTION,        SCOPE_ALIAS },
+    { "entity.other.attribute-name",     COLOR_ATTRIBUTE,       SCOPE_PRIMARY },
+    { "entity.other.inherited-class",    COLOR_TYPE,            SCOPE_ALIAS },
+    { "support.class",                   COLOR_TYPE,            SCOPE_PRIMARY },
+    { "support.type.property-name",      COLOR_VARIABLE,        SCOPE_JSON }, /* keys */
+    { "support.type",                    COLOR_BUILTIN,         SCOPE_ALIAS },
+    { "support.function.any-method",     COLOR_FUNCTION,        SCOPE_PRIMARY },
+    { "support.function.builtin",        COLOR_BUILTIN,         SCOPE_PRIMARY },
+    { "support.function.magic",          COLOR_BUILTIN,         SCOPE_PRIMARY },
+    { "support.function",                COLOR_BUILTIN,         SCOPE_PRIMARY },
+    { "meta.preprocessor",               COLOR_PREPROC,         SCOPE_PRIMARY },
+    { "meta.class",                      COLOR_TYPE,            SCOPE_ALIAS },
+    { "markup.heading",                  COLOR_KEYWORD,         SCOPE_MARKDOWN },
+    { "markup.bold",                     COLOR_TYPE,            SCOPE_MARKDOWN },
+    /* Not mapped: punctuation.definition.comment and .string color the delimiters of comments
+     * and strings like their content, that must not spread to all punctuation */
+    { "punctuation.separator",           COLOR_PUNCTUATION,     SCOPE_PRIMARY },
+    { "punctuation.definition",          COLOR_PUNCTUATION,     SCOPE_PRIMARY },
+    { "punctuation.terminator",          COLOR_PUNCTUATION,     SCOPE_PRIMARY },
+    { "punctuation.accessor",            COLOR_PUNCTUATION,     SCOPE_PRIMARY },
+    { "punctuation.section",             COLOR_PUNCTUATION,     SCOPE_PRIMARY },
+    { "punctuation",                     COLOR_PUNCTUATION,     SCOPE_PRIMARY },
+    { NULL, 0, SCOPE_PRIMARY }
+};
+
+/* An accent has to stand out: selections and the buttons of many themes are just a
+ * slightly different gray, a switch in that color looks as if it was off */
+static gboolean
+is_vivid(const GdkRGBA *c, const GdkRGBA *bg)
+{
+    float max = MAX(c->red, MAX(c->green, c->blue));
+    float min = MIN(c->red, MIN(c->green, c->blue));
+    return c->alpha > 0.5 && max - min >= 0.25 && contrast_ratio(c, bg) >= 2.0;
+}
+
+/* The accent color of a theme that does not name one: the first vivid color of its
+ * widgets or else of its syntax colors. Grayscale themes get their foreground. */
+static GdkRGBA
+pick_accent(const ViteTheme *theme, const GdkRGBA *candidates, int n_candidates)
+{
+    for (int i = 0; i < n_candidates; i++) {
+        if (is_vivid(&candidates[i], &theme->editor_bg)) return candidates[i];
+    }
+    static const ViteColorSlot slots[] = { COLOR_FUNCTION, COLOR_KEYWORD, COLOR_TYPE, COLOR_STRING, COLOR_NUMBER };
+    for (guint i = 0; i < G_N_ELEMENTS(slots); i++) {
+        const PangoColor *p = &theme->syntax[slots[i]];
+        GdkRGBA c = { p->red / 65535.f, p->green / 65535.f, p->blue / 65535.f, 1.f };
+        if (is_vivid(&c, &theme->editor_bg)) return c;
+    }
+    return theme->editor_fg;
+}
+
+/* What the rules say about one mapped scope. Colors and font styles are independent,
+ * a rule may set only one of them; the most specific rule wins for each.
+ * A score is 0 if there was no rule. */
+typedef struct {
+    PangoColor color;
+    guint8 style;
+    int color_score;
+    int style_score;
+    int color_order; /* which rule it was, the last one wins if the scores are equal */
+    int style_order;
+    int color_specificity; /* to compare common rules with those of a language */
+    int style_specificity;
+} ScopeResult;
+
+typedef struct {
+    ScopeResult results[VITE_LANG_COUNT][G_N_ELEMENTS(scope_map)]; /* LANG_NONE: common rules */
+    int n_rules;
+} RuleSet;
+
+/* The scope that decides about a slot: the one with the best color rule, or if there is
+ * none, with the best style rule. The style is taken from the same scope, otherwise
+ * numbers would get the font style of "keyword" by way of "keyword.other.unit". */
+static const ScopeResult *
+find_best_scope(const RuleSet *rules, SyntaxLanguage lang, ViteColorSlot slot)
+{
+    const ScopeResult *best = NULL;
+    for (int i = 0; scope_map[i].scope != NULL; i++) {
+        const ScopeResult *r = &rules->results[lang][i];
+        if (scope_map[i].slot != slot || (r->color_score == 0 && r->style_score == 0)) continue;
+
+        if (!best) best = r;
+        else if (r->color_score != best->color_score) {
+            if (r->color_score > best->color_score) best = r;
+        } else if (r->color_score > 0) {
+            if (r->color_order > best->color_order) best = r;
+        } else if (r->style_score > best->style_score ||
+                   (r->style_score == best->style_score && r->style_order > best->style_order)) {
+            best = r;
+        }
+    }
+    return best;
+}
+
+typedef struct {
+    gboolean color[COLOR_SLOT_COUNT];
+    gboolean style[COLOR_SLOT_COUNT];
+} SlotsSet;
+
+static void
+inherit_slot(ViteTheme *theme, SlotsSet *set, ViteColorSlot child, ViteColorSlot parent)
+{
+    /* Marked as set, so that it can be passed on to further slots */
+    if (!set->color[child] && set->color[parent]) {
+        theme->syntax[child] = theme->syntax[parent];
+        set->color[child] = TRUE;
+
+        if (!set->style[child] && set->style[parent]) {
+            theme->syntax_style[child] = theme->syntax_style[parent];
+            theme->has_style_set[child] = TRUE;
+            set->style[child] = TRUE;
+        }
+    }
+}
+
+/* rules is NULL for built-in palettes, where every non-black color counts as set */
+static void
+resolve_syntax_colors(ViteTheme *theme, const RuleSet *rules)
+{
+    SlotsSet set;
+    memset(&set, 0, sizeof(set));
+
+    for (int i = 0; i < COLOR_SLOT_COUNT; i++) {
+        if (!rules) {
+            const PangoColor *c = &theme->syntax[i];
+            set.color[i] = c->red || c->green || c->blue;
+            continue;
+        }
+
+        const ScopeResult *common = find_best_scope(rules, LANG_NONE, i);
+        if (common && common->color_score > 0) {
+            theme->syntax[i] = common->color;
+            set.color[i] = TRUE;
+        }
+        if (common && common->style_score > 0) {
+            theme->syntax_style[i] = common->style;
+            theme->has_style_set[i] = TRUE;
+            set.style[i] = TRUE;
+        }
+
+        for (int lang = LANG_NONE + 1; lang < VITE_LANG_COUNT; lang++) {
+            const ScopeResult *r = find_best_scope(rules, lang, i);
+            if (!r) continue;
+
+            /* A more specific common rule beats a broader rule of a language: "keyword" in
+             * the python section must not replace the common "keyword.operator" */
+            const ScopeResult *same = &rules->results[LANG_NONE][r - rules->results[lang]];
+            int common_color = same->color_specificity;
+            int common_any = MAX(same->color_specificity, same->style_specificity);
+            /* Without a specificity (see apply_rule_to_scopes) it is just better than nothing */
+            if (common) {
+                common_color = MAX(common_color, 1);
+                common_any = MAX(common_any, 1);
+            }
+
+            if (r->color_score > 0 && r->color_specificity >= common_color) {
+                theme->syntax_lang[lang][i] = r->color;
+                theme->has_lang_syntax[lang][i] = TRUE;
+            }
+            if (r->style_score > 0 && r->style_specificity >= common_any) {
+                theme->syntax_lang_style[lang][i] = r->style;
+                theme->has_lang_style_set[lang][i] = TRUE;
+            }
+        }
+    }
+
+    /* Unset slots inherit from parent scope colors and styles.
+     * This matches how VSCode inherits styles from broader scopes.
+     * Parents come before the slots that inherit from them. */
+    inherit_slot(theme, &set, COLOR_KEYWORD,         COLOR_KEYWORD_CONTROL);
+    inherit_slot(theme, &set, COLOR_KEYWORD_CONTROL, COLOR_KEYWORD);
+    inherit_slot(theme, &set, COLOR_STORAGE,         COLOR_KEYWORD); /* primitive types */
+    inherit_slot(theme, &set, COLOR_PREPROC,         COLOR_KEYWORD);
+    inherit_slot(theme, &set, COLOR_OPERATOR,        COLOR_KEYWORD);
+    inherit_slot(theme, &set, COLOR_LOGICAL,         COLOR_OPERATOR);
+    inherit_slot(theme, &set, COLOR_MEMBER,          COLOR_VARIABLE);
+    inherit_slot(theme, &set, COLOR_PROPERTY,        COLOR_VARIABLE);
+    inherit_slot(theme, &set, COLOR_CONSTANT,        COLOR_NUMBER);
+    inherit_slot(theme, &set, COLOR_CONSTANT_LANG,   COLOR_CONSTANT); /* true/false */
+    inherit_slot(theme, &set, COLOR_DECORATOR,       COLOR_FUNCTION);
+    inherit_slot(theme, &set, COLOR_BUILTIN,         COLOR_FUNCTION);
+
+    /* For any completely unset slots (even after inheritance), fall back to editor foreground */
+    PangoColor fg_pango = rgba_to_pango(&theme->editor_fg);
+
+    for (int i = 0; i < COLOR_SLOT_COUNT; i++) {
+        if (i >= COLOR_BRACKET_1 && i <= COLOR_BRACKET_UNMATCHED) continue;
+        if (!set.color[i]) theme->syntax[i] = fg_pango;
+    }
+}
 
 static void
 set_default_light_theme(ViteTheme *theme)
 {
+    reset_palette(theme);
+
     /* Default Adwaita Light */
     gdk_rgba_parse(&theme->editor_bg, "#ffffff");
     gdk_rgba_parse(&theme->editor_fg, "#000000");
@@ -247,102 +515,8 @@ set_default_light_theme(ViteTheme *theme)
     pango_color_parse(&theme->syntax[COLOR_BRACKET_6], "#5a32a3");
     pango_color_parse(&theme->syntax[COLOR_BRACKET_UNMATCHED], "#FF1111");
 
-    theme->window_bg.alpha = -1.0;
-    theme->window_fg.alpha = -1.0;
-    theme->popover_bg.alpha = -1.0;
-    theme->popover_fg.alpha = -1.0;
-    theme->border_color.alpha = -1.0;
-    theme->hover_bg.alpha = -1.0;
-    theme->dim_fg.alpha = -1.0;
-    theme->accent_bg.alpha = -1.0;
-    theme->card_bg.alpha = -1.0;
-    theme->card_fg.alpha = -1.0;
-    theme->dialog_bg.alpha = -1.0;
-    theme->dialog_fg.alpha = -1.0;
-    theme->dialog_titlebar_bg.alpha = -1.0;
-    theme->dialog_titlebar_fg.alpha = -1.0;
-    theme->entry_bg.alpha = -1.0;
-    theme->entry_fg.alpha = -1.0;
-    theme->entry_border.alpha = -1.0;
-    theme->entry_active_bg.alpha = -1.0;
-    theme->entry_active_fg.alpha = -1.0;
-    theme->entry_active_border.alpha = -1.0;
-
-
     theme->is_dark = FALSE;
 }
-
-/* --- Scope Matching Helpers --- */
-
-typedef struct {
-    const char *scope;
-    ViteColorSlot slot;
-} ScopeMapping;
-
-/* Ordered from most specific to least specific for priority matching */
-static const ScopeMapping scope_map[] = {
-    { "keyword.operator.logical",         COLOR_LOGICAL },
-    { "keyword.operator.comparison",   COLOR_LOGICAL },
-    { "keyword.operator",              COLOR_OPERATOR },
-    { "keyword.control.directive",     COLOR_PREPROC },
-    { "keyword.control.import",        COLOR_PREPROC },
-    { "keyword.control.from",          COLOR_PREPROC },
-    { "keyword.control.as",            COLOR_PREPROC },
-    { "keyword.control.flow",          COLOR_KEYWORD_CONTROL },
-    { "keyword.control",               COLOR_KEYWORD_CONTROL },
-    { "keyword.function",              COLOR_KEYWORD_CONTROL },
-    { "keyword.other.unit",            COLOR_NUMBER },
-    { "keyword",                       COLOR_KEYWORD },
-    { "storage.type.function",         COLOR_KEYWORD_CONTROL },
-    { "storage.type.class",            COLOR_KEYWORD_CONTROL },
-    { "storage.type",                  COLOR_STORAGE },
-    { "storage.modifier",              COLOR_STORAGE },
-    { "storage",                       COLOR_STORAGE },
-    { "constant.numeric",              COLOR_NUMBER },
-    { "constant.language",             COLOR_CONSTANT_LANG },
-    { "constant.character.escape",     COLOR_BUILTIN },
-    { "constant.other.color",          COLOR_BUILTIN },
-    { "constant.other.symbol",         COLOR_BUILTIN },
-    { "constant.variable",             COLOR_NUMBER },
-    { "constant",                      COLOR_CONSTANT },
-    { "variable.parameter",            COLOR_PARAM },
-    { "variable.interpolation",        COLOR_VARIABLE },
-    { "variable.other.readwrite.alias",COLOR_VARIABLE },
-    { "variable.other.readwrite",      COLOR_VARIABLE },
-    { "variable.other.property",       COLOR_PROPERTY },
-    { "variable.other.member",         COLOR_MEMBER },
-    { "variable",                      COLOR_VARIABLE },
-    { "string.regexp",                 COLOR_BUILTIN },
-    { "string",                        COLOR_STRING },
-    { "comment",                       COLOR_COMMENT },
-    { "entity.name.function",          COLOR_FUNCTION },
-    { "entity.name.type",              COLOR_TYPE },
-    { "entity.name.class",             COLOR_TYPE },
-    { "entity.name.tag",               COLOR_TAG },
-    { "entity.name.section",           COLOR_FUNCTION },
-    { "entity.other.attribute-name",   COLOR_ATTRIBUTE },
-    { "entity.other.inherited-class",  COLOR_TYPE },
-    { "support.class",                 COLOR_TYPE },
-    { "support.type",                  COLOR_BUILTIN },
-    { "support.function.any-method",   COLOR_FUNCTION },
-    { "support.function.builtin",      COLOR_BUILTIN },
-    { "support.function.magic",        COLOR_BUILTIN },
-    { "support.function",              COLOR_BUILTIN },
-    { "meta.preprocessor",             COLOR_PREPROC },
-    { "meta.class",                    COLOR_TYPE },
-    { "markup.heading",                COLOR_TAG },
-    { "markup.bold",                   COLOR_ATTRIBUTE },
-    { "markup.italic",                 COLOR_PROPERTY },
-    { "punctuation.definition.comment",COLOR_PUNCTUATION },
-    { "punctuation.definition.string", COLOR_PUNCTUATION },
-    { "punctuation.separator",         COLOR_PUNCTUATION },
-    { "punctuation.definition",        COLOR_PUNCTUATION },
-    { "punctuation.terminator",        COLOR_PUNCTUATION },
-    { "punctuation.accessor",          COLOR_PUNCTUATION },
-    { "punctuation.section",           COLOR_PUNCTUATION },
-    { "punctuation",                   COLOR_PUNCTUATION },
-    { NULL, 0 }
-};
 
 static gboolean
 scope_starts_with(const char *scope, const char *prefix)
@@ -354,139 +528,158 @@ scope_starts_with(const char *scope, const char *prefix)
     return (next == '\0' || next == '.');
 }
 
+/* Language of a scope part ("python" in "keyword.python") or of a YAML section ("C/C++") */
 static SyntaxLanguage
-detect_language_from_scope(const char *scope)
+language_from_name(const char *name)
 {
-    /* Simple substring checks for common VSCode scope language suffixes/prefixes */
-    if (g_str_has_suffix(scope, ".c") || strstr(scope, ".c ") || strstr(scope, "source.c")) return LANG_C;
-    if (g_str_has_suffix(scope, ".cpp") || strstr(scope, ".cpp ") || strstr(scope, "source.cpp")) return LANG_C;
-    if (g_str_has_suffix(scope, ".h") || strstr(scope, ".h ") || strstr(scope, "source.h")) return LANG_C;
-    
-    if (g_str_has_suffix(scope, ".python") || strstr(scope, ".python ") || strstr(scope, "source.python")) return LANG_PYTHON;
-    if (g_str_has_suffix(scope, ".py") || strstr(scope, ".py ") || strstr(scope, "source.py")) return LANG_PYTHON;
-    
-    if (g_str_has_suffix(scope, ".js") || strstr(scope, ".js ") || strstr(scope, "source.js")) return LANG_JAVASCRIPT;
-    if (g_str_has_suffix(scope, ".ts") || strstr(scope, ".ts ") || strstr(scope, "source.ts")) return LANG_JAVASCRIPT;
-    
-    if (g_str_has_suffix(scope, ".sh") || strstr(scope, ".sh ") || strstr(scope, "source.sh") || strstr(scope, "source.shell")) return LANG_BASH;
-    
-    if (g_str_has_suffix(scope, ".json") || strstr(scope, ".json ") || strstr(scope, "source.json")) return LANG_JSON;
-    if (g_str_has_suffix(scope, ".yaml") || strstr(scope, ".yaml ") || strstr(scope, "source.yaml")) return LANG_YAML;
-    if (g_str_has_suffix(scope, ".yml") || strstr(scope, ".yml ") || strstr(scope, "source.yml")) return LANG_YAML;
-    if (g_str_has_suffix(scope, ".xml") || strstr(scope, ".xml ") || strstr(scope, "text.xml")) return LANG_XML;
-    if (g_str_has_suffix(scope, ".html") || strstr(scope, ".html ") || strstr(scope, "text.html")) return LANG_XML;
-    
-    if (g_str_has_suffix(scope, ".rust") || strstr(scope, ".rust ") || strstr(scope, "source.rust")) return LANG_RUST;
-    if (g_str_has_suffix(scope, ".rs") || strstr(scope, ".rs ") || strstr(scope, "source.rs")) return LANG_RUST;
-    
-    if (g_str_has_suffix(scope, ".markdown") || strstr(scope, ".markdown ") || strstr(scope, "text.html.markdown")) return LANG_MARKDOWN;
-    if (g_str_has_suffix(scope, ".md") || strstr(scope, ".md ") || strstr(scope, "source.md")) return LANG_MARKDOWN;
-
+    static const struct { const char *name; SyntaxLanguage lang; } languages[] = {
+        { "c", LANG_C }, { "c/c++", LANG_C }, { "c++", LANG_C }, { "cpp", LANG_C }, { "h", LANG_C },
+        { "python", LANG_PYTHON }, { "py", LANG_PYTHON },
+        { "bash", LANG_BASH }, { "shell", LANG_BASH }, { "sh", LANG_BASH }, { "zsh", LANG_BASH },
+        { "javascript", LANG_JAVASCRIPT }, { "js", LANG_JAVASCRIPT }, { "jsx", LANG_JAVASCRIPT },
+        { "typescript", LANG_JAVASCRIPT }, { "ts", LANG_JAVASCRIPT }, { "tsx", LANG_JAVASCRIPT },
+        { "json", LANG_JSON },
+        { "yaml", LANG_YAML }, { "yml", LANG_YAML },
+        { "xml", LANG_XML }, { "html", LANG_XML },
+        { "desktop", LANG_DESKTOP },
+        { "rust", LANG_RUST }, { "rs", LANG_RUST },
+        { "markdown", LANG_MARKDOWN }, { "md", LANG_MARKDOWN },
+    };
+    for (guint i = 0; i < G_N_ELEMENTS(languages); i++) {
+        if (g_ascii_strcasecmp(name, languages[i].name) == 0) return languages[i].lang;
+    }
     return LANG_NONE;
 }
 
-static void strip_lang_suffix(char *rule) {
-    const char *suffixes[] = {
-        ".cpp", ".python", ".yaml", ".rust", ".html", 
-        ".json", ".xml", ".bash", ".shell", ".markdown",
-        ".javascript",
-        ".py", ".js", ".ts", ".sh", ".rs", ".md", ".c", ".h", 
-        NULL
-    };
-    for (int i = 0; suffixes[i]; i++) {
-        if (g_str_has_suffix(rule, suffixes[i])) {
-            rule[strlen(rule) - strlen(suffixes[i])] = '\0';
-            return;
+/* Finds the language in one part of a selector, like "source.python" or "keyword.python".
+ * Sets *foreign for the root scope of a language that is not supported ("source.css"). */
+static SyntaxLanguage
+detect_language_from_scope(const char *scope, gboolean *foreign)
+{
+    gboolean is_root = g_str_has_prefix(scope, "source.") || g_str_has_prefix(scope, "text.");
+    SyntaxLanguage lang = LANG_NONE;
+
+    if (is_root) {
+        /* The last known name is the most specific: text.html.markdown, source.json.comments */
+        char **names = g_strsplit(scope, ".", -1);
+        for (int i = 1; names[i]; i++) {
+            SyntaxLanguage l = language_from_name(names[i]);
+            if (l != LANG_NONE) lang = l;
         }
+        g_strfreev(names);
+        if (lang == LANG_NONE) *foreign = TRUE;
+    } else {
+        const char *dot = strrchr(scope, '.');
+        if (dot) lang = language_from_name(dot + 1);
+    }
+    return lang;
+}
+
+static void
+set_scope(RuleSet *rules, SyntaxLanguage lang, int index, int score, int specificity,
+          const PangoColor *color, gboolean has_style, guint8 style_mask)
+{
+    ScopeResult *r = &rules->results[lang][index];
+    if (color && score >= r->color_score) {
+        r->color = *color;
+        r->color_score = score;
+        r->color_specificity = specificity;
+        r->color_order = rules->n_rules;
+    }
+    if (has_style && score >= r->style_score) {
+        r->style = style_mask;
+        r->style_score = score;
+        r->style_specificity = specificity;
+        r->style_order = rules->n_rules;
     }
 }
 
-/* Apply a single JSON/YAML rule to all map slots that subclass it.
- * E.g. json rule "keyword" applies to map slot "keyword.control" because
- * "keyword.control" starts with "keyword". */
+/* Apply a single JSON/YAML rule to all mapped scopes that subclass it.
+ * E.g. json rule "keyword" applies to "keyword.control" because
+ * "keyword.control" starts with "keyword".
+ * lang is LANG_NONE unless the rule is in the section of a language. */
 static void
-apply_rule_to_slots(const char *json_rule, const PangoColor *color, guint8 style_mask, gboolean has_style, ViteTheme *theme, int *slot_scores, int slot_scores_lang[VITE_LANG_COUNT][COLOR_SLOT_COUNT])
+apply_rule_to_scopes(const char *selector, SyntaxLanguage lang, const PangoColor *color, guint8 style_mask, gboolean has_style, RuleSet *rules)
 {
-    SyntaxLanguage lang = detect_language_from_scope(json_rule);
+    char **parts = g_strsplit_set(selector, " \t", -1);
+    const char *target = NULL;
+    gboolean has_context = FALSE; /* only colored within another scope */
+    gboolean foreign = FALSE;
 
-    char **parts = NULL;
-    const char *actual_rule = json_rule;
-    int penalty = 1;
+    /* The last part of a compound scope like "source.c keyword.operator" is what gets colored */
+    for (int p = 0; parts[p]; p++) {
+        if (parts[p][0] == '\0' || strcmp(parts[p], ">") == 0) continue;
+        if (strcmp(parts[p], "-") == 0) break; /* followed by excluded scopes */
 
-    /* If scope contains spaces (compound scope like "source.c keyword.operator"),
-     * try the last part. We penalize compound matches so generic definitions will win. */
-    if (strchr(json_rule, ' ')) {
-        parts = g_strsplit(json_rule, " ", -1);
-        int last_part = -1;
-        for (int p = 0; parts[p]; p++) {
-            char *trimmed = g_strstrip(parts[p]);
-            if (trimmed[0] != '\0' && trimmed[0] != '>') {
-                last_part = p;
-            }
-        }
-        if (last_part >= 0) {
-            actual_rule = parts[last_part];
-        }
-        if (lang == LANG_NONE) penalty = 4;
+        SyntaxLanguage part_lang = detect_language_from_scope(parts[p], &foreign);
+        if (part_lang != LANG_NONE) lang = part_lang;
+        if (target && !g_str_has_prefix(target, "source.") && !g_str_has_prefix(target, "text.")) has_context = TRUE;
+        target = parts[p];
     }
 
-    char *trimmed_rule = g_strstrip(g_strdup(actual_rule));
-    if (lang != LANG_NONE) {
-        strip_lang_suffix(trimmed_rule);
+    if (!target || foreign) {
+        g_strfreev(parts);
+        return;
     }
+
+    char *rule = g_strdup(target);
+    char *dot = strrchr(rule, '.');
+    if (dot && language_from_name(dot + 1) != LANG_NONE) *dot = '\0';
+
+    rules->n_rules++;
+
+    /* We penalize compound matches so generic definitions will win. A language is not
+     * a context: "source.c keyword" is for all keywords in C. */
+    int penalty = has_context ? 4 : 1;
+    int length = (int)strlen(rule);
 
     for (int i = 0; scope_map[i].scope != NULL; i++) {
-        /* Does our mapped scope start with the JSON rule? */
-        if (scope_starts_with(scope_map[i].scope, trimmed_rule)) {
-            int score = (strlen(trimmed_rule) * 1000) / strlen(scope_map[i].scope);
-            score /= penalty;
+        const ScopeMapping *map = &scope_map[i];
+        /* Does our mapped scope start with the rule? */
+        if (!scope_starts_with(map->scope, rule)) continue;
 
-            ViteColorSlot slot = scope_map[i].slot;
-            if (lang != LANG_NONE) {
-                if (score > 0 && score >= slot_scores_lang[lang][slot]) {
-                    if (color) {
-                        theme->syntax_lang[lang][slot] = *color;
-                        theme->has_lang_syntax[lang][slot] = TRUE;
-                    }
-                    if (has_style) {
-                        theme->syntax_lang_style[lang][slot] = style_mask;
-                        theme->has_lang_style_set[lang][slot] = TRUE;
-                    }
-                    slot_scores_lang[lang][slot] = score;
-                }
-            } else {
-                if (score > 0 && score >= slot_scores[slot]) {
-                    if (color) {
-                        theme->syntax[slot] = *color;
-                    }
-                    if (has_style) {
-                        theme->syntax_style[slot] = style_mask;
-                        theme->has_style_set[slot] = TRUE;
-                    }
-                    slot_scores[slot] = score;
-                }
+        if (map->kind == SCOPE_MARKDOWN || map->kind == SCOPE_JSON) {
+            SyntaxLanguage only = map->kind == SCOPE_JSON ? LANG_JSON : LANG_MARKDOWN;
+            if (lang == LANG_NONE || lang == only) {
+                set_scope(rules, only, i, length * 1000 / (int)strlen(map->scope) / penalty, length, color, has_style, style_mask);
             }
+            continue;
         }
+
+        int score = length * 1000 / (int)strlen(map->scope) / penalty;
+        if (map->kind == SCOPE_ALIAS) score /= 10;
+        /* 0: only a hint for the color, not about the scope itself */
+        int specificity = (has_context || map->kind == SCOPE_ALIAS) ? 0 : length;
+        set_scope(rules, lang, i, MAX(score, 1), specificity, color, has_style, style_mask);
     }
 
-    g_free(trimmed_rule);
-    if (parts) g_strfreev(parts);
+    g_free(rule);
+    g_strfreev(parts);
 }
 
 /* --- JSON Parsing --- */
 
 static gboolean
-parse_hex_color_to_pango(const char *hex, PangoColor *color)
-{
-    if (!hex || hex[0] != '#') return FALSE;
-    return pango_color_parse(color, hex);
-}
-
-static gboolean
 parse_hex_color_to_rgba(const char *hex, GdkRGBA *color)
 {
     if (!hex || hex[0] != '#') return FALSE;
-    return gdk_rgba_parse(color, hex);
+    GdkRGBA parsed;
+    if (!gdk_rgba_parse(&parsed, hex)) return FALSE;
+    *color = parsed;
+    return TRUE;
+}
+
+/* Text colors have no alpha: #RRGGBBAA is blended with the editor background */
+static gboolean
+parse_hex_color_to_pango(const char *hex, const GdkRGBA *bg, PangoColor *color)
+{
+    GdkRGBA c;
+    if (!parse_hex_color_to_rgba(hex, &c) || c.alpha <= 0.0) return FALSE;
+
+    color->red   = (guint16)lround((c.red   * c.alpha + bg->red   * (1.0 - c.alpha)) * 65535);
+    color->green = (guint16)lround((c.green * c.alpha + bg->green * (1.0 - c.alpha)) * 65535);
+    color->blue  = (guint16)lround((c.blue  * c.alpha + bg->blue  * (1.0 - c.alpha)) * 65535);
+    return TRUE;
 }
 
 static const char *
@@ -502,15 +695,6 @@ static void
 parse_editor_colors(JsonObject *colors, ViteTheme *theme)
 {
     const char *val;
-
-    /* Bracket Pair Defaults (VSCode standards) */
-    pango_color_parse(&theme->syntax[COLOR_BRACKET_1], "#FFD700"); /* Yellow */
-    pango_color_parse(&theme->syntax[COLOR_BRACKET_2], "#DA70D6"); /* Fuchsia */
-    pango_color_parse(&theme->syntax[COLOR_BRACKET_3], "#87CEFA"); /* Blue */
-    pango_color_parse(&theme->syntax[COLOR_BRACKET_4], "#FFD700");
-    pango_color_parse(&theme->syntax[COLOR_BRACKET_5], "#DA70D6");
-    pango_color_parse(&theme->syntax[COLOR_BRACKET_6], "#87CEFA");
-    pango_color_parse(&theme->syntax[COLOR_BRACKET_UNMATCHED], "#FF1111");
 
     /* Editor */
     if ((val = json_object_get_string_safe(colors, "editor.background")))
@@ -533,6 +717,8 @@ parse_editor_colors(JsonObject *colors, ViteTheme *theme)
         parse_hex_color_to_rgba(val, &theme->gutter_fg);
     if ((val = json_object_get_string_safe(colors, "editorLineNumber.activeForeground")))
         parse_hex_color_to_rgba(val, &theme->gutter_active_fg);
+    else
+        theme->gutter_active_fg = theme->editor_fg;
 
     /* Tab bar */
     if ((val = json_object_get_string_safe(colors, "tab.activeBackground")))
@@ -568,34 +754,40 @@ parse_editor_colors(JsonObject *colors, ViteTheme *theme)
 
     /* Gutter BG same as editor bg by default */
     theme->gutter_bg = theme->editor_bg;
+    if ((val = json_object_get_string_safe(colors, "editorGutter.background")))
+        parse_hex_color_to_rgba(val, &theme->gutter_bg);
 
-    /* Bracket Pair Customizations */
-    if ((val = json_object_get_string_safe(colors, "editorBracketHighlight.foreground1")))
-        pango_color_parse(&theme->syntax[COLOR_BRACKET_1], val);
-    if ((val = json_object_get_string_safe(colors, "editorBracketHighlight.foreground2")))
-        pango_color_parse(&theme->syntax[COLOR_BRACKET_2], val);
-    if ((val = json_object_get_string_safe(colors, "editorBracketHighlight.foreground3")))
-        pango_color_parse(&theme->syntax[COLOR_BRACKET_3], val);
-    if ((val = json_object_get_string_safe(colors, "editorBracketHighlight.foreground4")))
-        pango_color_parse(&theme->syntax[COLOR_BRACKET_4], val);
-    if ((val = json_object_get_string_safe(colors, "editorBracketHighlight.foreground5")))
-        pango_color_parse(&theme->syntax[COLOR_BRACKET_5], val);
-    if ((val = json_object_get_string_safe(colors, "editorBracketHighlight.foreground6")))
-        pango_color_parse(&theme->syntax[COLOR_BRACKET_6], val);
-    if ((val = json_object_get_string_safe(colors, "editorBracketHighlight.unexpectedBracket.foreground")))
-        pango_color_parse(&theme->syntax[COLOR_BRACKET_UNMATCHED], val);
+    /* Bracket Pair Customizations. A theme that sets only some of the six colors
+     * gets those repeated for the deeper levels. */
+    int n_brackets = 0;
+    for (int i = 0; i < 6; i++) {
+        char key[64];
+        g_snprintf(key, sizeof(key), "editorBracketHighlight.foreground%d", i + 1);
+        if (parse_hex_color_to_pango(json_object_get_string_safe(colors, key), &theme->editor_bg,
+                                     &theme->syntax[COLOR_BRACKET_1 + n_brackets])) {
+            n_brackets++;
+        }
+    }
+    for (int i = n_brackets; n_brackets > 0 && i < 6; i++) {
+        theme->syntax[COLOR_BRACKET_1 + i] = theme->syntax[COLOR_BRACKET_1 + i - n_brackets];
+    }
+    parse_hex_color_to_pango(json_object_get_string_safe(colors, "editorBracketHighlight.unexpectedBracket.foreground"),
+                             &theme->editor_bg, &theme->syntax[COLOR_BRACKET_UNMATCHED]);
 }
 
 static void
-parse_token_colors(JsonArray *token_colors, ViteTheme *theme, int *slot_scores_out)
+add_scopes(GPtrArray *scopes, const char *list)
 {
-    /* Track which slots have been set using their best score */
-    int slot_scores[COLOR_SLOT_COUNT];
-    memset(slot_scores, 0, sizeof(slot_scores));
+    char **parts = g_strsplit(list, ",", -1); /* Could be comma-separated */
+    for (int i = 0; parts[i]; i++) {
+        g_ptr_array_add(scopes, g_strdup(g_strstrip(parts[i])));
+    }
+    g_strfreev(parts);
+}
 
-    int slot_scores_lang[VITE_LANG_COUNT][COLOR_SLOT_COUNT];
-    memset(slot_scores_lang, 0, sizeof(slot_scores_lang));
-
+static void
+parse_token_colors(JsonArray *token_colors, const GdkRGBA *editor_bg, RuleSet *rules)
+{
     guint n = json_array_get_length(token_colors);
     for (guint i = 0; i < n; i++) {
         JsonNode *elem = json_array_get_element(token_colors, i);
@@ -603,14 +795,14 @@ parse_token_colors(JsonArray *token_colors, ViteTheme *theme, int *slot_scores_o
         JsonObject *rule = json_node_get_object(elem);
 
         /* Get settings */
-        if (!json_object_has_member(rule, "settings")) continue;
-        JsonObject *settings = json_object_get_object_member(rule, "settings");
-        if (!settings) continue;
+        JsonNode *settings_node = json_object_get_member(rule, "settings");
+        if (!settings_node || !JSON_NODE_HOLDS_OBJECT(settings_node)) continue;
+        JsonObject *settings = json_node_get_object(settings_node);
         
         const char *fg = json_object_get_string_safe(settings, "foreground");
         PangoColor color;
         PangoColor *color_ptr = NULL;
-        if (fg && parse_hex_color_to_pango(fg, &color)) {
+        if (fg && parse_hex_color_to_pango(fg, editor_bg, &color)) {
             color_ptr = &color;
         }
 
@@ -636,33 +828,22 @@ parse_token_colors(JsonArray *token_colors, ViteTheme *theme, int *slot_scores_o
             JsonArray *arr = json_node_get_array(scope_node);
             guint sn = json_array_get_length(arr);
             for (guint si = 0; si < sn; si++) {
-                const char *s = json_array_get_string_element(arr, si);
-                if (s) g_ptr_array_add(scopes, g_strdup(s));
+                JsonNode *element = json_array_get_element(arr, si);
+                const char *s = JSON_NODE_HOLDS_VALUE(element) ? json_node_get_string(element) : NULL;
+                if (s) add_scopes(scopes, s);
             }
         } else if (JSON_NODE_HOLDS_VALUE(scope_node)) {
             const char *s = json_node_get_string(scope_node);
-            if (s) {
-                /* Could be comma-separated */
-                char **parts = g_strsplit(s, ",", -1);
-                for (int pi = 0; parts[pi]; pi++) {
-                    char *trimmed = g_strstrip(g_strdup(parts[pi]));
-                    g_ptr_array_add(scopes, trimmed);
-                }
-                g_strfreev(parts);
-            }
+            if (s) add_scopes(scopes, s);
         }
 
         for (guint si = 0; si < scopes->len; si++) {
             const char *scope_str = g_ptr_array_index(scopes, si);
-            apply_rule_to_slots(scope_str, color_ptr, style_mask, has_style, theme, slot_scores, slot_scores_lang);
+            apply_rule_to_scopes(scope_str, LANG_NONE, color_ptr, style_mask, has_style, rules);
         }
         g_ptr_array_free(scopes, TRUE);
     }
 
-    /* Copy out which slots were set */
-    if (slot_scores_out) {
-        memcpy(slot_scores_out, slot_scores, sizeof(slot_scores));
-    }
 }
 
 static gboolean
@@ -749,7 +930,7 @@ load_theme_from_json(const char *path)
         return NULL;
     }
 
-    char *cleaned_json = clean_json_string(contents);
+    char *cleaned_json = clean_json_string(g_str_has_prefix(contents, "\xEF\xBB\xBF") ? contents + 3 : contents);
     g_free(contents);
 
     JsonParser *parser = json_parser_new();
@@ -782,32 +963,49 @@ load_theme_from_json(const char *path)
     theme->name = name;
     theme->file_path = g_strdup(path);
 
-    /* Start with defaults based on whether we detect dark from name */
-    if (g_strstr_len(name, -1, "Light") || g_strstr_len(name, -1, "light")) {
-        set_default_light_theme(theme);
+    JsonNode *colors_node = json_object_get_member(obj, "colors");
+    JsonObject *colors = (colors_node && JSON_NODE_HOLDS_OBJECT(colors_node)) ? json_node_get_object(colors_node) : NULL;
+
+    /* Colors the theme does not set come from the matching built-in palette. What the theme
+     * is drawn on decides, then its type; names say little ("Twilight" is dark). */
+    const char *type = json_object_get_string_safe(obj, "type");
+    GdkRGBA bg;
+    gboolean is_dark;
+    if (parse_hex_color_to_rgba(json_object_get_string_safe(colors, "editor.background"), &bg)) {
+        is_dark = detect_is_dark(&bg);
+    } else if (type) {
+        is_dark = !(strcmp(type, "light") == 0 || strcmp(type, "vs") == 0 || strcmp(type, "hc-light") == 0);
     } else {
-        set_default_dark_theme(theme);
+        is_dark = !(strstr(name, "Light") || strstr(name, "light"));
     }
+    if (is_dark) set_default_dark_theme(theme);
+    else set_default_light_theme(theme);
 
     /* Parse editor colors */
-    if (json_object_has_member(obj, "colors")) {
-        JsonObject *colors = json_object_get_object_member(obj, "colors");
-        if (colors) parse_editor_colors(colors, theme);
+    if (colors) parse_editor_colors(colors, theme);
+
+    /* Parse token colors for syntax. Slots without a rule do not keep the colors of the
+     * built-in palette, see resolve_syntax_colors. */
+    RuleSet *rules = g_new0(RuleSet, 1);
+    JsonNode *tokens_node = json_object_get_member(obj, "tokenColors");
+    if (tokens_node && JSON_NODE_HOLDS_ARRAY(tokens_node)) {
+        parse_token_colors(json_node_get_array(tokens_node), &theme->editor_bg, rules);
     }
 
-    /* Reset all syntax slots to foreground color so uncovered scopes
-     * don't leak hardcoded One Dark/Light fallback colors.
-     * Handled by apply_theme_inheritance_and_fallback. */
+    resolve_syntax_colors(theme, rules);
+    g_free(rules);
+    fix_unreadable_foreground(theme);
 
-    /* Parse token colors for syntax */
-    int slot_scores[COLOR_SLOT_COUNT];
-    memset(slot_scores, 0, sizeof(slot_scores));
-    if (json_object_has_member(obj, "tokenColors")) {
-        JsonArray *token_colors = json_object_get_array_member(obj, "tokenColors");
-        if (token_colors) parse_token_colors(token_colors, theme, slot_scores);
+    static const char *accent_keys[] = {
+        "button.background", "activityBarBadge.background", "badge.background",
+        "progressBar.background", "textLink.foreground", "focusBorder",
+    };
+    GdkRGBA candidates[G_N_ELEMENTS(accent_keys)];
+    int n_candidates = 0;
+    for (guint i = 0; i < G_N_ELEMENTS(accent_keys); i++) {
+        if (parse_hex_color_to_rgba(json_object_get_string_safe(colors, accent_keys[i]), &candidates[n_candidates])) n_candidates++;
     }
-
-    apply_theme_inheritance_and_fallback(theme, slot_scores);
+    theme->accent_bg = pick_accent(theme, candidates, n_candidates);
 
     /* Detect dark/light from actual background color */
     theme->is_dark = detect_is_dark(&theme->editor_bg);
@@ -825,14 +1023,152 @@ theme_free(ViteTheme *theme)
     g_free(theme);
 }
 
+/* Keys of the "ui" section; a key may set several colors */
+static const struct { const char *key; size_t offset; } ui_keys[] = {
+    { "editor_bg",           offsetof(ViteTheme, editor_bg) },
+    { "background",          offsetof(ViteTheme, editor_bg) },
+    { "editor_fg",           offsetof(ViteTheme, editor_fg) },
+    { "foreground",          offsetof(ViteTheme, editor_fg) },
+    { "gutter_bg",           offsetof(ViteTheme, gutter_bg) },
+    { "gutter_fg",           offsetof(ViteTheme, gutter_fg) },
+    { "gutter_active_fg",    offsetof(ViteTheme, gutter_active_fg) },
+    { "line_highlight",      offsetof(ViteTheme, line_highlight) },
+    { "selection",           offsetof(ViteTheme, selection) },
+    { "cursor_color",        offsetof(ViteTheme, cursor_color) },
+    { "find_match",          offsetof(ViteTheme, find_match) },
+    { "find_match_highlight", offsetof(ViteTheme, find_match_highlight) },
+    { "tab_active_bg",       offsetof(ViteTheme, tab_active_bg) },
+    { "tab",                 offsetof(ViteTheme, tab_active_bg) },
+    { "tab_active_fg",       offsetof(ViteTheme, tab_active_fg) },
+    { "tab_inactive_bg",     offsetof(ViteTheme, tab_inactive_bg) },
+    { "tab_inactive_fg",     offsetof(ViteTheme, tab_inactive_fg) },
+    { "tab_border",          offsetof(ViteTheme, tab_border) },
+    { "tab close button",    offsetof(ViteTheme, tab_border) },
+    { "titlebar_bg",         offsetof(ViteTheme, titlebar_bg) },
+    { "titlebar_fg",         offsetof(ViteTheme, titlebar_fg) },
+    { "statusbar_bg",        offsetof(ViteTheme, statusbar_bg) },
+    { "statusbar_fg",        offsetof(ViteTheme, statusbar_fg) },
+    { "scrollbar_bg",        offsetof(ViteTheme, scrollbar_bg) },
+    { "scrollbar_hover",     offsetof(ViteTheme, scrollbar_hover) },
+    { "hover tab",           offsetof(ViteTheme, scrollbar_hover) },
+    { "scrollbar_active",    offsetof(ViteTheme, scrollbar_active) },
+    { "window_bg",           offsetof(ViteTheme, window_bg) },
+    { "window",              offsetof(ViteTheme, window_bg) },
+    { "window_fg",           offsetof(ViteTheme, window_fg) },
+    { "surface_bg",          offsetof(ViteTheme, dialog_bg) },
+    { "surface_bg",          offsetof(ViteTheme, popover_bg) },
+    { "surface",             offsetof(ViteTheme, dialog_bg) },
+    { "surface",             offsetof(ViteTheme, popover_bg) },
+    { "surface_fg",          offsetof(ViteTheme, dialog_fg) },
+    { "surface_fg",          offsetof(ViteTheme, popover_fg) },
+    { "popover_bg",          offsetof(ViteTheme, popover_bg) },
+    { "popover",             offsetof(ViteTheme, popover_bg) },
+    { "popover_fg",          offsetof(ViteTheme, popover_fg) },
+    { "border_color",        offsetof(ViteTheme, border_color) },
+    { "border",              offsetof(ViteTheme, border_color) },
+    { "card_bg",             offsetof(ViteTheme, card_bg) },
+    { "card_fg",             offsetof(ViteTheme, card_fg) },
+    { "dialog_bg",           offsetof(ViteTheme, dialog_bg) },
+    { "dialog",              offsetof(ViteTheme, dialog_bg) },
+    { "dialog_fg",           offsetof(ViteTheme, dialog_fg) },
+    { "dialog_titlebar_bg",  offsetof(ViteTheme, dialog_titlebar_bg) },
+    { "dialog_header_bg",    offsetof(ViteTheme, dialog_titlebar_bg) },
+    { "dialog_titlebar_fg",  offsetof(ViteTheme, dialog_titlebar_fg) },
+    { "dialog_header_fg",    offsetof(ViteTheme, dialog_titlebar_fg) },
+    { "hover_bg",            offsetof(ViteTheme, hover_bg) },
+    { "hover",               offsetof(ViteTheme, hover_bg) },
+    { "dim_fg",              offsetof(ViteTheme, dim_fg) },
+    { "dim",                 offsetof(ViteTheme, dim_fg) },
+    { "accent_bg",           offsetof(ViteTheme, accent_bg) },
+    { "accent",              offsetof(ViteTheme, accent_bg) },
+    { "entry_bg",            offsetof(ViteTheme, entry_bg) },
+    { "entry",               offsetof(ViteTheme, entry_bg) },
+    { "entry_fg",            offsetof(ViteTheme, entry_fg) },
+    { "entry_border",        offsetof(ViteTheme, entry_border) },
+    { "entry_active_bg",     offsetof(ViteTheme, entry_active_bg) },
+    { "entry_active",        offsetof(ViteTheme, entry_active_bg) },
+    { "entry_active_fg",     offsetof(ViteTheme, entry_active_fg) },
+    { "entry_active_border", offsetof(ViteTheme, entry_active_border) },
+};
+
+/* Cuts off a comment: '#' at the start or after a space, but not within quotes */
+static void
+strip_yaml_comment(char *line)
+{
+    char quote = '\0';
+    for (char *c = line; *c; c++) {
+        if (quote) {
+            if (*c == quote) quote = '\0';
+        } else if (*c == '"' || *c == '\'') {
+            /* An apostrophe within a word does not start a quoted value */
+            if (c == line || g_ascii_isspace(c[-1]) || c[-1] == ':') quote = *c;
+        } else if (*c == '#' && (c == line || g_ascii_isspace(c[-1]))) {
+            *c = '\0';
+            return;
+        }
+    }
+}
+
+/* Splits "key: value" in place. The value is NULL if there is none. */
+static void
+split_yaml_line(char *line, char **key, char **value)
+{
+    *value = NULL;
+    *key = line;
+
+    char *colon;
+    if (*line == '"' || *line == '\'') {
+        char *end = strchr(line + 1, *line);
+        if (!end) return;
+        *end = '\0';
+        *key = line + 1;
+        colon = strchr(end + 1, ':');
+    } else {
+        colon = strchr(line, ':');
+    }
+    if (!colon) return;
+    *colon = '\0';
+    g_strstrip(*key);
+
+    char *val = g_strstrip(colon + 1);
+    if (*val == '"' || *val == '\'') {
+        char *end = strchr(val + 1, *val);
+        if (end) *end = '\0';
+        val++;
+    }
+    if (*val) *value = val;
+}
+
+static gboolean
+find_yaml_background(char **lines, GdkRGBA *bg)
+{
+    gboolean in_ui = FALSE;
+    gboolean found = FALSE;
+    for (int i = 0; lines[i] != NULL; i++) {
+        char *copy = g_strdup(lines[i]);
+        strip_yaml_comment(copy);
+        gboolean indented = (*copy == ' ');
+        char *line = g_strstrip(copy);
+        if (*line) {
+            char *key, *val;
+            split_yaml_line(line, &key, &val);
+            if (!indented) in_ui = (!val && strcmp(key, "ui") == 0);
+            else if (in_ui && val && (strcmp(key, "editor_bg") == 0 || strcmp(key, "background") == 0)) {
+                if (parse_hex_color_to_rgba(val, bg)) found = TRUE;
+            }
+        }
+        g_free(copy);
+    }
+    return found;
+}
+
 static ViteTheme *
 load_theme_from_yaml(const char *path)
 {
     GError *error = NULL;
     char *contents = NULL;
-    gsize length = 0;
 
-    if (!g_file_get_contents(path, &contents, &length, &error)) {
+    if (!g_file_get_contents(path, &contents, NULL, &error)) {
         g_warning("Could not read yaml theme file '%s': %s", path, error->message);
         g_error_free(error);
         return NULL;
@@ -840,265 +1176,203 @@ load_theme_from_yaml(const char *path)
 
     ViteTheme *theme = g_new0(ViteTheme, 1);
     theme->file_path = g_strdup(path);
-    /* default dark for now */
     set_default_dark_theme(theme);
 
     /* Very simple line-by-line parser */
-    char **lines = g_strsplit(contents, "\n", -1);
+    char **lines = g_strsplit(g_str_has_prefix(contents, "\xEF\xBB\xBF") ? contents + 3 : contents, "\n", -1);
     g_free(contents);
-    
-    int state = 0; /* 0: root, 1: ui, 2: syntax, 3: syntax_lang */
-    char current_lang_str[64] = {0};
-    SyntaxLanguage current_lang = LANG_NONE;
-    int slot_scores[COLOR_SLOT_COUNT] = {0};
-    int slot_scores_lang[VITE_LANG_COUNT][COLOR_SLOT_COUNT] = {{0}};
-    
-    for (int i = 0; lines[i] != NULL; i++) {
-        char *line = lines[i];
-        /* strip comments: only if '#' is preceded by space, or is the first char */
-        char *comment = strchr(line, '#');
-        while (comment) {
-            if (comment == line || g_ascii_isspace(*(comment - 1))) {
-                *comment = '\0';
-                break;
-            }
-            comment = strchr(comment + 1, '#');
-        }
-        
-        char *trimmed = g_strstrip(g_strdup(line));
-        if (trimmed[0] == '\0') {
-            g_free(trimmed);
-            continue;
-        }
-        
-        /* Count indentation of original line */
-        int indent = 0;
-        while (line[indent] == ' ') indent++;
-        
-        /* state transitions based on indent */
-        if (indent == 0) state = 0;
-        else if (indent <= 2 && state == 3) state = 2; /* back from lang to syntax */
-        
-        if (g_str_has_suffix(trimmed, ":")) {
-            trimmed[strlen(trimmed)-1] = '\0'; /* remove colon */
-            if (indent == 0) {
-                if (g_strcmp0(trimmed, "ui") == 0) state = 1;
-                else if (g_strcmp0(trimmed, "syntax") == 0) state = 2;
-                else state = 0;
-            } else if (indent == 2 && state >= 2) {
-                if (g_strcmp0(trimmed, "common") == 0) {
-                    current_lang = LANG_NONE;
-                    state = 2;
-                } else {
-                    state = 3;
-                    /* convert "C/C++" from yaml to "c" etc. if needed */
-                    if (g_ascii_strcasecmp(trimmed, "c/c++") == 0 || g_ascii_strcasecmp(trimmed, "c") == 0) g_strlcpy(current_lang_str, "c", sizeof(current_lang_str));
-                    else g_strlcpy(current_lang_str, trimmed, sizeof(current_lang_str));
 
-                    current_lang = detect_language_from_scope(current_lang_str);
-                }
-            }
-            g_free(trimmed);
-            continue;
+    RuleSet *rules = g_new0(RuleSet, 1);
+    gboolean has_is_dark = FALSE;
+    gboolean has_gutter_bg = FALSE;
+    gboolean has_gutter_active_fg = FALSE;
+
+    /* One pass per section, the order in the file does not matter: is_dark selects the
+     * palette that "ui" changes, and syntax colors are blended with the background */
+    enum { SECTION_ROOT, SECTION_UI, SECTION_SYNTAX, SECTION_OTHER };
+    for (int pass = SECTION_ROOT; pass <= SECTION_SYNTAX; pass++) {
+        int section = SECTION_ROOT;
+        SyntaxLanguage lang = LANG_NONE;
+        gboolean skip_group = FALSE; /* in the section of an unknown language */
+        int group_indent = 0;
+
+        if (pass == SECTION_UI && !has_is_dark) {
+            /* The palette has to match the background, which is only known after a look at it */
+            GdkRGBA bg;
+            if (find_yaml_background(lines, &bg) && !detect_is_dark(&bg)) set_default_light_theme(theme);
         }
-        
-        /* key-value pairs */
-        char **kv = g_strsplit(trimmed, ":", 2);
-        if (kv[0] && kv[1]) {
-            char *key = g_strstrip(kv[0]);
-            char *val = g_strstrip(kv[1]);
-            
-            /* remove quotes from val */
-            if (val[0] == '"' || val[0] == '\'') {
-                val++;
-                if (val[0] && (val[strlen(val)-1] == '"' || val[strlen(val)-1] == '\'')) {
-                    val[strlen(val)-1] = '\0';
+
+        for (int i = 0; lines[i] != NULL; i++) {
+            char *copy = g_strdup(lines[i]);
+            strip_yaml_comment(copy);
+            int indent = (int)strspn(copy, " ");
+            char *line = g_strstrip(copy);
+            if (*line == '\0') {
+                g_free(copy);
+                continue;
+            }
+
+            char *key, *val;
+            split_yaml_line(line, &key, &val);
+
+            if (indent == 0) {
+                section = SECTION_ROOT;
+                lang = LANG_NONE;
+                skip_group = FALSE;
+                group_indent = 0;
+                if (!val) {
+                    if (strcmp(key, "ui") == 0) section = SECTION_UI;
+                    else if (strcmp(key, "syntax") == 0) section = SECTION_SYNTAX;
+                    else section = SECTION_OTHER;
+                }
+            } else if (section == SECTION_SYNTAX) {
+                if (group_indent == 0) group_indent = indent;
+                if (indent <= group_indent) {
+                    /* "common", a language, or a rule without a group */
+                    lang = val ? LANG_NONE : language_from_name(key);
+                    skip_group = !val && lang == LANG_NONE && strcmp(key, "common") != 0;
+                    if (skip_group && pass == SECTION_SYNTAX) {
+                        g_warning("Unknown language '%s' in theme '%s'", key, path);
+                    }
                 }
             }
-            
-            if (state == 0) {
-                if (g_strcmp0(key, "name") == 0) {
+
+            if (!val || section != pass) {
+                g_free(copy);
+                continue;
+            }
+
+            if (section == SECTION_ROOT) {
+                if (strcmp(key, "name") == 0) {
                     g_free(theme->name);
                     theme->name = g_strdup(val);
-                } else if (g_strcmp0(key, "is_dark") == 0) {
-                    if (g_strcmp0(val, "true") == 0) {
-                        set_default_dark_theme(theme);
-                        theme->is_dark = TRUE;
-                    } else if (g_strcmp0(val, "false") == 0) {
-                        set_default_light_theme(theme);
-                        theme->is_dark = FALSE;
+                } else if (strcmp(key, "is_dark") == 0) {
+                    has_is_dark = TRUE;
+                    if (g_ascii_strcasecmp(val, "true") == 0) set_default_dark_theme(theme);
+                    else if (g_ascii_strcasecmp(val, "false") == 0) set_default_light_theme(theme);
+                }
+            } else if (section == SECTION_UI) {
+                for (guint k = 0; k < G_N_ELEMENTS(ui_keys); k++) {
+                    if (strcmp(key, ui_keys[k].key) != 0) continue;
+                    if (parse_hex_color_to_rgba(val, G_STRUCT_MEMBER_P(theme, ui_keys[k].offset))) {
+                        if (strcmp(key, "gutter_bg") == 0) has_gutter_bg = TRUE;
+                        else if (strcmp(key, "gutter_active_fg") == 0) has_gutter_active_fg = TRUE;
                     }
                 }
-            } else if (state == 1) { /* ui */
-                if (g_strcmp0(key, "editor_bg") == 0 || g_strcmp0(key, "background") == 0) parse_hex_color_to_rgba(val, &theme->editor_bg);
-                else if (g_strcmp0(key, "editor_fg") == 0 || g_strcmp0(key, "foreground") == 0) parse_hex_color_to_rgba(val, &theme->editor_fg);
-                else if (g_strcmp0(key, "gutter_bg") == 0) parse_hex_color_to_rgba(val, &theme->gutter_bg);
-                else if (g_strcmp0(key, "gutter_fg") == 0) parse_hex_color_to_rgba(val, &theme->gutter_fg);
-                else if (g_strcmp0(key, "gutter_active_fg") == 0) parse_hex_color_to_rgba(val, &theme->gutter_active_fg);
-                else if (g_strcmp0(key, "line_highlight") == 0) parse_hex_color_to_rgba(val, &theme->line_highlight);
-                else if (g_strcmp0(key, "selection") == 0) parse_hex_color_to_rgba(val, &theme->selection);
-                else if (g_strcmp0(key, "cursor_color") == 0) parse_hex_color_to_rgba(val, &theme->cursor_color);
-                else if (g_strcmp0(key, "find_match") == 0) parse_hex_color_to_rgba(val, &theme->find_match);
-                else if (g_strcmp0(key, "find_match_highlight") == 0) parse_hex_color_to_rgba(val, &theme->find_match_highlight);
-                
-                else if (g_strcmp0(key, "tab_active_bg") == 0 || g_strcmp0(key, "tab") == 0) parse_hex_color_to_rgba(val, &theme->tab_active_bg);
-                else if (g_strcmp0(key, "tab_active_fg") == 0) parse_hex_color_to_rgba(val, &theme->tab_active_fg);
-                else if (g_strcmp0(key, "tab_inactive_bg") == 0) parse_hex_color_to_rgba(val, &theme->tab_inactive_bg);
-                else if (g_strcmp0(key, "tab_inactive_fg") == 0) parse_hex_color_to_rgba(val, &theme->tab_inactive_fg);
-                else if (g_strcmp0(key, "tab_border") == 0 || g_strcmp0(key, "tab close button") == 0) parse_hex_color_to_rgba(val, &theme->tab_border);
-                
-                else if (g_strcmp0(key, "titlebar_bg") == 0) parse_hex_color_to_rgba(val, &theme->titlebar_bg);
-                else if (g_strcmp0(key, "titlebar_fg") == 0) parse_hex_color_to_rgba(val, &theme->titlebar_fg);
-                else if (g_strcmp0(key, "statusbar_bg") == 0) parse_hex_color_to_rgba(val, &theme->statusbar_bg);
-                else if (g_strcmp0(key, "statusbar_fg") == 0) parse_hex_color_to_rgba(val, &theme->statusbar_fg);
-                else if (g_strcmp0(key, "scrollbar_bg") == 0) parse_hex_color_to_rgba(val, &theme->scrollbar_bg);
-                else if (g_strcmp0(key, "scrollbar_hover") == 0 || g_strcmp0(key, "hover tab") == 0) parse_hex_color_to_rgba(val, &theme->scrollbar_hover);
-                else if (g_strcmp0(key, "scrollbar_active") == 0) parse_hex_color_to_rgba(val, &theme->scrollbar_active);
-                
-                else if (g_strcmp0(key, "window_bg") == 0 || g_strcmp0(key, "window") == 0) parse_hex_color_to_rgba(val, &theme->window_bg);
-                else if (g_strcmp0(key, "window_fg") == 0) parse_hex_color_to_rgba(val, &theme->window_fg);
-                else if (g_strcmp0(key, "surface_bg") == 0 || g_strcmp0(key, "surface") == 0) {
-                    parse_hex_color_to_rgba(val, &theme->dialog_bg);
-                    parse_hex_color_to_rgba(val, &theme->popover_bg);
-                }
-                else if (g_strcmp0(key, "surface_fg") == 0) {
-                    parse_hex_color_to_rgba(val, &theme->dialog_fg);
-                    parse_hex_color_to_rgba(val, &theme->popover_fg);
-                }
-                else if (g_strcmp0(key, "popover_bg") == 0 || g_strcmp0(key, "popover") == 0) parse_hex_color_to_rgba(val, &theme->popover_bg);
-                else if (g_strcmp0(key, "popover_fg") == 0) parse_hex_color_to_rgba(val, &theme->popover_fg);
-
-                else if (g_strcmp0(key, "border_color") == 0 || g_strcmp0(key, "border") == 0) parse_hex_color_to_rgba(val, &theme->border_color);
-                else if (g_strcmp0(key, "card_bg") == 0) parse_hex_color_to_rgba(val, &theme->card_bg);
-                else if (g_strcmp0(key, "card_fg") == 0) parse_hex_color_to_rgba(val, &theme->card_fg);
-                else if (g_strcmp0(key, "dialog_bg") == 0 || g_strcmp0(key, "dialog") == 0) parse_hex_color_to_rgba(val, &theme->dialog_bg);
-                else if (g_strcmp0(key, "dialog_fg") == 0) parse_hex_color_to_rgba(val, &theme->dialog_fg);
-                else if (g_strcmp0(key, "dialog_titlebar_bg") == 0 || g_strcmp0(key, "dialog_header_bg") == 0) parse_hex_color_to_rgba(val, &theme->dialog_titlebar_bg);
-                else if (g_strcmp0(key, "dialog_titlebar_fg") == 0 || g_strcmp0(key, "dialog_header_fg") == 0) parse_hex_color_to_rgba(val, &theme->dialog_titlebar_fg);
-                else if (g_strcmp0(key, "hover_bg") == 0 || g_strcmp0(key, "hover") == 0) parse_hex_color_to_rgba(val, &theme->hover_bg);
-                else if (g_strcmp0(key, "dim_fg") == 0 || g_strcmp0(key, "dim") == 0) parse_hex_color_to_rgba(val, &theme->dim_fg);
-                else if (g_strcmp0(key, "accent_bg") == 0 || g_strcmp0(key, "accent") == 0) parse_hex_color_to_rgba(val, &theme->accent_bg);
-                
-                else if (g_strcmp0(key, "entry_bg") == 0 || g_strcmp0(key, "entry") == 0) parse_hex_color_to_rgba(val, &theme->entry_bg);
-                else if (g_strcmp0(key, "entry_fg") == 0) parse_hex_color_to_rgba(val, &theme->entry_fg);
-                else if (g_strcmp0(key, "entry_border") == 0) parse_hex_color_to_rgba(val, &theme->entry_border);
-                else if (g_strcmp0(key, "entry_active_bg") == 0 || g_strcmp0(key, "entry_active") == 0) parse_hex_color_to_rgba(val, &theme->entry_active_bg);
-                else if (g_strcmp0(key, "entry_active_fg") == 0) parse_hex_color_to_rgba(val, &theme->entry_active_fg);
-                else if (g_strcmp0(key, "entry_active_border") == 0) parse_hex_color_to_rgba(val, &theme->entry_active_border);
-            } else if (state >= 2) { /* syntax */
+            } else if (!skip_group) {
                 PangoColor color;
-                PangoColor *color_ptr = NULL;
-                guint8 style_mask = 0;
+                gboolean has_color = FALSE;
                 gboolean has_style = FALSE;
-                
-                char *val_copy = g_strdup(val);
-                char *token = strtok(val_copy, " ");
-                while (token) {
-                    if (token[0] == '#' && parse_hex_color_to_pango(token, &color)) {
-                        color_ptr = &color;
-                    } else if (g_ascii_strcasecmp(token, "bold") == 0) {
+                guint8 style_mask = 0;
+
+                char **tokens = g_strsplit_set(val, " \t", -1);
+                for (int t = 0; tokens[t]; t++) {
+                    if (tokens[t][0] == '#') {
+                        if (parse_hex_color_to_pango(tokens[t], &theme->editor_bg, &color)) has_color = TRUE;
+                    } else if (g_ascii_strcasecmp(tokens[t], "bold") == 0) {
                         style_mask |= VITE_FONT_STYLE_BOLD;
                         has_style = TRUE;
-                    } else if (g_ascii_strcasecmp(token, "italic") == 0) {
+                    } else if (g_ascii_strcasecmp(tokens[t], "italic") == 0) {
                         style_mask |= VITE_FONT_STYLE_ITALIC;
                         has_style = TRUE;
-                    } else if (g_ascii_strcasecmp(token, "underline") == 0) {
+                    } else if (g_ascii_strcasecmp(tokens[t], "underline") == 0) {
                         style_mask |= VITE_FONT_STYLE_UNDERLINE;
                         has_style = TRUE;
+                    } else if (g_ascii_strcasecmp(tokens[t], "normal") == 0) {
+                        has_style = TRUE; /* reset an inherited style */
                     }
-                    token = strtok(NULL, " ");
                 }
-                g_free(val_copy);
+                g_strfreev(tokens);
 
-                if (color_ptr || has_style) {
-                    if (state == 2 || current_lang == LANG_NONE) { /* common syntax */
-                        apply_rule_to_slots(key, color_ptr, style_mask, has_style, theme, slot_scores, slot_scores_lang);
-                    } else if (state == 3 && current_lang != LANG_NONE) {
-                        /* Create a scoped rule equivalent like 'keyword.python' */
-                        char *scoped_key = g_strdup_printf("%s.%s", key, current_lang_str);
-                        apply_rule_to_slots(scoped_key, color_ptr, style_mask, has_style, theme, slot_scores, slot_scores_lang);
-                        g_free(scoped_key);
-                    }
+                if (has_color || has_style) {
+                    apply_rule_to_scopes(key, lang, has_color ? &color : NULL, style_mask, has_style, rules);
                 }
             }
+            g_free(copy);
         }
-        g_strfreev(kv);
-        g_free(trimmed);
     }
-    
     g_strfreev(lines);
-    
+
     if (!theme->name) {
         char *basename = g_path_get_basename(path);
         char *dotpos = strrchr(basename, '.');
         if (dotpos) *dotpos = '\0';
-        theme->name = g_strdup(basename);
-        g_free(basename);
+        theme->name = basename;
     }
-    
-    theme->gutter_bg = theme->editor_bg; // map gutter bg
-    apply_theme_inheritance_and_fallback(theme, slot_scores);
+
+    if (!has_gutter_bg) theme->gutter_bg = theme->editor_bg;
+    if (!has_gutter_active_fg) theme->gutter_active_fg = theme->editor_fg;
+    resolve_syntax_colors(theme, rules);
+    g_free(rules);
+    fix_unreadable_foreground(theme);
+    if (theme->accent_bg.alpha < 0.0) theme->accent_bg = pick_accent(theme, NULL, 0);
     theme->is_dark = detect_is_dark(&theme->editor_bg);
-    
+
     return theme;
 }
 
 /* --- Theme Directory Discovery --- */
 
-static void
-scan_theme_directory(const char *dir_path)
+static ViteTheme *
+find_theme(const char *name)
 {
-    if (!dir_path || !g_file_test(dir_path, G_FILE_TEST_IS_DIR)) return;
+    for (guint i = 0; i < all_themes->len; i++) {
+        ViteTheme *t = g_ptr_array_index(all_themes, i);
+        if (g_strcmp0(t->name, name) == 0) return t;
+    }
+    return NULL;
+}
+
+static int
+compare_filenames(gconstpointer a, gconstpointer b)
+{
+    return strcmp(*(const char * const *)a, *(const char * const *)b);
+}
+
+/* Themes whose name is taken already are skipped.
+ * scanned holds the real paths of all directories read so far: the same one can be
+ * found in several ways, and symlinks could form a loop. */
+static void
+scan_theme_directory(const char *dir_path, GHashTable *scanned)
+{
+    char *real_path = realpath(dir_path, NULL);
+    if (!real_path) return;
+    gboolean is_new = g_hash_table_add(scanned, g_strdup(real_path));
+    free(real_path);
+    if (!is_new) return;
 
     GDir *dir = g_dir_open(dir_path, 0, NULL);
     if (!dir) return;
 
-    const char *filename;
-    while ((filename = g_dir_read_name(dir)) != NULL) {
-        if (g_strcmp0(filename, ".") == 0 || g_strcmp0(filename, "..") == 0) continue;
+    /* Sorted, so that the same theme wins every time if names are not unique */
+    GPtrArray *filenames = g_ptr_array_new_with_free_func(g_free);
+    const char *entry;
+    while ((entry = g_dir_read_name(dir)) != NULL) {
+        g_ptr_array_add(filenames, g_strdup(entry));
+    }
+    g_dir_close(dir);
+    g_ptr_array_sort(filenames, compare_filenames);
 
+    for (guint i = 0; i < filenames->len; i++) {
+        const char *filename = g_ptr_array_index(filenames, i);
         char *full_path = g_build_filename(dir_path, filename, NULL);
-        
+        ViteTheme *theme = NULL;
+
         if (g_file_test(full_path, G_FILE_TEST_IS_DIR)) {
-            scan_theme_directory(full_path);
+            scan_theme_directory(full_path, scanned);
         } else if (g_str_has_suffix(filename, ".json")) {
-            ViteTheme *theme = load_theme_from_json(full_path);
-            if (theme) {
-                gboolean duplicate = FALSE;
-                for (guint i = 0; i < all_themes->len; i++) {
-                    ViteTheme *existing = g_ptr_array_index(all_themes, i);
-                    if (g_strcmp0(existing->name, theme->name) == 0) {
-                        duplicate = TRUE;
-                        break;
-                    }
-                }
-                if (duplicate) {
-                    theme_free(theme);
-                } else {
-                    g_ptr_array_add(all_themes, theme);
-                }
-            }
+            theme = load_theme_from_json(full_path);
         } else if (g_str_has_suffix(filename, ".yaml") || g_str_has_suffix(filename, ".yml")) {
-            ViteTheme *theme = load_theme_from_yaml(full_path);
-            if (theme) {
-                gboolean duplicate = FALSE;
-                for (guint i = 0; i < all_themes->len; i++) {
-                    ViteTheme *existing = g_ptr_array_index(all_themes, i);
-                    if (g_strcmp0(existing->name, theme->name) == 0) {
-                        duplicate = TRUE;
-                        break;
-                    }
-                }
-                if (duplicate) {
-                    theme_free(theme);
-                } else {
-                    g_ptr_array_add(all_themes, theme);
-                }
-            }
+            theme = load_theme_from_yaml(full_path);
+        }
+
+        if (theme) {
+            if (find_theme(theme->name)) theme_free(theme);
+            else g_ptr_array_add(all_themes, theme);
         }
         g_free(full_path);
     }
-    g_dir_close(dir);
+    g_ptr_array_unref(filenames);
 }
 
 /* Helper: shift a color channel towards dark or light for chrome surfaces */
@@ -1114,9 +1388,26 @@ shift_color(double val, double amount, gboolean darken)
 static void
 rgba_to_css(const GdkRGBA *c, char *buf, size_t size)
 {
-    snprintf(buf, size, "rgba(%d,%d,%d,%.2f)",
-             (int)(c->red * 255), (int)(c->green * 255),
-             (int)(c->blue * 255), c->alpha);
+    /* Always with a decimal point: with "0,50" from the locale the CSS is invalid */
+    char alpha[G_ASCII_DTOSTR_BUF_SIZE];
+    g_ascii_formatd(alpha, sizeof(alpha), "%.3f", CLAMP(c->alpha, 0.0, 1.0));
+    g_snprintf(buf, size, "rgba(%d,%d,%d,%s)",
+               (int)lround(c->red * 255), (int)lround(c->green * 255),
+               (int)lround(c->blue * 255), alpha);
+}
+
+/* bg may be NULL to keep the default color */
+static void
+append_scrollbar_css(GString *css, const char *bg, const char *hover, const char *active)
+{
+    if (bg) g_string_append_printf(css, "scrollbar slider { background-color: %s; }\n", bg);
+    g_string_append_printf(css,
+        "scrollbar slider:hover, scrollbar trough:hover > slider, scrollbar:hover slider {\n"
+        "  background-color: %s;\n"
+        "}\n"
+        "scrollbar slider:active, scrollbar trough > slider:active, scrollbar:active slider {\n"
+        "  background-color: %s;\n"
+        "}\n", hover, active);
 }
 
 static char *
@@ -1178,8 +1469,15 @@ generate_css(const ViteTheme *theme)
     /* Accent Color: Use theme's selection color or explicit accent if provided */
     GdkRGBA accent_bg = theme->accent_bg.alpha >= 0.0 ? theme->accent_bg : theme->selection;
     accent_bg.alpha = 1.0;
-    char c_accent[64];
+    /* Selections are often close to the background: what is drawn in or on the accent
+     * color (links, icons, text of suggested buttons) has to stay readable */
+    const GdkRGBA white = {1, 1, 1, 1}, black = {0, 0, 0, 1};
+    GdkRGBA accent_fg = contrast_ratio(&accent_bg, &white) >= 3.0 ? white : black;
+    GdkRGBA accent_text = ensure_readable(accent_bg, &chrome_bg, &fg);
+    char c_accent[64], c_accent_fg[64], c_accent_text[64];
     rgba_to_css(&accent_bg, c_accent, sizeof(c_accent));
+    rgba_to_css(&accent_fg, c_accent_fg, sizeof(c_accent_fg));
+    rgba_to_css(&accent_text, c_accent_text, sizeof(c_accent_text));
 
     /* Dialog colors */
     char c_dialog_bg[64], c_dialog_fg[64];
@@ -1189,7 +1487,7 @@ generate_css(const ViteTheme *theme)
     rgba_to_css(&dialog_fg_rgba, c_dialog_fg, sizeof(c_dialog_fg));
 
     char c_dialog_tbg[64], c_dialog_tfg[64];
-    GdkRGBA dialog_tbg_rgba = theme->dialog_titlebar_bg.alpha >= 0.0 ? theme->dialog_titlebar_bg : chrome_bg;
+    GdkRGBA dialog_tbg_rgba = theme->dialog_titlebar_bg.alpha >= 0.0 ? theme->dialog_titlebar_bg : dialog_bg_rgba;
     GdkRGBA dialog_tfg_rgba = theme->dialog_titlebar_fg.alpha >= 0.0 ? theme->dialog_titlebar_fg : (theme->titlebar_fg.alpha >= 0.0 ? theme->titlebar_fg : fg);
     rgba_to_css(&dialog_tbg_rgba, c_dialog_tbg, sizeof(c_dialog_tbg));
     rgba_to_css(&dialog_tfg_rgba, c_dialog_tfg, sizeof(c_dialog_tfg));
@@ -1264,8 +1562,19 @@ generate_css(const ViteTheme *theme)
 
     /* Card colors */
     char c_card_bg[64], c_card_fg[64];
-    GdkRGBA card_bg_rgba = theme->card_bg.alpha >= 0.0 ? theme->card_bg : chrome_bg;
+    GdkRGBA card_bg_rgba = theme->card_bg;
+    if (card_bg_rgba.alpha < 0.0) {
+        /* Cards are raised above the dialog, like in Adwaita */
+        float lift = theme->is_dark ? 0.08f : 0.8f;
+        card_bg_rgba = dialog_bg_rgba;
+        card_bg_rgba.red   += (1.f - card_bg_rgba.red)   * lift;
+        card_bg_rgba.green += (1.f - card_bg_rgba.green) * lift;
+        card_bg_rgba.blue  += (1.f - card_bg_rgba.blue)  * lift;
+    }
     GdkRGBA card_fg_rgba = theme->card_fg.alpha >= 0.0 ? theme->card_fg : (theme->window_fg.alpha >= 0.0 ? theme->window_fg : fg);
+    if (theme->card_fg.alpha < 0.0) {
+        card_fg_rgba = ensure_readable(card_fg_rgba, &card_bg_rgba, theme->is_dark ? &white : &black);
+    }
     rgba_to_css(&card_bg_rgba, c_card_bg, sizeof(c_card_bg));
     rgba_to_css(&card_fg_rgba, c_card_fg, sizeof(c_card_fg));
 
@@ -1287,7 +1596,7 @@ generate_css(const ViteTheme *theme)
             "  caret-color: %s;\n"
             "}\n", c_selection, c_fg, c_cursor);
 
-
+        append_scrollbar_css(css, NULL, "rgb(73, 152, 248)", "rgb(53, 132, 228)");
 
         return g_string_free(css, FALSE);
     }
@@ -1299,6 +1608,7 @@ generate_css(const ViteTheme *theme)
         "@define-color window_bg_color %s;\n"
         "@define-color window_fg_color %s;\n"
         "@define-color view_bg_color %s;\n"
+        "@define-color view_fg_color %s;\n"
         "@define-color dialog_bg_color %s;\n"
         "@define-color dialog_fg_color %s;\n"
         "@define-color popover_bg_color %s;\n"
@@ -1306,11 +1616,12 @@ generate_css(const ViteTheme *theme)
         "@define-color card_bg_color %s;\n"
         "@define-color card_fg_color %s;\n"
         "@define-color accent_color %s;\n"
-        "@define-color accent_bg_color %s;\n",
-        c_chrome, c_wfg, c_chrome, c_wfg, c_bg,
+        "@define-color accent_bg_color %s;\n"
+        "@define-color accent_fg_color %s;\n",
+        c_chrome, c_wfg, c_chrome, c_wfg, c_bg, c_fg,
         c_dialog_bg, c_dialog_fg, c_surface, c_pfg,
         c_card_bg, c_card_fg,
-        c_accent, c_accent);
+        c_accent_text, c_accent, c_accent_fg);
 
     /* --- Window / Root --- */
     g_string_append_printf(css,
@@ -1363,28 +1674,6 @@ generate_css(const ViteTheme *theme)
         "  background-color: %s; color: %s;"
         "}\n", c_chrome, c_fg, c_bd_chrome, c_bd_fg);
 
-    /* --- AdwToolbarView top/bottom bars --- */
-    g_string_append_printf(css,
-        ".toolbar-view .top-bar, .toolbar-view .bottom-bar {"
-        "  background-color: %s; color: %s;"
-        "  border: none;"
-        "  box-shadow: none;"
-        "}\n"
-        ".toolbar-view .top-bar:backdrop, .toolbar-view .bottom-bar:backdrop {"
-        "  background-color: %s; color: %s;"
-        "}\n", c_chrome, c_fg, c_bd_chrome, c_bd_fg);
-
-    /* --- Status bar --- */
-    g_string_append_printf(css,
-        ".status-bar {"
-        "  background-color: %s; color: %s;"
-        "  border-top: none;"
-        "}\n"
-        ".status-bar:backdrop {"
-        "  background-color: %s; color: %s;"
-        "  border-top: none;"
-        "}\n", c_chrome, c_fg, c_bd_chrome, c_bd_fg);
-
     /* --- Find / Replace bar --- */
     g_string_append_printf(css,
         ".find-bar {"
@@ -1405,12 +1694,6 @@ generate_css(const ViteTheme *theme)
         ".navigation-sidebar row:hover {"
         "  background-color: alpha(%s, 0.08);"
         "}\n", c_fg);
-
-    /* --- Tab bar area --- */
-    g_string_append_printf(css,
-        ".tab-bar { background-color: %s; color: %s; }\n"
-        ".tab-bar:backdrop { background-color: %s; color: %s; }\n",
-        c_chrome, c_fg, c_bd_chrome, c_bd_fg);
 
     /* --- Buttons: flat buttons in header, etc. --- */
     g_string_append_printf(css,
@@ -1449,17 +1732,7 @@ generate_css(const ViteTheme *theme)
     rgba_to_css(&theme->scrollbar_hover, c_sb_hover, sizeof(c_sb_hover));
     rgba_to_css(&theme->scrollbar_active, c_sb_active, sizeof(c_sb_active));
 
-    g_string_append_printf(css,
-        "scrollbar slider {\n"
-        "  background-color: %s;\n"
-        "}\n"
-        "scrollbar slider:hover {\n"
-        "  background-color: %s;\n"
-        "}\n"
-        "scrollbar slider:active {\n"
-        "  background-color: %s;\n"
-        "}\n",
-        c_sb_bg, c_sb_hover, c_sb_active);
+    append_scrollbar_css(css, c_sb_bg, c_sb_hover, c_sb_active);
 
     return g_string_free(css, FALSE);
 }
@@ -1486,6 +1759,19 @@ invalidate_editors_recursive(GtkWidget *widget)
 }
 
 static void
+invalidate_all_editors(void)
+{
+    GListModel *toplevels = gtk_window_get_toplevels();
+    guint n_windows = g_list_model_get_n_items(toplevels);
+    for (guint i = 0; i < n_windows; i++) {
+        GtkWidget *win = g_list_model_get_item(toplevels, i);
+        invalidate_editors_recursive(win);
+        gtk_widget_queue_draw(win);
+        g_object_unref(win);
+    }
+}
+
+static void
 on_system_theme_changed(AdwStyleManager *style_mgr G_GNUC_UNUSED, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data G_GNUC_UNUSED)
 {
     /* Only auto-switch if we are specifically using the Auto theme */
@@ -1493,18 +1779,6 @@ on_system_theme_changed(AdwStyleManager *style_mgr G_GNUC_UNUSED, GParamSpec *ps
         /* Re-apply the Auto theme. theme_manager_apply_theme will check system
          * state and copy the correct Light/Dark values into the target Auto theme struct */
         theme_manager_apply_theme("Default");
-
-        /* Invalidate all open editors so they redraw with the updated target colors */
-        GListModel *toplevels = gtk_window_get_toplevels();
-        guint n_windows = g_list_model_get_n_items(toplevels);
-        for (guint i = 0; i < n_windows; i++) {
-            GObject *win = g_list_model_get_item(toplevels, i);
-            if (GTK_IS_WIDGET(win)) {
-                invalidate_editors_recursive(GTK_WIDGET(win));
-                gtk_widget_queue_draw(GTK_WIDGET(win));
-            }
-            g_object_unref(win);
-        }
     }
 }
 
@@ -1517,24 +1791,26 @@ on_system_theme_changed(AdwStyleManager *style_mgr G_GNUC_UNUSED, GParamSpec *ps
  * 4. Alphabetical (case-insensitive)
  */
 static int
+theme_sort_rank(const char *name)
+{
+    if (g_strcmp0(name, "Default") == 0) return 0;
+    if (g_strcmp0(name, "Default Dark") == 0) return 1;
+    if (g_strcmp0(name, "Default Light") == 0) return 2;
+    return 3;
+}
+
+static int
 theme_compare(const void *a, const void *b)
 {
-    const ViteTheme *theme_a = *(const ViteTheme **)a;
-    const ViteTheme *theme_b = *(const ViteTheme **)b;
+    const ViteTheme *theme_a = *(ViteTheme * const *)a;
+    const ViteTheme *theme_b = *(ViteTheme * const *)b;
 
-    /* Define priority scores for special themes (lower is higher priority) */
-    int score_a = 999;
-    int score_b = 999;
+    int rank_a = theme_sort_rank(theme_a->name);
+    int rank_b = theme_sort_rank(theme_b->name);
+    if (rank_a != rank_b) return rank_a - rank_b;
 
-    if (g_strcmp0(theme_a->name, "Default") == 0) score_a = 1;
-    if (g_strcmp0(theme_b->name, "Default") == 0) score_b = 1;
-
-    if (score_a != score_b) {
-        return score_a - score_b;
-    }
-
-    /* Fallback to alphabetical sorting */
-    return g_ascii_strcasecmp(theme_a->name, theme_b->name);
+    int result = g_ascii_strcasecmp(theme_a->name, theme_b->name);
+    return result ? result : strcmp(theme_a->name, theme_b->name);
 }
 
 void
@@ -1549,59 +1825,54 @@ theme_manager_init(void)
     fallback_auto->file_path = NULL;
     /* Start with dark as dummy, will be overridden upon apply */
     set_default_dark_theme(fallback_auto);
-    apply_theme_inheritance_and_fallback(fallback_auto, NULL);
+    resolve_syntax_colors(fallback_auto, NULL);
     g_ptr_array_add(all_themes, fallback_auto);
 
     ViteTheme *fallback_dark = g_new0(ViteTheme, 1);
     fallback_dark->name = g_strdup("Default Dark");
     fallback_dark->file_path = NULL;
     set_default_dark_theme(fallback_dark);
-    apply_theme_inheritance_and_fallback(fallback_dark, NULL);
+    resolve_syntax_colors(fallback_dark, NULL);
     g_ptr_array_add(all_themes, fallback_dark);
     
     ViteTheme *fallback_light = g_new0(ViteTheme, 1);
     fallback_light->name = g_strdup("Default Light");
     fallback_light->file_path = NULL;
     set_default_light_theme(fallback_light);
-    apply_theme_inheritance_and_fallback(fallback_light, NULL);
+    resolve_syntax_colors(fallback_light, NULL);
     g_ptr_array_add(all_themes, fallback_light);
 
-    /* Scan multiple directories for themes */
-    /* 1. Find themes relative to executable */
+    /* Scan multiple directories for themes. The first theme with a name wins,
+     * so users can replace a theme by one of their own. */
+    GHashTable *scanned = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+
+    /* 1. User themes: ~/.local/share/vite/themes/ */
+    char *user_themes = g_build_filename(g_get_user_data_dir(), "vite", "themes", NULL);
+    scan_theme_directory(user_themes, scanned);
+    g_free(user_themes);
+
+    /* 2. Current directory (for development) */
+    scan_theme_directory("vscode-themes", scanned);
+
+    /* 3. Relative to the executable */
     char *exe_path = g_file_read_link("/proc/self/exe", NULL);
     if (exe_path) {
         char *bin_dir = g_path_get_dirname(exe_path);
 
-        /* Installed location: $prefix/share/vite/themes/ */
-        char *installed = g_build_filename(bin_dir, "..", "share", "vite", "themes", NULL);
-        scan_theme_directory(installed);
-        g_free(installed);
-
         /* Development: ../vscode-themes/ relative to binary */
         char *dev_themes = g_build_filename(bin_dir, "..", "vscode-themes", NULL);
-        scan_theme_directory(dev_themes);
+        scan_theme_directory(dev_themes, scanned);
         g_free(dev_themes);
+
+        /* Installed location: $prefix/share/vite/themes/ */
+        char *installed = g_build_filename(bin_dir, "..", "share", "vite", "themes", NULL);
+        scan_theme_directory(installed, scanned);
+        g_free(installed);
 
         g_free(bin_dir);
         g_free(exe_path);
     }
-
-    /* 2. Current directory (for development) */
-    {
-        char *cwd = g_get_current_dir();
-        char *cwd_themes = g_build_filename(cwd, "vscode-themes", NULL);
-        /* Always scan CWD for development/overrides */
-        scan_theme_directory(cwd_themes);
-        g_free(cwd_themes);
-        g_free(cwd);
-    }
-
-    /* 3. User themes: ~/.local/share/vite/themes/ */
-    {
-        char *user_themes = g_build_filename(g_get_user_data_dir(), "vite", "themes", NULL);
-        scan_theme_directory(user_themes);
-        g_free(user_themes);
-    }
+    g_hash_table_unref(scanned);
 
     /* Print a warning ONLY if no external themes were loaded (we check for 3 built-ins) */
     if (all_themes->len <= 3) {
@@ -1631,6 +1902,10 @@ theme_manager_init(void)
 void
 theme_manager_cleanup(void)
 {
+    if (!all_themes) return; /* never initialized: another instance did the work */
+
+    g_signal_handlers_disconnect_by_func(adw_style_manager_get_default(), on_system_theme_changed, NULL);
+
     if (current_css_provider) {
         gtk_style_context_remove_provider_for_display(
             gdk_display_get_default(),
@@ -1650,6 +1925,7 @@ theme_manager_cleanup(void)
     }
 
     current_theme = NULL;
+    override_theme = NULL;
 }
 
 int
@@ -1671,14 +1947,7 @@ theme_manager_apply_theme(const char *theme_name)
 {
     if (!all_themes || !theme_name) return;
 
-    ViteTheme *target = NULL;
-    for (guint i = 0; i < all_themes->len; i++) {
-        ViteTheme *t = g_ptr_array_index(all_themes, i);
-        if (g_strcmp0(t->name, theme_name) == 0) {
-            target = t;
-            break;
-        }
-    }
+    ViteTheme *target = find_theme(theme_name);
 
     if (!target) {
         g_warning("Theme '%s' not found, falling back to 'Default'", theme_name);
@@ -1702,31 +1971,26 @@ theme_manager_apply_theme(const char *theme_name)
         } else {
             set_default_light_theme(target);
         }
-        apply_theme_inheritance_and_fallback(target, NULL);
+        resolve_syntax_colors(target, NULL);
     }
 
     theme_revision++;
     current_theme = target;
 
-    /* Remove old CSS provider */
-    if (current_css_provider) {
-        gtk_style_context_remove_provider_for_display(
+    /* One provider for all themes, so that its place in the cascade never changes.
+     * It has to be below the CSS of the application, which is built on the named colors
+     * set here and refines generic rules like "entry" for its own widgets. */
+    if (!current_css_provider) {
+        current_css_provider = gtk_css_provider_new();
+        gtk_style_context_add_provider_for_display(
             gdk_display_get_default(),
-            GTK_STYLE_PROVIDER(current_css_provider));
-        g_object_unref(current_css_provider);
-        current_css_provider = NULL;
+            GTK_STYLE_PROVIDER(current_css_provider),
+            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION - 1);
     }
 
     /* Custom themes and default themes: generate and apply CSS for widget theming */
     char *css = generate_css(target);
-    if (css && strlen(css) > 0) {
-        current_css_provider = gtk_css_provider_new();
-        gtk_css_provider_load_from_string(current_css_provider, css);
-        gtk_style_context_add_provider_for_display(
-            gdk_display_get_default(),
-            GTK_STYLE_PROVIDER(current_css_provider),
-            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    }
+    gtk_css_provider_load_from_string(current_css_provider, css);
     g_free(css);
 
     /* Set Adw color scheme based on theme darkness */
@@ -1738,13 +2002,20 @@ theme_manager_apply_theme(const char *theme_name)
         adw_style_manager_set_color_scheme(style_mgr, ADW_COLOR_SCHEME_FORCE_LIGHT);
     }
 
+    invalidate_all_editors();
     notify_theme_changed_listeners();
 }
 
 const ViteTheme *
 theme_manager_get_current(void)
 {
-    return current_theme;
+    return override_theme ? override_theme : current_theme;
+}
+
+void
+theme_manager_set_print_colors(gboolean enabled)
+{
+    override_theme = (enabled && all_themes) ? find_theme("Default Light") : NULL;
 }
 
 guint64

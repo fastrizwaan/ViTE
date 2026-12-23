@@ -1,5 +1,6 @@
 #include "editor-print.h"
 #include "editor-internal.h"
+#include "theme-manager.h"
 #include <glib/gi18n.h>
 #include <math.h>
 
@@ -30,19 +31,11 @@ typedef struct {
     GArray *pages; /* PageStart */
     size_t next_line; /* pagination state */
     int rows_used;
-
-    gboolean theme_changed; /* dark colors were switched to light ones */
 } PrintData;
 
 static void
 print_data_free(PrintData *data)
 {
-    if (data->theme_changed) {
-        syntax_set_theme_mode(TRUE);
-        if (data->editor->syntax_ctx) syntax_context_invalidate_cache(data->editor->syntax_ctx);
-        gtk_widget_queue_draw(GTK_WIDGET(data->editor));
-    }
-
     g_array_unref(data->pages);
     pango_font_description_free(data->font_desc);
     g_object_unref(data->editor);
@@ -103,13 +96,6 @@ begin_print(GtkPrintOperation *operation G_GNUC_UNUSED, GtkPrintContext *context
 {
     PrintData *data = user_data;
     EditorWidget *self = data->editor;
-
-    /* Print with light colors */
-    if (syntax_get_theme_mode()) {
-        data->theme_changed = TRUE;
-        syntax_set_theme_mode(FALSE);
-        if (self->syntax_ctx) syntax_context_invalidate_cache(self->syntax_ctx);
-    }
 
     data->total_lines = document_get_line_count(self->doc);
     data->content_w = gtk_print_context_get_width(context);
@@ -218,6 +204,15 @@ draw_page(GtkPrintOperation *operation G_GNUC_UNUSED, GtkPrintContext *context, 
     pango_layout_set_font_description(number_layout, data->font_desc);
     layout = create_text_layout(data, context);
 
+    /* Paper is white: the colors of dark themes would be hardly readable. They are only
+       replaced while this page is drawn, the window may be redrawn before the next one. */
+    const ViteTheme *theme = theme_manager_get_current();
+    gboolean replace_colors = theme && theme->is_dark;
+    if (replace_colors) {
+        theme_manager_set_print_colors(TRUE);
+        if (self->syntax_ctx) syntax_context_invalidate_cache(self->syntax_ctx);
+    }
+
     int rows_drawn = 0;
     for (size_t i = start.line; i < data->total_lines && rows_drawn < data->rows_per_page; i++) {
         int skip = (i == start.line) ? start.row : 0;
@@ -260,6 +255,11 @@ draw_page(GtkPrintOperation *operation G_GNUC_UNUSED, GtkPrintContext *context, 
             rows_drawn++;
         } while (pango_layout_iter_next_line(iter));
         pango_layout_iter_free(iter);
+    }
+
+    if (replace_colors) {
+        theme_manager_set_print_colors(FALSE);
+        if (self->syntax_ctx) syntax_context_invalidate_cache(self->syntax_ctx);
     }
 
     g_object_unref(layout);

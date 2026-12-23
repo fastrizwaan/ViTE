@@ -59,6 +59,7 @@ struct _EditorWidget {
     GdkRGBA color_background;
     GdkRGBA color_line_highlight;
     GdkRGBA color_line_number;
+    GdkRGBA color_line_number_active; /* of the current line */
     GdkRGBA color_gutter_bg;
     GdkRGBA color_selection;
     GdkRGBA color_find_match;

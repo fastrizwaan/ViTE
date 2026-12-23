@@ -141,6 +141,11 @@ void theme_manager_apply_theme(const char *theme_name);
 /* Get current active theme (never NULL after init) */
 const ViteTheme *theme_manager_get_current(void);
 
+/* Make theme_manager_get_current() return a light palette for drawing on paper.
+ * Only for the duration of a draw call: the syntax caches have to be invalidated
+ * before and after, or the colors end up on the screen. */
+void theme_manager_set_print_colors(gboolean enabled);
+
 /* Monotonic revision incremented each time a theme is applied */
 guint64 theme_manager_get_revision(void);
 

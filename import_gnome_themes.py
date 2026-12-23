@@ -84,9 +84,7 @@ def convert_theme(xml_path, out_dir):
         bg = resolve_color(s.get('background'))
         bold = s.get('bold') == 'true'
         italic = s.get('italic') == 'true'
-        underline = s.get('italic') == 'true' # fallback approximation if requested
-        if s.get('underline') == 'true' or s.get('underline') == 'single':
-            underline = True
+        underline = s.get('underline') in ('true', 'single')
         
         # 1. Map to Global VSCode Editor Elements
         if name == 'text':
@@ -123,7 +121,8 @@ def convert_theme(xml_path, out_dir):
         scope_targets = []
         
         # General definition mappings
-        if 'comment' in base_name: scope_targets = ['comment']
+        if base_name == 'doc-comment-element': continue # a part of comments, not all of them
+        elif 'comment' in base_name: scope_targets = ['comment']
         elif 'string' in base_name or 'template-literal' in base_name or 'attribute-value' in base_name or 'included-file' in base_name: scope_targets = ['string']
         elif 'built-in-function' in base_name or 'built-in-method' in base_name: scope_targets = ['support.function']
         elif 'built-in-constructor' in base_name: scope_targets = ['support.type']

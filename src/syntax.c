@@ -12,20 +12,6 @@ syntax_cache_entry_free(gpointer data)
     g_free(entry);
 }
 
-/* Stub: kept for API compatibility, but theme state now lives in theme-manager */
-void
-syntax_set_theme_mode(gboolean is_dark)
-{
-    (void)is_dark; /* Theme mode is now managed by theme_manager */
-}
-
-gboolean
-syntax_get_theme_mode(void)
-{
-    const ViteTheme *theme = theme_manager_get_current();
-    return theme ? theme->is_dark : TRUE;
-}
-
 /* New, clean color attribute function: looks up color from current theme with language override check */
 void
 add_color_attr(SyntaxContext *ctx, PangoAttrList *attrs, int start, int end, ViteColorSlot slot)
@@ -37,41 +23,19 @@ add_color_attr(SyntaxContext *ctx, PangoAttrList *attrs, int start, int end, Vit
     const ViteTheme *theme = theme_manager_get_current();
     if (!theme) return;
 
-    const PangoColor *c = NULL;
-    guint8 style_mask = 0;
+    const PangoColor *c = &theme->syntax[slot];
+    guint8 style_mask = theme->syntax_style[slot];
 
-    if (ctx) {
-        SyntaxLanguage lang = syntax_context_get_language(ctx);
-        if (lang > 0 && lang < VITE_LANG_COUNT) {
-            if (theme->has_lang_syntax[lang][slot]) {
-                c = &theme->syntax_lang[lang][slot];
-            }
-            if (theme->has_lang_style_set[lang][slot]) {
-                style_mask = theme->syntax_lang_style[lang][slot];
-            }
-        }
-    }
-    
-    if (!c) {
-        c = &theme->syntax[slot];
-    }
-    
-    /* Fallback to non-lang style if lang-specific one wasn't explicitly set */
-    if (ctx) {
-        SyntaxLanguage lang = syntax_context_get_language(ctx);
-        if (lang > 0 && lang < VITE_LANG_COUNT && !theme->has_lang_style_set[lang][slot]) {
-            style_mask = theme->syntax_style[slot];
-        }
-    } else {
-        style_mask = theme->syntax_style[slot];
+    SyntaxLanguage lang = ctx ? syntax_context_get_language(ctx) : LANG_NONE;
+    if (lang > LANG_NONE && lang < VITE_LANG_COUNT) {
+        if (theme->has_lang_syntax[lang][slot]) c = &theme->syntax_lang[lang][slot];
+        if (theme->has_lang_style_set[lang][slot]) style_mask = theme->syntax_lang_style[lang][slot];
     }
 
-    if (c) {
-        PangoAttribute *attr = pango_attr_foreground_new(c->red, c->green, c->blue);
-        attr->start_index = start;
-        attr->end_index = end;
-        pango_attr_list_insert(attrs, attr);
-    }
+    PangoAttribute *fg_attr = pango_attr_foreground_new(c->red, c->green, c->blue);
+    fg_attr->start_index = start;
+    fg_attr->end_index = end;
+    pango_attr_list_insert(attrs, fg_attr);
 
     if (style_mask & VITE_FONT_STYLE_BOLD) {
         PangoAttribute *attr = pango_attr_weight_new(PANGO_WEIGHT_BOLD);

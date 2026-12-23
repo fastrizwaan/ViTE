@@ -1,5 +1,6 @@
 #include "editor-minimap.h"
 #include "editor-internal.h"
+#include "theme-manager.h"
 #include <gtk/gtk.h>
 #include <math.h>
 
@@ -102,10 +103,8 @@ editor_minimap_draw(EditorWidget *self, GtkSnapshot *snapshot, double x, double 
 
     /* Draw Background */
     GdkRGBA bg_color = self->color_background;
-    gboolean is_dark = FALSE;
-    if (self->color_text.red > 0.5) { /* Dark theme detection */
-        is_dark = TRUE;
-    }
+    const ViteTheme *theme = theme_manager_get_current();
+    gboolean is_dark = theme ? theme->is_dark : self->color_text.red > 0.5;
     gtk_snapshot_append_color(snapshot, &bg_color, &GRAPHENE_RECT_INIT(x, y, w, h));
 
     /* Clip to minimap area */
