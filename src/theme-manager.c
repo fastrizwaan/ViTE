@@ -1428,7 +1428,11 @@ get_theme_directories(void)
     /* 2. Current directory (for development) */
     g_ptr_array_add(dirs, g_strdup("vscode-themes"));
 
-    /* 3. Relative to the executable */
+    /* 3. Where the package was unpacked, when that isn't its build prefix */
+    const char *prefix = g_getenv("VITE_PREFIX");
+    if (prefix && *prefix) g_ptr_array_add(dirs, g_build_filename(prefix, "share", "vite", "themes", NULL));
+
+    /* 4. Relative to the executable */
     char *exe_path = g_file_read_link("/proc/self/exe", NULL);
     if (exe_path) {
         char *bin_dir = g_path_get_dirname(exe_path);

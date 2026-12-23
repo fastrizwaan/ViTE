@@ -2145,7 +2145,7 @@ on_tab_clicked (ViteTab *tab, gpointer user_data)
         if (editor && EDITOR_IS_WIDGET(editor)) {
              size_t ln, col;
              editor_widget_get_cursor_position(EDITOR_WIDGET(editor), &ln, &col);
-             vite_status_bar_set_cursor_position(VITE_STATUS_BAR(win->status_bar), ln + 1, col + 1);
+             vite_status_bar_set_cursor_position(VITE_STATUS_BAR(win->status_bar), (int)ln, (int)col);
              
              vite_status_bar_set_insert_mode(VITE_STATUS_BAR(win->status_bar), editor_widget_get_insert_mode(EDITOR_WIDGET(editor)));
              
@@ -6841,7 +6841,11 @@ main(int argc, char **argv)
 
     setlocale(LC_ALL, "");
     setlocale(LC_NUMERIC, "C"); /* Prevent issues with float parsing in drivers/libs */
-    bindtextdomain(GETTEXT_PACKAGE, LOCALEDIR);
+    /* Set by the AppImage and by packages that unpack ViTE outside its build prefix */
+    const char *prefix = g_getenv("VITE_PREFIX");
+    char *locale_dir = prefix && *prefix ? g_build_filename(prefix, "share", "locale", NULL) : NULL;
+    bindtextdomain(GETTEXT_PACKAGE, locale_dir ? locale_dir : LOCALEDIR);
+    g_free(locale_dir);
     bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
     textdomain (GETTEXT_PACKAGE);
 
