@@ -1,0 +1,153 @@
+# Builds ViTE for x86_64 and aarch64: a Flatpak bundle, an AppImage and a
+# tarball of the app's /app tree (which FlatPark's package downloads).
+#
+# - Pushing a version tag (v0.2) builds it and publishes the GitHub release,
+#   with the release notes from the metainfo. Moving a tag replaces the files.
+# - Pushes to main and pull requests that touch the code or the packaging are
+#   only built; the files are kept with the workflow run for a week.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'screenshots/**', 'samples/**']
+  pull_request:
+    paths-ignore: ['**.md', 'screenshots/**', 'samples/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_ID: io.github.fastrizwaan.ViTE
+  MANIFEST: flatpak/io.github.fastrizwaan.ViTE.yaml
+  METAINFO: data/io.github.fastrizwaan.ViTE.metainfo.xml
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      # flatpak-builder needs to create namespaces.
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version and the metadata
+        run: |
+          VER=$(sed -n "s/^ *version *: *'\([^']*\)'.*/\1/p" meson.build | head -n1)
+          LATEST=$(grep -o '<release version="[^"]*"' "$METAINFO" | head -n1 | cut -d'"' -f2)
+          ABOUT=$(sed -n 's/.*adw_about_dialog_set_version([^"]*"\([^"]*\)".*/\1/p' src/main.c)
+          echo "meson.build $VER, metainfo $LATEST, About dialog $ABOUT"
+          [ "$VER" = "$LATEST" ] && [ "$VER" = "$ABOUT" ] || { echo "::error::The versions differ"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$VER" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME doesn't match version $VER"; exit 1
+          fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          appstreamcli validate --no-net "$METAINFO"
+
+      - name: Install the runtime, SDK and Mesa
+        run: |
+          flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          GNOME=$(sed -n "s/^runtime-version: *'\([^']*\)'.*/\1/p" "$MANIFEST")
+          flatpak install -y --noninteractive --or-update flathub "org.gnome.Platform//$GNOME" "org.gnome.Sdk//$GNOME"
+          MESA=$(flatpak info -m "org.gnome.Platform//$GNOME" |
+              awk '/^\[/ { on = ($0 == "[Extension org.freedesktop.Platform.Timezones]") }
+                   on && /^version *=/ { sub(/^version *= */, ""); print; exit }')
+          flatpak install -y --noninteractive --or-update flathub "org.freedesktop.Platform.GL.default//$MESA"
+
+      # The libraries ViTE bundles, so that only ViTE itself is built each time
+      - uses: actions/cache@v4
+        with:
+          path: .flatpak-builder
+          key: flatpak-builder-${{ matrix.arch }}-${{ hashFiles(env.MANIFEST) }}
+
+      - name: Build
+        run: |
+          flatpak-builder --disable-rofiles-fuse --force-clean --default-branch=stable \
+              --repo=repo build-dir "$MANIFEST"
+
+      - name: Flatpak bundle and tarball
+        run: |
+          mkdir -p out
+          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+              repo "out/ViTE-$VER-${{ matrix.arch }}.flatpak" "$APP_ID" stable
+          # File names FlatPark's package looks for: don't rename.
+          tar -C build-dir --transform 's,^files,vite,S' \
+              --exclude=files/manifest.json --exclude=files/.ref --exclude=files/lib/debug \
+              --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "out/vite-$VER-${{ matrix.arch }}.tar.gz" files
+
+      - name: AppImage
+        run: |
+          WORK=$PWD/appimage-work bash appimage/build-appimage.sh build-dir/files \
+              "out/ViTE-$VER-${{ matrix.arch }}.AppImage"
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vite-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish the release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Write the release notes
+        run: |
+          python3 - <<'EOF' > notes.md
+          import os, xml.etree.ElementTree as ET
+          release = ET.parse(os.environ["METAINFO"]).find("releases/release")
+          print("## What's new\n")
+          for part in release.find("description"):
+              if part.tag == "ul":
+                  print("\n".join("- " + " ".join(li.itertext()).strip() for li in part))
+              else:
+                  print(" ".join(part.itertext()).strip())
+              print()
+          print("## Downloads\n")
+          print("Most computers are x86_64; aarch64 is for ARM.\n")
+          print("- **AppImage**: allow the file to run (`chmod +x`), then open it. Nothing to install.")
+          print("- **Flatpak**: `flatpak install --user ./ViTE-*.flatpak`")
+          print("- **vite-….tar.gz**: ViTE's Flatpak files, for people who package it elsewhere.")
+          EOF
+          cat notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" out/* --clobber
+              gh release edit "$GITHUB_REF_NAME" --title "ViTE ${GITHUB_REF_NAME#v}" \
+                  --notes-file notes.md --latest
+          else
+              gh release create "$GITHUB_REF_NAME" out/* --verify-tag \
+                  --title "ViTE ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          fi

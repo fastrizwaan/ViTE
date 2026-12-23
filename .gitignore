@@ -5,10 +5,8 @@ vite
 .vscode/
 
 svite
-.github
 tests
 *.log
-.github
 CudaText
 gnome-text-editor*
 
