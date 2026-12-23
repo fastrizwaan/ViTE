@@ -1,89 +1,127 @@
 # ViTE
 
-**ViTE** (Virtual Text Editor) is a GTK4 / Libadwaita text editor built to open and edit very large files — logs, dumps, dictionaries — without loading them into memory.
+**ViTE** (Virtual Text Editor) is a text editor for the Linux desktop that stays quick and light, even with files far too big for most editors. Use it for everyday notes and code, or to open a 10 GB log file on an ordinary laptop.
 
 Version **0.2**
 
-## How it handles huge files
+## How fast is it?
 
-- **Memory-mapped files.** The file you open is mapped with `mmap`, not read into RAM.
-- **Disk-backed piece table.** Edits are stored as pieces in a splay tree that point at the original file or at an append-only buffer on disk, so inserting or deleting anywhere is cheap regardless of file size.
-- **Disk-backed undo and clipboard.** Undo/redo history and large copies are written to temporary files instead of being held in memory. If the disk fills up, undo history is dropped safely instead of being left inconsistent, and the document stays marked as modified.
-- **Encoding conversion on disk.** Files in UTF-16, UTF-32 and other encodings are converted to UTF-8 into a temporary file on load and converted back on save.
-- **Virtualized rendering.** Only the visible part of the document is laid out; very long lines (over 1 MB) are drawn in chunks.
+Tested on a modest laptop (Intel Core i5-1035G4, 8 GB of memory) with log files of different sizes:
 
-Temporary files are kept in the user cache directory, not `/tmp` (which is often RAM-backed tmpfs): `~/.cache/vite/` for a local install, `~/.var/app/io.github.fastrizwaan.ViTE/cache/vite/` for the Flatpak. They are unlinked as soon as they are created, so they disappear when ViTE exits, and leftovers are cleaned at startup.
+| File | Ready to edit* | Memory ViTE itself uses | Find a word in the whole file |
+|---|---|---|---|
+| No file | 0.2 seconds | 18 MB | – |
+| 1 MB (9 thousand lines) | 0.3 seconds | 19 MB | instant |
+| 100 MB (934 thousand lines) | 0.5 seconds | 19 MB | usually 0.2 seconds |
+| 1 GB (9 million lines) | about 2 seconds | 20 MB | about 3 seconds |
+| 10 GB (93 million lines) | under 30 seconds | 35 MB | about 45 seconds |
+
+\* From starting ViTE until the text is on screen.
+
+- **Scrolling is smooth** (60 frames per second) at every size, 10 GB included.
+- **Typing feels immediate.** In the middle of a 10 GB file, letters normally show up on the next screen refresh.
+- **Jumping anywhere** in the file, even to the far end, is just as quick.
+- **Saving, and Replace All in big files, depend on your disk,** because the whole file is written out again. Saving 1 GB took about 13 seconds here.
+
+**About memory:** a system monitor may show a much higher number for a big file. The rest is mostly the system keeping recently read parts of the file handy, and it takes that memory back when other programs need it. With no file open, that total was about 90 MB, including libraries shared with other apps.
+
+These are results from one computer. Yours will differ, mostly depending on how fast your disk is.
+
+## Why it stays light
+
+Most editors load the whole file into memory. ViTE leaves it on disk and only prepares the part you are looking at. Your changes, undo history and large copies are kept on disk too.
+
+This means big edits need some free disk space. The temporary files disappear when you close ViTE.
 
 ## Features
 
-**Editing**
-- Multiple cursors (Alt+Shift+Up/Down), move lines (Alt+Up/Down)
-- Auto-indent, insert/overwrite mode, change case (lower, upper, title, invert)
-- Matching-bracket highlight
-- Undo/redo (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y), grouped per operation
+**Writing and editing**
+- Type in several places at once: Alt+Click, or Alt+Shift+Up/Down
+- Move lines with Alt+Up/Down
+- Drag selected text to move it, or hold Ctrl to copy it
+- Undo and redo
+- Automatic indentation, using tabs or spaces
+- Change text to lower case, UPPER CASE, Title Case or inverted case
+- Matching brackets are highlighted
 
-**Viewing**
-- Tabs; tabs can be moved to a new window
-- Split view, side by side or stacked
-- Embedded terminal (when built with VTE)
-- Line numbers, current-line highlight, right margin, minimap, code folding
-- Word wrap, zoom
-- Syntax highlighting: C, Python, Shell, JavaScript, Rust, YAML, XML, Markdown, `.desktop`
+**Finding things**
+- Find and replace, with case-sensitive, whole-word and regular expression options
+- Search for text that spans several lines
+- Filter: show only the lines that match, which is handy for logs
+- Go straight to a line number
+- Remembers your recent searches
 
-**Search**
-- Find and replace: regex, case-sensitive, whole word, multi-line queries
-- Find/replace history
-- Filter mode: show only the lines that match
-- Go to Line (Ctrl+G)
+**Your workspace**
+- Tabs that you can move to a new window, and reopen if closed by mistake
+- See two parts of your work side by side, or one above the other
+- Built-in terminal
+- Searchable list of recent files
+- Line numbers, word wrap, zoom, right margin, overview map, code folding and fullscreen
 
-**Files**
-- Encodings detected automatically (uchardet): UTF-8, UTF-16/32 LE/BE, ISO-8859-*, Windows-125x, KOI8-R/U, DOS code pages, Shift_JIS, EUC-JP, ISO-2022-JP, GB18030, GBK, Big5, EUC-KR, TIS-620
-- Line endings (LF, CRLF, CR) detected and preserved; changeable from the status bar or the Save dialog
-- Warns before saving characters the target encoding cannot represent
-- Detects changes made by other programs and offers to reload
+**Looks**
+- Light and dark, with more than 500 themes included
+- Add your own VS Code themes by putting them in `~/.local/share/vite/themes/`
+- Colored code for C, C++, Python, Shell, JavaScript, TypeScript, Rust, JSON, YAML, HTML, XML, Markdown and `.desktop` files. This is turned off for files over 1 MB or 20,000 lines, to keep them fast.
+- Translated, fully or partly, into more than 50 languages
+
+**Looking after your files**
+- Recognizes text from other systems and languages (UTF-8, UTF-16, Windows, Chinese, Japanese, Korean, Cyrillic and many more) and saves it back the same way
+- Keeps Windows, Linux and old Mac line endings as they were, or converts them if you ask
+- Warns you before saving if some characters would be lost
+- Tells you when another program has changed the file, and offers to reload it
 - Printing
 
-**Appearance**
-- Light and dark themes; VS Code themes can be converted with `vscode2vite-yaml-theme.py`
+## Handy shortcuts
 
-## Building
+| Keys | What it does |
+|---|---|
+| Ctrl+T / Ctrl+W | New tab / close tab |
+| Ctrl+Shift+T | Reopen a closed tab |
+| Ctrl+S / Ctrl+Shift+S | Save / save as |
+| Ctrl+F / Ctrl+H | Find / replace |
+| Ctrl+Shift+F | Show only matching lines |
+| Ctrl+G | Go to line |
+| Ctrl+Z / Ctrl+Shift+Z | Undo / redo |
+| Ctrl+` | Show or hide the terminal |
+| Ctrl+? | Show the shortcuts window |
 
-Dependencies: `gtk4`, `libadwaita-1`, `json-glib-1.0`, plus optionally `uchardet` (encoding detection) and `vte-2.91-gtk4` (embedded terminal).
+## Installing
 
-```sh
-meson setup build
-ninja -C build
-./build/vite [FILE...]
-```
-
-### Installing
-
-System-wide (installs to `/usr/local`):
-
-```sh
-./install.sh
-```
-
-As a Flatpak:
+**As a Flatpak** (needs `flatpak-builder`):
 
 ```sh
 cd flatpak
 ./install.sh
 ```
 
-## Changes in 0.2
+**Directly on your system:**
 
-- Undo no longer corrupts the document when the undo log cannot be written (disk full) or after Replace All; Replace All can now be undone and redone exactly
-- Undo/redo no longer opens a new file handle and memory map per step (long editing sessions could run out of them)
-- Temporary conversion and snapshot files moved from `/tmp` to `~/.cache/vite`, so they no longer consume RAM on systems where `/tmp` is tmpfs
-- Mouse-wheel scrolling moves through wrapped lines instead of skipping them in large files
-- Line endings are detected correctly when the first line is very long
-- Line numbering stays correct when an edit separates a `\r` from its `\n`
-- Large pastes update syntax highlighting, folds and the visible-line index; internal (zero-RAM) paste replaces the selection and moves the cursor
-- Up/Down across very long lines keeps the column and never lands inside a multi-byte character
-- Save As for an untitled tab no longer uses text containing `/` as the file name
-- Debug output is only shown with `G_MESSAGES_DEBUG=all`
+```sh
+./install.sh
+```
+
+**Just try it, without installing:**
+
+```sh
+meson setup build --buildtype=release
+ninja -C build
+./build/vite
+```
+
+The last two need Meson, Ninja, a C compiler and the development packages for `gtk4`, `libadwaita-1` and `json-glib-1.0`. Two more are optional: `uchardet` recognizes more text encodings, and `vte-2.91-gtk4` adds the terminal.
+
+## What's new in 0.2
+
+- Starts about four times faster
+- Undo is more reliable, including after Replace All and when the disk is full
+- Saving is safer: if a save fails while you are closing, the window stays open
+- Uses less memory during long editing sessions
+- Mouse-wheel scrolling no longer skips parts of long wrapped lines
+- Pasting and moving the cursor work better in very large files
+- Editing in several places at once works properly with Enter, Tab, paste and undo
+- Many more themes, with more readable colors
+- Many crash fixes
 
 ## License
 
-GPL-3.0 — see [LICENSE](LICENSE).
+GPL-3.0. See [LICENSE](LICENSE).
