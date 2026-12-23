@@ -7,10 +7,12 @@ set -e  # Exit on any error
 
 echo "Building and installing ViTE..."
 
-# Create build directory if it doesn't exist
-if [ ! -d "build" ]; then
-    echo "Setting up build directory..."
-    meson setup build
+# Create the build directory, or switch an existing one to an optimized build
+echo "Setting up build directory..."
+if [ -f "build/meson-private/coredata.dat" ]; then
+    meson setup --reconfigure --buildtype=release build
+else
+    meson setup --buildtype=release build
 fi
 
 # Recompile the project
