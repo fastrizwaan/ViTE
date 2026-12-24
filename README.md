@@ -153,7 +153,14 @@ ninja -C build
 
 The last two need Meson, Ninja, a C compiler and the development packages for `gtk4`, `libadwaita-1` and `json-glib-1.0`. Two more are optional: `uchardet` recognizes more text encodings, and `vte-2.91-gtk4` adds the terminal.
 
-## What's new in 0.2
+## What's new in 0.3
+
+- Brackets that close on a later line get the color of their opening bracket, instead of red
+- Better colors for Shell and Rust, and for text in quotes in other languages
+- The match for the bracket at the cursor is found much farther away
+- The overview map matches the page when long lines wrap, also when you drag it
+
+### Earlier, in 0.2
 
 - Starts about four times faster
 - Undo is more reliable, including after Replace All and when the disk is full
@@ -167,6 +174,10 @@ The last two need Meson, Ninja, a C compiler and the development packages for `g
 - Ready-made downloads: an AppImage and a Flatpak
 - The terminal is back in the Flatpak, which now asks for fewer permissions
 - Many crash fixes
+
+## Made with AI assistance
+
+ViTE is developed with the help of AI: parts of its code and documentation were written with [Claude](https://claude.com/claude-code), Anthropic's AI assistant. If something doesn't work as it should, please [report it](https://github.com/fastrizwaan/ViTE/issues).
 
 ## License
 
