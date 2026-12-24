@@ -7639,7 +7639,7 @@ save_async_with_progress(ViteWindow *win, ViteTab *tab, Document *doc, const cha
         body = g_strdup_printf(_("Another program has changed %s since you opened it. Saving replaces that "
                                  "version with yours. To keep both, cancel and use Save As."), name);
         if (document_shares_file(doc)) {
-            char *more = g_strconcat(body, "\n\n", _("This file is read directly from the disk, so the "
+            char *more = g_strconcat(body, "\n\n", _("Files this big are read directly from the disk, so the "
                                      "change may also have damaged the text in this window. Check it before you save."), NULL);
             g_free(body);
             body = more;

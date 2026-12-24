@@ -126,49 +126,7 @@ guarded_map_contains(const void *base)
     return FALSE;
 }
 
-/* -- Private copies of opened files --
- *
- * Files up to LOAD_COPY_MAX are copied into memory, as long as all copies together stay
- * within LOAD_COPY_TOTAL_MAX. Other files stay mapped, and then a program that writes into
- * the file, instead of replacing it, also changes the text being edited. */
-#define LOAD_COPY_MAX ((size_t)32 * 1024 * 1024)
-#define LOAD_COPY_TOTAL_MAX ((size_t)128 * 1024 * 1024)
-
-static GMutex copies_lock;
-static GHashTable *copies; /* address -> size */
-static size_t copies_total;
-
-/* Memory for a copy, or NULL if it would exceed the limits. Freed by guarded_munmap(). */
-static char *
-copy_alloc(size_t size)
-{
-    char *copy = NULL;
-    g_mutex_lock(&copies_lock);
-    if (size > 0 && size <= LOAD_COPY_MAX && size <= LOAD_COPY_TOTAL_MAX - copies_total) {
-        copy = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-        if (copy == MAP_FAILED) {
-            copy = NULL;
-        } else {
-            if (!copies) copies = g_hash_table_new(NULL, NULL);
-            g_hash_table_insert(copies, copy, GSIZE_TO_POINTER(size));
-            copies_total += size;
-        }
-    }
-    g_mutex_unlock(&copies_lock);
-    return copy;
-}
-
-/* Before the munmap(): afterwards another thread may get the same address */
-static void
-copy_forget(void *base)
-{
-    gpointer size;
-    g_mutex_lock(&copies_lock);
-    if (copies && g_hash_table_steal_extended(copies, base, NULL, &size)) copies_total -= GPOINTER_TO_SIZE(size);
-    g_mutex_unlock(&copies_lock);
-}
-
-/* munmap() for a mapping that may be guarded or a copy */
+/* munmap() for a mapping that may be guarded */
 static void
 guarded_munmap(void *base, size_t len)
 {
@@ -181,7 +139,6 @@ guarded_munmap(void *base, size_t len)
         }
     }
     g_mutex_unlock(&guarded_maps_lock);
-    copy_forget(base);
     munmap(base, len);
 }
 
@@ -2930,18 +2887,25 @@ on_convert_progress(double fraction, gpointer user_data)
     queue_load_progress(cp->data, LOAD_CONVERSION_SHARE * fraction, cp->res->encoding, cp->res->newline_style);
 }
 
-/* Fills copy from the file. Returns copy, or MAP_FAILED after freeing it. The file may
- * shrink meanwhile, so *len is what was really read. */
+/* Files up to this size are copied into memory. Bigger ones stay mapped, and then a program
+ * that writes into the file, instead of replacing it, also changes the text being edited. */
+#define LOAD_COPY_MAX (32 * 1024 * 1024)
+
+/* A private copy of the file in pages of its own, or MAP_FAILED. The file may shrink
+ * meanwhile, so *len is what was really read. */
 static char *
-read_private_copy(int fd, char *copy, size_t size, size_t *len)
+read_private_copy(int fd, size_t size, size_t *len)
 {
+    char *copy = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (copy == MAP_FAILED) return copy;
+
     *len = 0;
     while (*len < size) {
         ssize_t n = read(fd, copy + *len, size - *len);
         if (n < 0 && errno == EINTR) continue;
         if (n < 0) {
             int err = errno;
-            guarded_munmap(copy, size);
+            munmap(copy, size);
             errno = err;
             return MAP_FAILED;
         }
@@ -2975,10 +2939,10 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
     
     size_t size = sb.st_size;
     size_t text_size = size;
-    char *mmap_ptr = S_ISREG(sb.st_mode) ? copy_alloc(size) : NULL;
-    gboolean copied = mmap_ptr != NULL;
+    char *mmap_ptr = NULL;
+    gboolean copied = S_ISREG(sb.st_mode) && size <= LOAD_COPY_MAX;
     if (size > 0) {
-        mmap_ptr = copied ? read_private_copy(fd, mmap_ptr, size, &text_size)
+        mmap_ptr = copied ? read_private_copy(fd, size, &text_size)
                           : mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
     }
     int map_errno = errno;
