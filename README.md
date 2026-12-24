@@ -2,7 +2,7 @@
 
 **ViTE** (Virtual Text Editor) is a text editor for the Linux desktop that stays quick and light, even with files far too big for most editors. Use it for everyday notes and code, or to open a 10 GB log file on an ordinary laptop.
 
-Version **0.2** · [Download](https://github.com/fastrizwaan/ViTE/releases/latest)
+Version **0.3** · [Download](https://github.com/fastrizwaan/ViTE/releases/latest)
 
 ![The Meditations of Marcus Aurelius open in ViTE, with the overview map on the right](screenshots/editor.png)
 

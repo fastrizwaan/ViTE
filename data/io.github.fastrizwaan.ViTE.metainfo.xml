@@ -82,6 +82,20 @@
   </supports>
 
   <releases>
+    <release version="0.3" date="2026-12-24">
+      <url type="details">https://github.com/fastrizwaan/ViTE/releases/tag/v0.3</url>
+      <description>
+        <ul>
+          <li>Brackets that close on a later line get the color of their opening bracket, instead of red</li>
+          <li>Shell scripts: better colors for here-documents, case, and commands over many lines</li>
+          <li>Rust: brackets are colored by depth, and raw strings and character literals are recognized</li>
+          <li>C, JavaScript, JSON, YAML, HTML and XML: colors no longer go wrong after some strings and over many lines</li>
+          <li>The match for the bracket at the cursor is found much farther away</li>
+          <li>The overview map matches the page when long lines wrap, also when you drag it</li>
+          <li>New screenshots in dark themes</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2" date="2026-12-23">
       <url type="details">https://github.com/fastrizwaan/ViTE/releases/tag/v0.2</url>
       <description>
