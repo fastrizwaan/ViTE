@@ -179,30 +179,9 @@ syntax_scan_step(gpointer user_data)
         while (len > 0 && (buf[len-1] == '\n' || buf[len-1] == '\r')) len--;
         buf[len] = '\0';
         
-        SyntaxState old_state = STATE_ROOT;
-        if (i < self->syntax_ctx->state_chain->len) {
-            old_state = self->syntax_ctx->state_chain->data[i];
-        }
-        
         syntax_process_line(self->syntax_ctx, i, current_offset, buf, FALSE);
         current_offset += orig_len;
-             
-             /* Mark this line as valid */
-             self->syntax_ctx->valid_up_to = i + 1;
-
-        SyntaxState new_state = STATE_ROOT;
-        if (i < self->syntax_ctx->state_chain->len) {
-            new_state = self->syntax_ctx->state_chain->data[i];
-        }
-             
-             /* If state hasn't changed, and we have valid states ahead, we can stop early! */
-        if (old_state == new_state && i < self->syntax_ctx->state_chain->len - 1) {
-            self->syntax_ctx->valid_up_to = total;
-            self->syntax_scan_idle_id = 0;
-            gtk_widget_queue_draw(GTK_WIDGET(self));
-            g_free(buf);
-            return G_SOURCE_REMOVE;
-        }
+        self->syntax_ctx->valid_up_to = i + 1;
     }
     
     g_free(buf);
@@ -896,7 +875,8 @@ editor_widget_scrollable_init(GtkScrollableInterface *iface G_GNUC_UNUSED)
 void
 editor_widget_ensure_syntax_state_up_to(EditorWidget *self, size_t target_line)
 {
-    if (!self->syntax_ctx || !self->doc || syntax_context_get_language(self->syntax_ctx) == LANG_NONE) return;
+    if (!self->syntax_ctx || !self->doc) return;
+    if (syntax_context_get_language(self->syntax_ctx) == LANG_NONE && self->syntax_ctx->range_overrides->len == 0) return;
     
     size_t valid_up_to = syntax_get_processed_line_count(self->syntax_ctx);
     if (valid_up_to > target_line) return; /* Already valid */

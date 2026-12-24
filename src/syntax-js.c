@@ -19,7 +19,7 @@ static const char *js_builtins[] = {
 
 
 void 
-syntax_highlight_js(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state, size_t line_index)
+syntax_highlight_js(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state)
 {
     size_t cur = 0;
     gboolean prev_is_value = FALSE; /* Heuristic for Regex vs Div */
@@ -44,7 +44,8 @@ syntax_highlight_js(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, 
         if (state == STATE_IN_TRIPLE_DQ_STRING) { /* Reused for Template ` */
             size_t start_pos = cur;
             while (cur < len) {
-                if (text[cur] == '`' && (cur == 0 || text[cur-1] != '\\')) {
+                if (text[cur] == '\\') { cur = MIN(cur + 2, len); continue; }
+                if (text[cur] == '`') {
                     cur++;
                     state = STATE_ROOT;
                     prev_is_value = TRUE;
@@ -112,7 +113,8 @@ syntax_highlight_js(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, 
                 size_t start_pos = cur;
                 cur++;
                 while (cur < len) {
-                    if (text[cur] == '"' && text[cur-1] != '\\') {
+                    if (text[cur] == '\\') { cur = MIN(cur + 2, len); continue; }
+                    if (text[cur] == '"') {
                         cur++;
                         break;
                     }
@@ -126,7 +128,8 @@ syntax_highlight_js(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, 
                 size_t start_pos = cur;
                 cur++;
                 while (cur < len) {
-                    if (text[cur] == '\'' && text[cur-1] != '\\') {
+                    if (text[cur] == '\\') { cur = MIN(cur + 2, len); continue; }
+                    if (text[cur] == '\'') {
                         cur++;
                         break;
                     }
@@ -142,7 +145,8 @@ syntax_highlight_js(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, 
                 size_t start_pos = cur;
                 cur++;
                 while (cur < len) {
-                    if (text[cur] == '`' && text[cur-1] != '\\') {
+                    if (text[cur] == '\\') { cur = MIN(cur + 2, len); continue; }
+                    if (text[cur] == '`') {
                         cur++;
                         state = STATE_ROOT;
                         prev_is_value = TRUE;
@@ -236,11 +240,11 @@ syntax_highlight_js(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, 
         }
     }
     
-    set_line_end_state(ctx, line_index, state);
+    set_line_end_state(ctx, state);
 }
 
 void 
-syntax_highlight_json(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state, size_t line_index)
+syntax_highlight_json(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state)
 {
     size_t cur = 0;
     while (cur < len) {
@@ -255,7 +259,8 @@ syntax_highlight_json(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
             size_t start_pos = cur;
             cur++;
             while (cur < len) {
-                if (text[cur] == '"' && text[cur-1] != '\\') {
+                if (text[cur] == '\\') { cur = MIN(cur + 2, len); continue; }
+                    if (text[cur] == '"') {
                     cur++;
                     break;
                 }
@@ -303,5 +308,5 @@ syntax_highlight_json(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
 
         cur++;
     }
-    set_line_end_state(ctx, line_index, state);
+    set_line_end_state(ctx, state);
 }

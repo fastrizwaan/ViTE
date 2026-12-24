@@ -39,139 +39,10 @@ static const char *py_special_vars[] = {
 
 
 void 
-syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state, size_t line_index)
+syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state)
 {
-    /* Fast Path: State computation only */
-    if (!attrs) {
-        size_t cur = 0;
-        
-        /* If continuation of multiline string, handle immediately */
-        if (state == STATE_IN_TRIPLE_DQ_STRING) {
-            while (cur + 2 < len) {
-                if (text[cur] == '\\') {
-                    cur += 2;
-                    continue;
-                }
-                if (g_str_has_prefix(text + cur, "\"\"\"")) {
-                    cur += 3;
-                    state = STATE_ROOT;
-                    break;
-                }
-                cur++;
-            }
-            if (state == STATE_IN_TRIPLE_DQ_STRING) cur = len;
-        }
-        else if (state == STATE_IN_TRIPLE_SQ_STRING) {
-            while (cur + 2 < len) {
-                if (text[cur] == '\\') {
-                    cur += 2;
-                    continue;
-                }
-                if (g_str_has_prefix(text + cur, "'''")) {
-                    cur += 3;
-                    state = STATE_ROOT;
-                    break;
-                }
-                cur++;
-            }
-            if (state == STATE_IN_TRIPLE_SQ_STRING) cur = len;
-        }
-        
-        while (cur < len) {
-             /* In ROOT, look for """ ''' " ' # */
-             /* Optimization: could use strpbrk but we need to check prefixes too */
-             
-             char c = text[cur];
-             
-             if (c == '#') {
-                 /* Comment - skip to end */
-                 cur = len;
-                 continue;
-             }
-             
-             if (c == '"') {
-                 if (cur + 2 < len && text[cur+1] == '"' && text[cur+2] == '"') {
-                     /* Start Triple DQ */
-                     state = STATE_IN_TRIPLE_DQ_STRING;
-                     cur += 3;
-                     /* Scan for end immediately */
-                     while (cur + 2 < len) {
-                        if (text[cur] == '\\') {
-                            cur += 2;
-                            continue;
-                        }
-                        if (g_str_has_prefix(text + cur, "\"\"\"")) {
-                            cur += 3;
-                            state = STATE_ROOT;
-                            break;
-                        }
-                        cur++;
-                     }
-                     if (state == STATE_IN_TRIPLE_DQ_STRING) cur = len;
-                     continue;
-                 }
-                 /* Single string */
-                 cur++;
-                 while (cur < len) {
-                     if (text[cur] == '\\') {
-                         cur += 2;
-                         continue;
-                     }
-                     if (text[cur] == '"') {
-                         cur++;
-                         break;
-                     }
-                     cur++;
-                 }
-                 continue;
-             }
-             
-             if (c == '\'') {
-                 if (cur + 2 < len && text[cur+1] == '\'' && text[cur+2] == '\'') {
-                     /* Start Triple SQ */
-                     state = STATE_IN_TRIPLE_SQ_STRING;
-                     cur += 3;
-                     /* Scan for end immediately */
-                     while (cur + 2 < len) {
-                        if (text[cur] == '\\') {
-                            cur += 2;
-                            continue;
-                        }
-                        if (g_str_has_prefix(text + cur, "'''")) {
-                            cur += 3;
-                            state = STATE_ROOT;
-                            break;
-                        }
-                        cur++;
-                     }
-                     if (state == STATE_IN_TRIPLE_SQ_STRING) cur = len;
-                     continue;
-                 }
-                 /* Single string */
-                 cur++;
-                 while (cur < len) {
-                     if (text[cur] == '\\') {
-                         cur += 2;
-                         continue;
-                     }
-                     if (text[cur] == '\'') {
-                         cur++;
-                         break;
-                     }
-                     cur++;
-                 }
-                 continue;
-             }
-             
-             cur++;
-        }
-        
-        set_line_end_state(ctx, line_index, state);
-        return;
-    }
-
     gboolean in_lambda_def = FALSE;
-    int paren_depth = 0;
+    int paren_depth = get_line_start_bracket_depth(ctx);
     size_t cur = 0;
 
 
@@ -475,19 +346,12 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
             
             /* Brackets use theme-defined rainbow bracket slots */
             if (strchr("([{", text[cur])) {
-                 int color_idx = COLOR_BRACKET_1 + (paren_depth % 6);
-                 add_color_attr(ctx, attrs, cur, cur + 1, color_idx);
-                 paren_depth++;
+                 add_bracket_attr(ctx, attrs, cur, TRUE, &paren_depth);
                  cur++;
                  continue;
             }
             if (strchr(")]}", text[cur])) {
-                 int color_idx = COLOR_BRACKET_UNMATCHED;
-                 if (paren_depth > 0) {
-                     paren_depth--;
-                     color_idx = COLOR_BRACKET_1 + (paren_depth % 6);
-                 }
-                 add_color_attr(ctx, attrs, cur, cur + 1, color_idx);
+                 add_bracket_attr(ctx, attrs, cur, FALSE, &paren_depth);
                  cur++;
                  continue;
             }
@@ -577,5 +441,5 @@ syntax_highlight_python(SyntaxContext *ctx, PangoAttrList *attrs, const char *te
         }
     }
     
-    set_line_end_state(ctx, line_index, state);
+    set_line_end_state_with_depth(ctx, state, paren_depth);
 }

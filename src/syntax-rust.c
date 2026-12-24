@@ -23,14 +23,33 @@ static const char *rust_constants[] = {
     "true", "false", "Some", "None", "Ok", "Err", NULL
 };
 
+/* Inside a raw string r#"..."#; the number of # is added to this */
+#define RUST_RAW_STRING 0x100
+
 void 
-syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state, size_t line_index)
+syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state)
 {
     size_t cur = 0;
-    int paren_depth = 0;
+    int paren_depth = get_line_start_bracket_depth(ctx);
 
     while (cur < len) {
         /* Nested Block Comments */
+        if (state >= RUST_RAW_STRING) {
+            /* Ends at a quote followed by as many # as it started with */
+            size_t hashes = state - RUST_RAW_STRING;
+            size_t start_pos = cur;
+            while (cur < len && state != STATE_ROOT) {
+                size_t n = 0;
+                if (text[cur] == '"') {
+                    while (n < hashes && cur + 1 + n < len && text[cur + 1 + n] == '#') n++;
+                    if (n == hashes) state = STATE_ROOT;
+                }
+                cur += 1 + n;
+            }
+            add_color_attr(ctx, attrs, start_pos, cur, COLOR_STRING);
+            continue;
+        }
+
         if (state >= STATE_RUST_ML_COMMENT) {
             size_t start_pos = cur;
             while (cur + 1 < len) {
@@ -60,7 +79,7 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
             size_t start_pos = cur;
             while (cur < len) {
                 if (text[cur] == '"') {
-                    add_color_attr(ctx, attrs, start_pos, cur + 1, COLOR_STRING); 
+                    add_color_attr(ctx, attrs, start_pos, cur + 1, COLOR_STRING);
                     cur++;
                     state = STATE_ROOT;
                     start_pos = cur; 
@@ -71,7 +90,7 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
                     size_t esc_start = cur;
                     cur++;
                     if (cur < len) cur++; 
-                    add_color_attr(ctx, attrs, esc_start, cur, COLOR_BUILTIN); 
+                    add_color_attr(ctx, attrs, esc_start, cur, COLOR_BUILTIN);
                     start_pos = cur;
                     continue; 
                 }
@@ -91,7 +110,7 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
             }
 
             /* Punctuation (Braces, parens, semicolons, etc) */
-            if (strchr("{}()[].,;", text[cur])) {
+            if (strchr(".,;", text[cur])) {
                 add_color_attr(ctx, attrs, cur, cur + 1, COLOR_PUNCTUATION);
                 cur++;
                 continue;
@@ -113,11 +132,15 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
             }
 
             /* Raw Strings r#... */
-            if (text[cur] == 'r' && cur + 1 < len && (text[cur+1] == '#' || text[cur+1] == '"')) {
-                if (text[cur+1] == '"' || (cur+2 < len && text[cur+1] == '#' && text[cur+2] == '"')) {
-                     add_color_attr(ctx, attrs, cur, len, COLOR_STRING); 
-                     cur = len; 
-                     continue;
+            if (text[cur] == 'r' || (text[cur] == 'b' && cur + 1 < len && text[cur+1] == 'r')) {
+                size_t p = cur + (text[cur] == 'b' ? 2 : 1);
+                size_t hashes = 0;
+                while (p < len && text[p] == '#') { p++; hashes++; }
+                if (p < len && text[p] == '"') {
+                    add_color_attr(ctx, attrs, cur, p + 1, COLOR_STRING);
+                    cur = p + 1;
+                    state = RUST_RAW_STRING + hashes;
+                    continue;
                 }
             }
 
@@ -125,7 +148,7 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
             if (text[cur] == 'b' && cur + 1 < len && text[cur+1] == '"') {
                 size_t start_pos = cur;
                 cur += 2; 
-                add_color_attr(ctx, attrs, start_pos, cur, COLOR_STRING); 
+                add_color_attr(ctx, attrs, start_pos, cur, COLOR_STRING);
                 state = STATE_IN_DOUBLE_QUOTE;
                 continue;
             }
@@ -134,7 +157,7 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
             if (text[cur] == '"') {
                 size_t start_pos = cur;
                 cur++;
-                add_color_attr(ctx, attrs, start_pos, cur, COLOR_STRING); 
+                add_color_attr(ctx, attrs, start_pos, cur, COLOR_STRING);
                 state = STATE_IN_DOUBLE_QUOTE;
                 continue;
             }
@@ -154,9 +177,9 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
                          p = cur + 1;
                          if (text[p] == '\\') {
                               add_color_attr(ctx, attrs, start_pos, p, COLOR_STRING);
-                              add_color_attr(ctx, attrs, p, p+2, COLOR_BUILTIN); 
+                              add_color_attr(ctx, attrs, p, p+2, COLOR_BUILTIN);
                               p += 2;
-                              add_color_attr(ctx, attrs, p, p+1, COLOR_STRING); 
+                              add_color_attr(ctx, attrs, p, p+1, COLOR_STRING);
                               cur = p + 1;
                          } else {
                               cur = p + 1;
@@ -171,14 +194,23 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
                          continue;
                      }
                 } else if (cur + 1 < len && text[cur+1] == '\\') {
-                    // Escaped char '\n'
+                    // Escaped char '\n', '\'' or '\u{1F600}'
+                    size_t p = cur + 3;
+                    while (p < len && text[p] != '\'') p++;
+                    if (p < len) {
+                        add_color_attr(ctx, attrs, cur, cur+1, COLOR_STRING);
+                        add_color_attr(ctx, attrs, cur+1, p, COLOR_BUILTIN);
+                        add_color_attr(ctx, attrs, p, p+1, COLOR_STRING);
+                        cur = p + 1;
+                        continue;
+                    }
+                } else if (cur + 1 < len) {
+                    // Any other character, such as '(' or '1'
                     size_t p = cur + 2;
-                    if (p < len) p++; 
+                    while (p < len && ((unsigned char)text[p] & 0xC0) == 0x80) p++;
                     if (p < len && text[p] == '\'') {
-                        add_color_attr(ctx, attrs, start_pos, cur+1, COLOR_STRING); 
-                        add_color_attr(ctx, attrs, cur+1, cur+3, COLOR_BUILTIN); 
-                        add_color_attr(ctx, attrs, cur+3, cur+4, COLOR_STRING); 
-                        cur = cur + 4;
+                        add_color_attr(ctx, attrs, cur, p + 1, COLOR_STRING);
+                        cur = p + 1;
                         continue;
                     }
                 }
@@ -190,7 +222,7 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
 
             /* Attributes #[...] or #![...] */
             if (text[cur] == '#' && cur + 1 < len && (text[cur+1] == '[' || text[cur+1] == '!')) {
-                // Highlight #, [, ! as Grey
+                // Highlight # and ! as Grey
                 add_color_attr(ctx, attrs, cur, cur+1, COLOR_MEMBER); // #
                 cur++;
                 if (cur < len && text[cur] == '!') {
@@ -199,7 +231,7 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
                 }
                 // now at [
                 if (cur < len && text[cur] == '[') {
-                     add_color_attr(ctx, attrs, cur, cur+1, COLOR_MEMBER); // [
+                     add_bracket_attr(ctx, attrs, cur, TRUE, &paren_depth);
                      cur++;
                      
                      // Parse inside attribute
@@ -209,9 +241,10 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
                              continue;
                          }
                          
-                         // Punctuation inside attribute (parentheses, commas, equals) -> Grey
+                         // Brackets by depth; commas and equals -> Grey
                          if (strchr("(),=", text[cur])) {
-                             add_color_attr(ctx, attrs, cur, cur+1, COLOR_MEMBER);
+                             if (strchr("()", text[cur])) add_bracket_attr(ctx, attrs, cur, text[cur] == '(', &paren_depth);
+                             else add_color_attr(ctx, attrs, cur, cur+1, COLOR_MEMBER);
                              cur++;
                              continue;
                          }
@@ -261,7 +294,7 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
                      
                      // closing ]
                      if (cur < len && text[cur] == ']') {
-                         add_color_attr(ctx, attrs, cur, cur+1, COLOR_MEMBER);
+                         add_bracket_attr(ctx, attrs, cur, FALSE, &paren_depth);
                          cur++;
                      }
                      continue;
@@ -343,24 +376,12 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
             /* Punctuation / Operators */
             /* Rainbow Brackets */
             if (strchr("([{", text[cur])) {
-                 ViteColorSlot bracket_color;
-                 int depth_mod = paren_depth % 3;
-                 if (depth_mod == 0) bracket_color = COLOR_PUNCTUATION;
-                 else if (depth_mod == 1) bracket_color = COLOR_KEYWORD;
-                 else bracket_color = COLOR_LOGICAL;
-                 add_color_attr(ctx, attrs, cur, cur + 1, bracket_color);
-                 paren_depth++;
+                 add_bracket_attr(ctx, attrs, cur, TRUE, &paren_depth);
                  cur++;
                  continue;
             }
             if (strchr(")]}", text[cur])) {
-                 if (paren_depth > 0) paren_depth--;
-                 ViteColorSlot bracket_color;
-                 int depth_mod = paren_depth % 3;
-                 if (depth_mod == 0) bracket_color = COLOR_PUNCTUATION;
-                 else if (depth_mod == 1) bracket_color = COLOR_KEYWORD;
-                 else bracket_color = COLOR_LOGICAL;
-                 add_color_attr(ctx, attrs, cur, cur + 1, bracket_color);
+                 add_bracket_attr(ctx, attrs, cur, FALSE, &paren_depth);
                  cur++;
                  continue;
             }
@@ -410,5 +431,5 @@ syntax_highlight_rust(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
         }
     }
 
-    set_line_end_state(ctx, line_index, state);
+    set_line_end_state_with_depth(ctx, state, paren_depth);
 }

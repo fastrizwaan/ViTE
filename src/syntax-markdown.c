@@ -6,8 +6,7 @@ syntax_highlight_markdown(SyntaxContext *ctx,
                           PangoAttrList *attrs,
                           const char *text,
                           size_t len,
-                          SyntaxState state,
-                          size_t line_index)
+                          SyntaxState state)
 {
     /* Simple Markdown Highlighter */
     /* State: 
@@ -31,13 +30,13 @@ syntax_highlight_markdown(SyntaxContext *ctx,
             /* Start of block */
             state = STATE_MD_CODE_BLOCK;
         }
-        set_line_end_state(ctx, line_index, state);
+        set_line_end_state(ctx, state);
         return;
     }
     
     if (in_code_block) {
         add_color_attr(ctx, attrs, 0, len, COLOR_STRING); /* All content index code block is string color */
-        set_line_end_state(ctx, line_index, STATE_MD_CODE_BLOCK);
+        set_line_end_state(ctx, STATE_MD_CODE_BLOCK);
         return;
     }
     
@@ -50,7 +49,7 @@ syntax_highlight_markdown(SyntaxContext *ctx,
         if (i <= 6 && (i == len || g_ascii_isspace(text[i]))) {
             /* It is a header */
             add_color_attr(ctx, attrs, 0, len, COLOR_KEYWORD); /* Header color */
-            set_line_end_state(ctx, line_index, STATE_ROOT);
+            set_line_end_state(ctx, STATE_ROOT);
             return;
         }
     }
@@ -59,7 +58,7 @@ syntax_highlight_markdown(SyntaxContext *ctx,
     if (text[0] == '>') {
         /* Treat as comment color */
         add_color_attr(ctx, attrs, 0, len, COLOR_COMMENT);
-        set_line_end_state(ctx, line_index, STATE_ROOT);
+        set_line_end_state(ctx, STATE_ROOT);
         return;
     }
     
@@ -75,7 +74,7 @@ syntax_highlight_markdown(SyntaxContext *ctx,
        }
        if (is_hr) {
            add_color_attr(ctx, attrs, 0, len, COLOR_COMMENT);
-           set_line_end_state(ctx, line_index, STATE_ROOT);
+           set_line_end_state(ctx, STATE_ROOT);
            return;
        }
     }
@@ -155,5 +154,5 @@ syntax_highlight_markdown(SyntaxContext *ctx,
         cur++;
     }
     
-    set_line_end_state(ctx, line_index, STATE_ROOT);
+    set_line_end_state(ctx, STATE_ROOT);
 }

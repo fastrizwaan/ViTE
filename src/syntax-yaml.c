@@ -2,7 +2,7 @@
 #include <string.h>
 
 void 
-syntax_highlight_yaml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state, size_t line_index)
+syntax_highlight_yaml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state)
 {
     size_t cur = 0;
     gboolean key_scanned = FALSE;
@@ -170,7 +170,7 @@ syntax_highlight_yaml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
             
             size_t seg_start = cur;
             while (cur < len) {
-                if (text[cur] == '\'' && text[cur-1] != '\\') {
+                if (text[cur] == '\'') { /* no escapes in single quotes */
                     if (cur > seg_start) add_color_attr(ctx, attrs, seg_start, cur, COLOR_STRING);
                     add_color_attr(ctx, attrs, cur, cur+1, COLOR_STRING);
                     cur++;
@@ -304,5 +304,5 @@ syntax_highlight_yaml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text
         cur++;
     }
     
-    set_line_end_state(ctx, line_index, state);
+    set_line_end_state(ctx, state);
 }

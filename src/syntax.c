@@ -60,13 +60,27 @@ add_color_attr(SyntaxContext *ctx, PangoAttrList *attrs, int start, int end, Vit
     }
 }
 
+void
+add_bracket_attr(SyntaxContext *ctx, PangoAttrList *attrs, size_t pos, gboolean opening, int *depth)
+{
+    int slot = COLOR_BRACKET_UNMATCHED;
+    if (opening) {
+        slot = COLOR_BRACKET_1 + (*depth % 6);
+        (*depth)++;
+    } else if (*depth > 0) {
+        (*depth)--;
+        slot = COLOR_BRACKET_1 + (*depth % 6);
+    }
+    add_color_attr(ctx, attrs, (int)pos, (int)pos + 1, slot);
+}
+
 SyntaxContext *
 syntax_context_new(void)
 {
     SyntaxContext *ctx = g_new0(SyntaxContext, 1);
     ctx->ref_count = 1;
     ctx->lang = LANG_NONE;
-    ctx->state_chain = g_byte_array_new();
+    ctx->state_chain = g_array_new(FALSE, TRUE, sizeof(SyntaxLineState));
     ctx->range_overrides = g_array_new(FALSE, FALSE, sizeof(SyntaxRangeOverride));
     ctx->valid_up_to = 0;
     
@@ -120,7 +134,7 @@ syntax_context_unref(SyntaxContext *ctx)
     if (!ctx) return;
     if (!g_atomic_int_dec_and_test(&ctx->ref_count)) return;
 
-    if (ctx->state_chain) g_byte_array_unref(ctx->state_chain);
+    if (ctx->state_chain) g_array_unref(ctx->state_chain);
     if (ctx->range_overrides) g_array_unref(ctx->range_overrides);
     
     if (ctx->sh_keywords) g_regex_unref(ctx->sh_keywords);
@@ -173,7 +187,7 @@ syntax_context_set_language(SyntaxContext *ctx, const char *lang_name)
     ctx->lang = syntax_language_from_string(lang_name);
     
     /* Clear states, cache, and byte overrides */
-    g_byte_array_set_size(ctx->state_chain, 0);
+    g_array_set_size(ctx->state_chain, 0);
     if (ctx->range_overrides) g_array_set_size(ctx->range_overrides, 0);
     ctx->valid_up_to = 0;
     if (ctx->line_cache) g_ptr_array_set_size(ctx->line_cache, 0);
@@ -306,27 +320,14 @@ syntax_context_apply_edit(SyntaxContext *ctx, size_t start_line, int line_delta)
 {
     if (ctx->state_chain->len > start_line) {
         if (line_delta > 0) {
-            size_t old_len = ctx->state_chain->len;
-            size_t move_count = old_len - start_line;
-            g_byte_array_set_size(ctx->state_chain, old_len + line_delta);
-            memmove(ctx->state_chain->data + start_line + line_delta, 
-                    ctx->state_chain->data + start_line, 
-                    move_count);
-            memset(ctx->state_chain->data + start_line, STATE_ROOT, line_delta);
+            SyntaxLineState *blank = g_new0(SyntaxLineState, line_delta);
+            g_array_insert_vals(ctx->state_chain, start_line, blank, line_delta);
+            g_free(blank);
         } else if (line_delta < 0) {
-            size_t start_src = start_line + (-line_delta);
-            if (start_src < ctx->state_chain->len) {
-                size_t move_count = ctx->state_chain->len - start_src;
-                memmove(ctx->state_chain->data + start_line,
-                        ctx->state_chain->data + start_src,
-                        move_count);
-                g_byte_array_set_size(ctx->state_chain, ctx->state_chain->len + line_delta);
-            } else {
-                g_byte_array_set_size(ctx->state_chain, start_line);
-            }
+            guint count = MIN((guint)-line_delta, ctx->state_chain->len - (guint)start_line);
+            g_array_remove_range(ctx->state_chain, start_line, count);
         }
     }
-
 
     if (ctx->valid_up_to > start_line) {
         ctx->valid_up_to = start_line;
@@ -408,7 +409,7 @@ syntax_context_apply_byte_edit(SyntaxContext *ctx, size_t offset, int64_t delta_
 void
 syntax_context_invalidate_all(SyntaxContext *ctx)
 {
-    g_byte_array_set_size(ctx->state_chain, 0);
+    g_array_set_size(ctx->state_chain, 0);
     ctx->valid_up_to = 0;
     if (ctx->line_cache) {
         g_ptr_array_set_size(ctx->line_cache, 0);
@@ -423,50 +424,60 @@ syntax_context_invalidate_cache(SyntaxContext *ctx)
     }
 }
 
-/* Helper to get next state */
-SyntaxState
-get_line_start_state(SyntaxContext *ctx, size_t line_index)
-{
-    if (line_index == 0) return STATE_ROOT;
-    if (line_index - 1 < ctx->state_chain->len) {
-        return (SyntaxState)(ctx->state_chain->data[line_index - 1] & 0x1F);
-    }
-    return STATE_ROOT; /* Default if unknown, though usually we process in order */
-}
-
 int
-get_line_start_bracket_depth(SyntaxContext *ctx, size_t line_index)
+get_line_start_bracket_depth(SyntaxContext *ctx)
 {
-    if (line_index == 0) return 0;
-    if (line_index - 1 < ctx->state_chain->len) {
-        return (ctx->state_chain->data[line_index - 1] >> 5) & 0x07;
-    }
-    return 0;
+    return (int)ctx->start_depth;
 }
 
 void
-set_line_end_state(SyntaxContext *ctx, size_t line_index, SyntaxState state)
+set_line_end_state(SyntaxContext *ctx, SyntaxState state)
 {
-    set_line_end_state_with_depth(ctx, line_index, state, 0);
+    set_line_end_state_with_depth(ctx, state, (int)ctx->start_depth);
 }
 
 void
-set_line_end_state_with_depth(SyntaxContext *ctx, size_t line_index, SyntaxState state, int bracket_depth)
+set_line_end_state_with_depth(SyntaxContext *ctx, SyntaxState state, int bracket_depth)
 {
-    if (line_index >= ctx->state_chain->len) {
-        /* fill gaps with ROOT if any (shouldn't happen with sequential access) */
-        size_t old_len = ctx->state_chain->len;
-        g_byte_array_set_size(ctx->state_chain, line_index + 1);
-        for (size_t i = old_len; i < line_index; i++) {
-            ctx->state_chain->data[i] = STATE_ROOT;
-        }
+    ctx->end_state = state;
+    ctx->end_depth = (guint32)MAX(bracket_depth, 0);
+}
+
+static void
+store_line_state(SyntaxContext *ctx, size_t line_index, const SyntaxLineState *end)
+{
+    /* Growing the array clears the new elements */
+    if (line_index >= ctx->state_chain->len) g_array_set_size(ctx->state_chain, line_index + 1);
+    g_array_index(ctx->state_chain, SyntaxLineState, line_index) = *end;
+}
+
+/* Run the highlighter of a language on one line, or on part of one. 'state', 'depth'
+ * and 'heredoc' are what the text starts with, and become what it ends with. */
+static void
+run_highlighter(SyntaxContext *ctx, SyntaxLanguage lang, PangoAttrList *attrs,
+                const char *text, size_t len, guint32 *state, guint32 *depth, guint32 *heredoc)
+{
+    SyntaxState start = (SyntaxState)*state;
+    ctx->start_depth = ctx->end_depth = *depth;
+    ctx->end_state = *state;
+    ctx->heredoc = *heredoc;
+
+    switch (lang) {
+        case LANG_C: syntax_highlight_c(ctx, attrs, text, len, start); break;
+        case LANG_PYTHON: syntax_highlight_python(ctx, attrs, text, len, start); break;
+        case LANG_BASH: syntax_highlight_bash(ctx, attrs, text, len, start); break;
+        case LANG_JAVASCRIPT: syntax_highlight_js(ctx, attrs, text, len, start); break;
+        case LANG_JSON: syntax_highlight_json(ctx, attrs, text, len, start); break;
+        case LANG_YAML: syntax_highlight_yaml(ctx, attrs, text, len, start); break;
+        case LANG_XML: syntax_highlight_xml(ctx, attrs, text, len, start); break;
+        case LANG_DESKTOP: syntax_highlight_desktop(ctx, attrs, text, len, start); break;
+        case LANG_RUST: syntax_highlight_rust(ctx, attrs, text, len, start); break;
+        case LANG_MARKDOWN: syntax_highlight_markdown(ctx, attrs, text, len, start); break;
+        default: break;
     }
-    
-    /* Clamp depth to 0-7 to fit in 3 bits */
-    if (bracket_depth > 7) bracket_depth = 7;
-    if (bracket_depth < 0) bracket_depth = 0;
-    
-    ctx->state_chain->data[line_index] = (guint8)((state & 0x1F) | (bracket_depth << 5));
+    *state = ctx->end_state;
+    *depth = ctx->end_depth;
+    *heredoc = ctx->heredoc;
 }
 
 gboolean
@@ -505,7 +516,10 @@ syntax_process_line_len(SyntaxContext *ctx, size_t line_index, size_t line_start
         return compute_attributes ? pango_attr_list_new() : NULL;
     }
     
-    SyntaxState start_state = get_line_start_state(ctx, line_index);
+    SyntaxLineState start = { 0 };
+    if (line_index > 0 && line_index - 1 < ctx->state_chain->len)
+        start = g_array_index(ctx->state_chain, SyntaxLineState, line_index - 1);
+    SyntaxLineState end = start;
     guint content_hash = 0;
     
     if (compute_attributes) {
@@ -513,7 +527,8 @@ syntax_process_line_len(SyntaxContext *ctx, size_t line_index, size_t line_start
         
         if (ctx->line_cache && line_index < ctx->line_cache->len) {
             SyntaxCacheEntry *cached = g_ptr_array_index(ctx->line_cache, line_index);
-            if (cached && cached->content_hash == content_hash && cached->start_state == start_state) {
+            if (cached && cached->content_hash == content_hash && memcmp(&cached->start, &start, sizeof(start)) == 0) {
+                store_line_state(ctx, line_index, &cached->end);
                 return pango_attr_list_ref(cached->attrs);
             }
         }
@@ -523,38 +538,16 @@ syntax_process_line_len(SyntaxContext *ctx, size_t line_index, size_t line_start
 
     /* Too long to highlight; the next line continues in the same state */
     if (len > 4096) {
-        set_line_end_state(ctx, line_index, start_state);
+        store_line_state(ctx, line_index, &end);
         return attrs;
     }
     
-    /* Default processing */
-    if (current_lang != LANG_NONE) {
-        switch (current_lang) {
-            case LANG_C: syntax_highlight_c(ctx, attrs, text, len, start_state, line_index); break;
-            case LANG_PYTHON: syntax_highlight_python(ctx, attrs, text, len, start_state, line_index); break;
-            case LANG_BASH: syntax_highlight_bash(ctx, attrs, text, len, start_state, line_index); break;
-            case LANG_JAVASCRIPT: syntax_highlight_js(ctx, attrs, text, len, start_state, line_index); break;
-            case LANG_JSON: syntax_highlight_json(ctx, attrs, text, len, start_state, line_index); break;
-            case LANG_YAML: syntax_highlight_yaml(ctx, attrs, text, len, start_state, line_index); break;
-            case LANG_XML: syntax_highlight_xml(ctx, attrs, text, len, start_state, line_index); break;
-            case LANG_DESKTOP: syntax_highlight_desktop(ctx, attrs, text, len, start_state, line_index); break;
-            case LANG_RUST: syntax_highlight_rust(ctx, attrs, text, len, start_state, line_index); break;
-            case LANG_MARKDOWN: syntax_highlight_markdown(ctx, attrs, text, len, start_state, line_index); break;
-            default: set_line_end_state(ctx, line_index, start_state); break;
-        }
-    } else {
-        set_line_end_state(ctx, line_index, start_state);
-    }
+    run_highlighter(ctx, current_lang, attrs, text, len, &end.state, &end.depth, &end.heredoc);
     
     /* Apply regional overrides */
-    if (compute_attributes && ctx->range_overrides) {
+    if (ctx->range_overrides) {
         size_t line_end_off = line_start_off + len;
 
-        /* The highlighters store an end state for the line number they are given: it is a
-           dummy here and must not change that of line 0 */
-        gboolean had_line0 = ctx->state_chain->len > 0;
-        guint8 line0_state = had_line0 ? ctx->state_chain->data[0] : 0;
-        
         for (guint i = 0; i < ctx->range_overrides->len; i++) {
             SyntaxRangeOverride *range = &g_array_index(ctx->range_overrides, SyntaxRangeOverride, i);
             
@@ -568,23 +561,18 @@ syntax_process_line_len(SyntaxContext *ctx, size_t line_index, size_t line_start
                 
                 /* Substring to parse */
                 char *sub_text = g_strndup(text + intersect_start, intersect_len);
-                PangoAttrList *sub_attrs = pango_attr_list_new();
+                PangoAttrList *sub_attrs = compute_attributes ? pango_attr_list_new() : NULL;
                 
-                /* Pass ROOT state for substring parsing */
-                SyntaxState sub_state = STATE_ROOT;
+                /* Go on where this range was at the end of the line before */
+                gboolean goes_on = start.region == i + 1 && range->start_off < line_start_off;
+                end.region = i + 1;
+                end.region_state = goes_on ? start.region_state : STATE_ROOT;
+                end.region_depth = goes_on ? start.region_depth : 0;
+                end.region_heredoc = goes_on ? start.region_heredoc : 0;
+                run_highlighter(ctx, range->language, sub_attrs, sub_text, intersect_len,
+                                &end.region_state, &end.region_depth, &end.region_heredoc);
                 
-                switch (range->language) {
-                    case LANG_C: syntax_highlight_c(ctx, sub_attrs, sub_text, intersect_len, sub_state, 0); break;
-                    case LANG_PYTHON: syntax_highlight_python(ctx, sub_attrs, sub_text, intersect_len, sub_state, 0); break;
-                    case LANG_BASH: syntax_highlight_bash(ctx, sub_attrs, sub_text, intersect_len, sub_state, 0); break;
-                    case LANG_JAVASCRIPT: syntax_highlight_js(ctx, sub_attrs, sub_text, intersect_len, sub_state, 0); break;
-                    case LANG_JSON: syntax_highlight_json(ctx, sub_attrs, sub_text, intersect_len, sub_state, 0); break;
-                    case LANG_YAML: syntax_highlight_yaml(ctx, sub_attrs, sub_text, intersect_len, sub_state, 0); break;
-                    case LANG_XML: syntax_highlight_xml(ctx, sub_attrs, sub_text, intersect_len, sub_state, 0); break;
-                    case LANG_DESKTOP: syntax_highlight_desktop(ctx, sub_attrs, sub_text, intersect_len, sub_state, 0); break;
-                    case LANG_RUST: syntax_highlight_rust(ctx, sub_attrs, sub_text, intersect_len, sub_state, 0); break;
-                    case LANG_MARKDOWN: syntax_highlight_markdown(ctx, sub_attrs, sub_text, intersect_len, sub_state, 0); break;
-                    case LANG_NONE: {
+                if (range->language == LANG_NONE && sub_attrs) {
                         const ViteTheme *theme = theme_manager_get_current();
                         if (theme) {
                             PangoAttribute *attr_fg = pango_attr_foreground_new(
@@ -607,27 +595,27 @@ syntax_process_line_len(SyntaxContext *ctx, size_t line_index, size_t line_start
                             attr_u->start_index = 0; attr_u->end_index = intersect_len;
                             pango_attr_list_insert(sub_attrs, attr_u);
                         }
-                        break;
-                    }
-                    default: break;
                 }
                 
                 /* Splice sub_attrs into attrs shifted by intersect_start. 
                    Pass 0 as length since we are overlaying, not inserting new text. */
-                pango_attr_list_splice(attrs, sub_attrs, intersect_start, 0);
-                pango_attr_list_unref(sub_attrs);
+                if (sub_attrs) {
+                    pango_attr_list_splice(attrs, sub_attrs, intersect_start, 0);
+                    pango_attr_list_unref(sub_attrs);
+                }
                 g_free(sub_text);
             }
         }
-        if (had_line0) ctx->state_chain->data[0] = line0_state;
-        else g_byte_array_set_size(ctx->state_chain, 0);
     }
+
+    store_line_state(ctx, line_index, &end);
 
     /* Store in cache */
     if (ctx->line_cache && attrs) {
         SyntaxCacheEntry *entry = g_new(SyntaxCacheEntry, 1);
         entry->content_hash = content_hash;
-        entry->start_state = start_state;
+        entry->start = start;
+        entry->end = end;
         entry->attrs = pango_attr_list_ref(attrs);
         
         if (line_index >= ctx->line_cache->len) {

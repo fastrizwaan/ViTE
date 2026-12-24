@@ -2,7 +2,7 @@
 #include <string.h>
 
 void 
-syntax_highlight_desktop(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state, size_t line_index)
+syntax_highlight_desktop(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state)
 {
     size_t cur = 0;
     
@@ -76,5 +76,5 @@ syntax_highlight_desktop(SyntaxContext *ctx, PangoAttrList *attrs, const char *t
         cur++;
     }
 
-    set_line_end_state(ctx, line_index, state);
+    set_line_end_state(ctx, state);
 }

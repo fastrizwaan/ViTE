@@ -2,64 +2,14 @@
 #include <string.h>
 
 void 
-syntax_highlight_xml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state, size_t line_index)
+syntax_highlight_xml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text, size_t len, SyntaxState state)
 {
-    /* Fast Path: State computation only (no attributes) */
-    if (!attrs) {
-        size_t cur = 0;
-        while (cur < len) {
-            if (state == STATE_IN_ML_COMMENT) {
-                const char *found = strstr(text + cur, "-->");
-                if (found) {
-                    cur = (found - text) + 3;
-                    state = STATE_ROOT;
-                } else {
-                    cur = len;
-                }
-                continue;
-            }
-            if (state == STATE_XML_CDATA) {
-                const char *found = strstr(text + cur, "]]>");
-                if (found) {
-                    cur = (found - text) + 3;
-                    state = STATE_ROOT;
-                } else {
-                    cur = len;
-                }
-                continue;
-            }
-            if (state == STATE_XML_TAG) {
-                while (cur < len && text[cur] != '>') cur++;
-                if (cur < len) {
-                    state = STATE_ROOT;
-                    cur++;
-                }
-                continue;
-            }
-            if (state == STATE_ROOT) {
-                if (text[cur] == '<') {
-                    if (cur + 3 < len && text[cur+1] == '!' && text[cur+2] == '-' && text[cur+3] == '-') {
-                        state = STATE_IN_ML_COMMENT;
-                        cur += 4;
-                        continue;
-                    }
-                    if (cur + 8 < len && strncmp(text + cur, "<![CDATA[", 9) == 0) {
-                        state = STATE_XML_CDATA;
-                        cur += 9;
-                        continue;
-                    }
-                    state = STATE_XML_TAG;
-                    cur++;
-                    continue;
-                }
-            }
-            cur++;
-        }
-        set_line_end_state(ctx, line_index, state);
-        return;
-    }
-
     size_t cur = 0;
+
+    /* A quoted value can go on over many lines: its quote is kept in the state above the low 8 bits */
+    char quote = (char)(state >> 8);
+    state &= 0xFF;
+
     while (cur < len) {
         if (state == STATE_IN_ML_COMMENT) {
             size_t start_pos = cur;
@@ -93,7 +43,17 @@ syntax_highlight_xml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text,
 
         if (state == STATE_XML_TAG) {
             /* Attributes and strings inside tag */
-            while (cur < len && text[cur] != '>') {
+            while (cur < len && (quote || text[cur] != '>')) {
+                if (quote) {
+                    size_t str_start = cur;
+                    while (cur < len && text[cur] != quote) cur++;
+                    if (cur < len) {
+                        cur++;
+                        quote = 0;
+                    }
+                    add_color_attr(ctx, attrs, str_start, cur, COLOR_STRING);
+                    continue;
+                }
                 if (g_ascii_isspace(text[cur])) {
                     cur++;
                     continue;
@@ -103,13 +63,21 @@ syntax_highlight_xml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text,
                     cur++;
                     continue;
                 }
+                if (text[cur] == '<') {
+                    /* The tag before was never closed, or was no tag, as in "i<n" */
+                    state = STATE_ROOT;
+                    break;
+                }
                 if (text[cur] == '"' || text[cur] == '\'') {
-                    char q = text[cur];
-                    size_t str_start = cur;
+                    /* Only a value, after "=", can go on over many lines. Any other quote must
+                       close on this line: it can be an apostrophe, as in "don't" */
+                    size_t before = cur;
+                    while (before > 0 && g_ascii_isspace(text[before-1])) before--;
+                    if ((before > 0 && text[before-1] == '=') || memchr(text + cur + 1, text[cur], len - cur - 1)) {
+                        quote = text[cur];
+                        add_color_attr(ctx, attrs, cur, cur + 1, COLOR_STRING);
+                    }
                     cur++;
-                    while (cur < len && text[cur] != q) cur++;
-                    if (cur < len) cur++;
-                    add_color_attr(ctx, attrs, str_start, cur, COLOR_STRING);
                     continue;
                 }
                 if (text[cur] == '=') {
@@ -127,7 +95,7 @@ syntax_highlight_xml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text,
                 }
                 cur++;
             }
-            if (cur < len && text[cur] == '>') {
+            if (state == STATE_XML_TAG && cur < len && text[cur] == '>') {
                 add_color_attr(ctx, attrs, cur, cur + 1, COLOR_TAG);
                 cur++;
                 state = STATE_ROOT;
@@ -174,7 +142,7 @@ syntax_highlight_xml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text,
                 continue;
             }
 
-            if (text[cur] == '<') {
+            if (text[cur] == '<' && cur + 1 < len && (g_ascii_isalpha(text[cur+1]) || strchr("/!?_:", text[cur+1]))) {
                 size_t tag_start = cur;
                 cur++;
                 if (cur < len && text[cur] == '/') cur++; /* </ */
@@ -191,5 +159,5 @@ syntax_highlight_xml(SyntaxContext *ctx, PangoAttrList *attrs, const char *text,
         }
     }
     
-    set_line_end_state(ctx, line_index, state);
+    set_line_end_state(ctx, state | ((guint32)(guchar)quote << 8));
 }

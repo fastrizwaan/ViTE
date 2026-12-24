@@ -107,7 +107,9 @@ editor_widget_update_bracket_match(EditorWidget *self)
                 size_t open_pos = (size_t)-1;
                 for (size_t idx = 0; idx < scan_len; idx++) {
                     if (line_text[idx] == target) {
-                        gboolean escaped = (idx > 0 && line_text[idx - 1] == '\\');
+                        size_t slashes = 0;
+                        while (slashes < idx && line_text[idx - 1 - slashes] == '\\') slashes++;
+                        gboolean escaped = slashes % 2 == 1; /* "\\" is a backslash, not an escaped quote */
                         if (!escaped) {
                             if (open_pos == (size_t)-1) {
                                 open_pos = scan_start + idx;
@@ -131,8 +133,8 @@ editor_widget_update_bracket_match(EditorWidget *self)
         return; /* Quote matching done */
     }
 
-    /* Fast chunked bracket matching: fetch up to 8KB in one piece-table call */
-    #define BRACKET_SCAN_LIMIT 8192
+    /* Fetch the text to search in one piece-table call; enough for a very long function */
+    #define BRACKET_SCAN_LIMIT (256 * 1024)
     if (search_forward) {
         size_t chunk_len = MIN(total - (start_off + 1), (size_t)BRACKET_SCAN_LIMIT);
         if (chunk_len > 0) {
