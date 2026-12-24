@@ -4,7 +4,7 @@
 
 Version **0.2** · [Download](https://github.com/fastrizwaan/ViTE/releases/latest)
 
-![ViTE with a Python file open and the overview map on the right](screenshots/editor.png)
+![The Meditations of Marcus Aurelius open in ViTE, with the overview map on the right](screenshots/editor.png)
 
 ## How fast is it?
 
@@ -41,7 +41,7 @@ Most of these are in the main menu (☰), under **View** and **Document**, or in
 
 ### Finding your way in a file
 
-![Only the error lines of a big log file, each with its real line number](screenshots/filter.png)
+![Only the lines of a book that mention nature, each with its real line number](screenshots/filter.png)
 
 - **Filter lines** (Ctrl+Shift+F) hides every line that doesn't match what you type. Type `error` in a huge log and only the error lines are left, still with their real line numbers. Copying from the filtered view copies only the lines you see, so it is also a quick way to pull a few lines out of a big file. Close the filter and everything is back.
 - **Find and replace** (Ctrl+F, Ctrl+H) can match upper and lower case, whole words only, or patterns (regular expressions). It can also look for text that spans several lines. Your earlier searches are remembered.
@@ -60,7 +60,7 @@ Most of these are in the main menu (☰), under **View** and **Document**, or in
 
 ### Reading comfortably
 
-![Find and replace in a dark theme](screenshots/dark.png)
+![Finding a word in Walden, in the Rosé Pine theme](screenshots/dark.png)
 
 - **Word wrap** fits long lines to the window, so you never scroll sideways to read a paragraph. Turn it off to keep tables and logs lined up.
 - **Zoom** (Ctrl+Plus, Ctrl+Minus) and your choice of font
@@ -71,6 +71,8 @@ Most of these are in the main menu (☰), under **View** and **Document**, or in
 - **Colored code** for C, C++, Python, Shell, JavaScript, TypeScript, Rust, JSON, YAML, HTML, XML, Markdown and `.desktop` files. If ViTE guesses wrong, choose the file type yourself. To stay fast, files over 1 MB or 20,000 lines open as plain text.
 
 ### Writing and editing
+
+![A small JavaScript program in the Dracula theme](screenshots/code.png)
 
 - **Several cursors** let you type in many places at once. Alt+Click where you want them, or press Alt+Shift+Up/Down to add one above or below. Handy for changing the same thing on ten lines.
 - **Move lines** up or down with Alt+Up/Down, to reorder a list without cut and paste. Alt+Left/Right moves the selected text or the word at the cursor.

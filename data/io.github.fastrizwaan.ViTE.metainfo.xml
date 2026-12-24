@@ -29,11 +29,15 @@
   <screenshots>
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/fastrizwaan/ViTE/main/screenshots/editor.png</image>
-      <caption>Colored code with the overview map</caption>
+      <caption>A book open beside the overview map</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/fastrizwaan/ViTE/main/screenshots/code.png</image>
+      <caption>Colored code in one of the dark themes</caption>
     </screenshot>
     <screenshot>
       <image>https://raw.githubusercontent.com/fastrizwaan/ViTE/main/screenshots/filter.png</image>
-      <caption>Only the lines that contain an error, out of a big log file</caption>
+      <caption>Only the lines of a book that contain a word</caption>
     </screenshot>
     <screenshot>
       <image>https://raw.githubusercontent.com/fastrizwaan/ViTE/main/screenshots/split.png</image>
@@ -41,7 +45,7 @@
     </screenshot>
     <screenshot>
       <image>https://raw.githubusercontent.com/fastrizwaan/ViTE/main/screenshots/dark.png</image>
-      <caption>Find and replace in one of the dark themes</caption>
+      <caption>Find and replace</caption>
     </screenshot>
   </screenshots>
 
