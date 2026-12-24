@@ -69,7 +69,8 @@ typedef enum {
     DOCUMENT_SAVE_HARD_LINKED      /* the other names of the file would keep the old text */
 } DocumentSaveConflict;
 DocumentSaveConflict document_check_save_conflict(Document *doc, const char *path);
-/* TRUE if a program that writes into the opened file also changes our text (big files) */
+/* TRUE if a program that writes into the opened file also changes our text (big files,
+ * or many open ones) */
 gboolean document_shares_file(Document *doc);
 /* TRUE if the file exists and the user may not write to it */
 gboolean document_is_read_only(Document *doc);

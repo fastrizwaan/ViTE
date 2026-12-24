@@ -192,6 +192,28 @@ test_overwritten_in_place(void)
     check_overwritten_in_place(40000, 1000, FALSE);
 }
 
+/* Copies of all open files together stay within 128 MB, and closing a file makes room */
+static void
+test_copy_limit(void)
+{
+    char *path = path_of("limit");
+    Document *docs[5];
+    write_file(path, "", 0);
+    g_assert_cmpint(truncate(path, 30 * 1024 * 1024), ==, 0);
+    for (int round = 0; round < 2; round++) {
+        for (int i = 0; i < 5; i++) {
+            docs[i] = load(path);
+            g_assert_true(document_shares_file(docs[i]) == (i == 4));
+        }
+        document_free(docs[0]);
+        docs[0] = load(path);
+        g_assert_false(document_shares_file(docs[0]));
+        for (int i = 0; i < 5; i++) document_free(docs[i]);
+    }
+    g_unlink(path);
+    g_free(path);
+}
+
 static void
 test_atomic_replace_and_touch(void)
 {
@@ -472,6 +494,7 @@ main(int argc, char **argv)
     g_test_add_func("/save/big-mixed", test_big_mixed);
     g_test_add_func("/watch/quick-change", test_quick_change);
     g_test_add_func("/watch/overwritten-in-place", test_overwritten_in_place);
+    g_test_add_func("/load/copy-limit", test_copy_limit);
     g_test_add_func("/watch/atomic-replace", test_atomic_replace_and_touch);
     g_test_add_func("/watch/change-during-load", test_change_during_load);
     int status = g_test_run();

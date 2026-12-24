@@ -31,7 +31,7 @@ These are results from one computer. Yours will differ, mostly depending on how 
 
 ## Why it stays light
 
-Most editors load the whole file into memory. ViTE leaves big files (over 32 MB) on disk and only prepares the part you are looking at. Your changes, undo history and large copies are kept on disk too.
+Most editors load the whole file into memory. ViTE leaves big files (over 32 MB) on disk and only prepares the part you are looking at. Smaller files are copied into memory, up to 128 MB for all open files together. Your changes, undo history and large copies are kept on disk too.
 
 This means big edits need some free disk space. The temporary files disappear when you close ViTE.
 
