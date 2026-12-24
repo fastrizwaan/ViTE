@@ -2887,32 +2887,63 @@ on_convert_progress(double fraction, gpointer user_data)
     queue_load_progress(cp->data, LOAD_CONVERSION_SHARE * fraction, cp->res->encoding, cp->res->newline_style);
 }
 
-/* Files up to this size are copied into memory. Bigger ones stay mapped, and then a program
- * that writes into the file, instead of replacing it, also changes the text being edited. */
-#define LOAD_COPY_MAX (32 * 1024 * 1024)
+/* Files up to this size are opened from a snapshot in the cache directory. Bigger ones are
+ * read directly, and then a program that writes into the file, instead of replacing it, also
+ * changes the text being edited. */
+#ifndef LOAD_SNAPSHOT_MAX
+#define LOAD_SNAPSHOT_MAX (32 * 1024 * 1024)
+#endif
 
-/* A private copy of the file in pages of its own, or MAP_FAILED. The file may shrink
- * meanwhile, so *len is what was really read. */
+/* Copies the file to an unlinked file on disk and maps that, so it takes no memory that the
+ * system could not reclaim. NULL if that is not possible. The file may shrink meanwhile:
+ * *len is what was really copied, and the mapping has that size. */
 static char *
-read_private_copy(int fd, size_t size, size_t *len)
+map_snapshot(int fd, size_t size, size_t *len)
 {
-    char *copy = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (copy == MAP_FAILED) return copy;
+    if (size == 0 || !resource_can_write_disk(resource_get_vite_cache_dir(), size)) return NULL;
 
-    *len = 0;
-    while (*len < size) {
-        ssize_t n = read(fd, copy + *len, size - *len);
-        if (n < 0 && errno == EINTR) continue;
-        if (n < 0) {
-            int err = errno;
-            munmap(copy, size);
-            errno = err;
-            return MAP_FAILED;
-        }
-        if (n == 0) break;
-        *len += (size_t)n;
+    int copy_fd = -1;
+#ifdef O_TMPFILE
+    copy_fd = open(resource_get_vite_cache_dir(), O_TMPFILE | O_RDWR | O_CLOEXEC, 0600);
+#endif
+    if (copy_fd < 0) {
+        char *path = g_build_filename(resource_get_vite_cache_dir(), "vite-open-XXXXXX", NULL);
+        copy_fd = g_mkstemp_full(path, O_RDWR | O_CLOEXEC, 0600);
+        if (copy_fd >= 0) unlink(path);
+        g_free(path);
+        if (copy_fd < 0) return NULL;
     }
-    return copy;
+
+    /* Btrfs and XFS share the data instead of copying it */
+    size_t done = 0;
+    gboolean ok = TRUE;
+    while (done < size) {
+        ssize_t n = copy_file_range(fd, NULL, copy_fd, NULL, size - done, 0);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break; /* the end, or not supported here: the loop below finds out */
+        done += (size_t)n;
+    }
+    char *buf = done < size ? g_malloc(256 * 1024) : NULL;
+    while (ok && done < size) {
+        ssize_t n = pread(fd, buf, MIN(size - done, (size_t)256 * 1024), (off_t)done);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) ok = FALSE;
+        if (n <= 0) break;
+        for (ssize_t written = 0; ok && written < n;) {
+            ssize_t w = pwrite(copy_fd, buf + written, (size_t)(n - written), (off_t)done + written);
+            if (w < 0 && errno == EINTR) continue;
+            if (w <= 0) ok = FALSE;
+            else written += w;
+        }
+        if (ok) done += (size_t)n;
+    }
+    g_free(buf);
+
+    char *map = ok && done > 0 ? mmap(NULL, done, PROT_READ, MAP_PRIVATE, copy_fd, 0) : MAP_FAILED;
+    close(copy_fd);
+    if (map == MAP_FAILED) return NULL;
+    *len = done;
+    return map;
 }
 
 /* Thread worker */
@@ -2938,29 +2969,33 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
     }
     
     size_t size = sb.st_size;
-    size_t text_size = size;
     char *mmap_ptr = NULL;
-    gboolean copied = S_ISREG(sb.st_mode) && size <= LOAD_COPY_MAX;
-    if (size > 0) {
-        mmap_ptr = copied ? read_private_copy(fd, size, &text_size)
-                          : mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+    gboolean direct = FALSE;
+    if (S_ISREG(sb.st_mode) && size <= LOAD_SNAPSHOT_MAX) {
+        size_t len = 0;
+        mmap_ptr = map_snapshot(fd, size, &len);
+        if (mmap_ptr) size = len;
+    }
+    if (size > 0 && !mmap_ptr) {
+        mmap_ptr = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+        direct = TRUE;
     }
     int map_errno = errno;
     close(fd);
     
-    if (size > 0 && (mmap_ptr == MAP_FAILED || mmap_ptr == NULL)) {
-        g_task_return_new_error(task, G_FILE_ERROR, g_file_error_from_errno(map_errno), 
-                                "Failed to read file: %s", strerror(map_errno));
+    if (mmap_ptr == MAP_FAILED) {
+        g_task_return_new_error(task, G_FILE_ERROR, g_file_error_from_errno(map_errno),
+                                "Failed to mmap file: %s", strerror(map_errno));
         return;
     }
 
-    if (!copied) guarded_map_add(mmap_ptr, size);
+    if (direct) guarded_map_add(mmap_ptr, size);
     LoadResult *res = g_new0(LoadResult, 1);
     res->mmap_base = mmap_ptr;
     res->mmap_size = size;
     res->is_mmapped = (size > 0);
     res->data = mmap_ptr;
-    res->size = text_size;
+    res->size = size;
 
     /* Detect Encoding */
     size_t bom_len = 0;
