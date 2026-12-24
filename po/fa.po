@@ -953,3 +953,27 @@ msgstr "پیش‌گزیدهٔ تیره"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "پیش‌گزیدهٔ روشن"
+
+msgid "Read-Only"
+msgstr "فقط خواندنی"
+
+msgid "File Has Several Names"
+msgstr "پرونده چند نام دارد"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "از زمانی که %s را باز کرده‌اید، برنامهٔ دیگری آن را تغییر داده است. ذخیره کردن، نسخهٔ شما را جایگزین آن نسخه می‌کند. برای نگه داشتن هر دو، لغو کنید و از «ذخیره به شکل» استفاده کنید."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "‏%s با نام‌های دیگری نیز ذخیره شده است (پیوندهای سخت). پس از ذخیره، فقط این نام متن جدید را دارد و بقیه متن قدیمی را نگه می‌دارند."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "پرونده‌های به این بزرگی مستقیماً از دیسک خوانده می‌شوند، بنابراین ممکن است این تغییر به متن این پنجره هم آسیب زده باشد. پیش از ذخیره آن را بررسی کنید."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "اجازهٔ تغییر %s را ندارید. برای نگه داشتن متن خود در پرونده‌ای دیگر از «ذخیره به شکل» استفاده کنید."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "برنامهٔ دیگری هنگام ذخیره، پرونده را تغییر داد، پس به همان حال رها شد. متن شما هنوز باز است."

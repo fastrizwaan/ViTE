@@ -955,3 +955,27 @@ msgstr "Defaŭlta malhela"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Defaŭlta hela"
+
+msgid "Read-Only"
+msgstr "Nurlega"
+
+msgid "File Has Several Names"
+msgstr "La dosiero havas plurajn nomojn"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Alia programo ŝanĝis %s post kiam vi malfermis ĝin. Konservado anstataŭigos tiun version per via. Por gardi ambaŭ, nuligu kaj uzu “Konservi kiel”."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s estas konservita ankaŭ sub aliaj nomoj (rektaj ligiloj). Post konservado nur ĉi tiu nomo havos la novan tekston, kaj la aliaj gardos la malnovan."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Tiel grandaj dosieroj estas legataj rekte de la disko, do la ŝanĝo eble difektis ankaŭ la tekston en ĉi tiu fenestro. Kontrolu ĝin antaŭ ol konservi."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Vi ne rajtas ŝanĝi %s. Uzu “Konservi kiel” por gardi vian tekston en alia dosiero."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Alia programo ŝanĝis la dosieron dum la konservado, do ĝi restis kia ĝi estas. Via teksto estas ankoraŭ malfermita."

@@ -963,3 +963,27 @@ msgstr "Predefinito scuro"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Predefinito chiaro"
+
+msgid "Read-Only"
+msgstr "Sola lettura"
+
+msgid "File Has Several Names"
+msgstr "Il file ha più nomi"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Un altro programma ha modificato %s da quando è stato aperto. Salvando, quella versione verrà sostituita dalla tua. Per conservarle entrambe, annulla e usa «Salva con nome»."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s è memorizzato anche con altri nomi (collegamenti fisici). Dopo il salvataggio solo questo nome avrà il nuovo testo e gli altri manterranno il vecchio."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "I file così grandi vengono letti direttamente dal disco, quindi la modifica può aver danneggiato anche il testo in questa finestra. Controllalo prima di salvare."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Non hai il permesso di modificare %s. Usa «Salva con nome» per conservare il testo in un altro file."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Un altro programma ha modificato il file durante il salvataggio, quindi è stato lasciato com'era. Il tuo testo è ancora aperto."

@@ -953,3 +953,27 @@ msgstr "Бастапқы қараңғы"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Бастапқы жарық"
+
+msgid "Read-Only"
+msgstr "Тек оқу үшін"
+
+msgid "File Has Several Names"
+msgstr "Файлдың бірнеше аты бар"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Сіз ашқаннан кейін басқа бағдарлама %s файлын өзгертті. Сақтау ол нұсқаны сіздікімен алмастырады. Екеуін де қалдыру үшін бас тартып, «Қалайша сақтау» пайдаланыңыз."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s басқа аттармен де сақталған (қатаң сілтемелер). Сақтағаннан кейін жаңа мәтін тек осы атта болады, қалғандарында ескісі қалады."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Мұндай үлкен файлдар тікелей дисктен оқылады, сондықтан өзгеріс осы терезедегі мәтінді де бүлдірген болуы мүмкін. Сақтау алдында тексеріңіз."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "%s файлын өзгертуге рұқсатыңыз жоқ. Мәтінді басқа файлда сақтау үшін «Қалайша сақтау» пайдаланыңыз."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Сақтау кезінде басқа бағдарлама файлды өзгертті, сондықтан ол сол күйінде қалдырылды. Мәтініңіз әлі ашық."

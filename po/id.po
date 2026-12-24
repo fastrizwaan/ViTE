@@ -955,3 +955,27 @@ msgstr "Baku Gelap"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Baku Terang"
+
+msgid "Read-Only"
+msgstr "Hanya Baca"
+
+msgid "File Has Several Names"
+msgstr "Berkas Memiliki Beberapa Nama"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Program lain telah mengubah %s sejak Anda membukanya. Menyimpan akan mengganti versi itu dengan versi Anda. Untuk mempertahankan keduanya, batalkan dan gunakan “Simpan Sebagai”."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s juga disimpan dengan nama lain (tautan keras). Setelah disimpan, hanya nama ini yang memiliki teks baru dan yang lain tetap berisi teks lama."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Berkas sebesar ini dibaca langsung dari diska, sehingga perubahan itu mungkin juga merusak teks di jendela ini. Periksalah sebelum menyimpan."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Anda tidak memiliki izin untuk mengubah %s. Gunakan “Simpan Sebagai” untuk menyimpan teks Anda di berkas lain."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Program lain mengubah berkas saat penyimpanan, jadi berkas dibiarkan apa adanya. Teks Anda masih terbuka."

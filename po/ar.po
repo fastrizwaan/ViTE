@@ -951,3 +951,27 @@ msgstr "المبدئي الداكن"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "المبدئي الفاتح"
+
+msgid "Read-Only"
+msgstr "للقراءة فقط"
+
+msgid "File Has Several Names"
+msgstr "للملف عدة أسماء"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "غيّر برنامج آخر %s منذ أن فتحته. سيستبدل الحفظ تلك النسخة بنسختك. للاحتفاظ بالاثنتين، ألغِ واستخدم «احفظ باسم»."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "‏%s مخزّن أيضًا بأسماء أخرى (روابط صلبة). بعد الحفظ، سيحوي هذا الاسم وحده النص الجديد وتبقى الأسماء الأخرى على النص القديم."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "تُقرأ الملفات بهذا الحجم من القرص مباشرة، لذا ربما أتلف التغيير النص في هذه النافذة أيضًا. راجعه قبل الحفظ."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "ليس لديك إذن لتغيير %s. استخدم «احفظ باسم» لحفظ نصك في ملف آخر."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "غيّر برنامج آخر الملف أثناء الحفظ، لذا تُرك كما هو. ما زال نصك مفتوحًا."

@@ -962,3 +962,27 @@ msgstr "Standaard donker"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Standaard licht"
+
+msgid "Read-Only"
+msgstr "Alleen-lezen"
+
+msgid "File Has Several Names"
+msgstr "Bestand heeft meerdere namen"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Een ander programma heeft %s gewijzigd sinds u het opende. Opslaan vervangt die versie door de uwe. Annuleer en gebruik ‘Opslaan als’ om beide te behouden."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s is ook onder andere namen opgeslagen (harde koppelingen). Na het opslaan heeft alleen deze naam de nieuwe tekst en houden de andere de oude."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Zulke grote bestanden worden rechtstreeks van de schijf gelezen, dus de wijziging kan ook de tekst in dit venster hebben beschadigd. Controleer die voordat u opslaat."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "U hebt geen rechten om %s te wijzigen. Gebruik ‘Opslaan als’ om uw tekst in een ander bestand te bewaren."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Een ander programma wijzigde het bestand tijdens het opslaan, dus het is gelaten zoals het is. Uw tekst is nog geopend."

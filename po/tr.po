@@ -958,3 +958,27 @@ msgstr "Öntanımlı Koyu"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Öntanımlı Açık"
+
+msgid "Read-Only"
+msgstr "Salt okunur"
+
+msgid "File Has Several Names"
+msgstr "Dosyanın birden fazla adı var"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Siz açtıktan sonra başka bir program %s dosyasını değiştirdi. Kaydetmek o sürümün yerine sizinkini koyar. İkisini de korumak için iptal edip “Farklı kaydet” seçeneğini kullanın."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s başka adlarla da saklanıyor (sabit bağlantılar). Kaydettikten sonra yeni metin yalnızca bu adda olur, diğerlerinde eskisi kalır."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Bu kadar büyük dosyalar doğrudan diskten okunur, bu yüzden değişiklik bu penceredeki metni de bozmuş olabilir. Kaydetmeden önce denetleyin."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "%s dosyasını değiştirme izniniz yok. Metninizi başka bir dosyada saklamak için “Farklı kaydet” seçeneğini kullanın."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Kaydetme sırasında başka bir program dosyayı değiştirdi, bu yüzden dosya olduğu gibi bırakıldı. Metniniz hâlâ açık."

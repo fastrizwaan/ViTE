@@ -954,3 +954,27 @@ msgstr "Lehenetsi iluna"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Lehenetsi argia"
+
+msgid "Read-Only"
+msgstr "Irakurtzeko soilik"
+
+msgid "File Has Several Names"
+msgstr "Fitxategiak hainbat izen ditu"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Beste programa batek %s aldatu du ireki zenuenetik. Gordetzean, bertsio hori zurearekin ordeztuko da. Biak gordetzeko, utzi bertan behera eta erabili «Gorde honela»."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s beste izen batzuekin ere gordeta dago (esteka gogorrak). Gorde ondoren, izen honek bakarrik izango du testu berria, eta besteek zaharrari eutsiko diote."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Hain fitxategi handiak zuzenean diskotik irakurtzen dira; beraz, aldaketak leiho honetako testua ere honda zezakeen. Egiaztatu gorde aurretik."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Ez duzu %s aldatzeko baimenik. Erabili «Gorde honela» testua beste fitxategi batean gordetzeko."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Beste programa batek fitxategia aldatu du gordetzen ari zen bitartean, eta bere horretan utzi da. Zure testua irekita dago oraindik."

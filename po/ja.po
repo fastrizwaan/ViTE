@@ -958,3 +958,27 @@ msgstr "デフォルト (ダーク)"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "デフォルト (ライト)"
+
+msgid "Read-Only"
+msgstr "読み取り専用"
+
+msgid "File Has Several Names"
+msgstr "ファイルに複数の名前があります"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "%s を開いた後に、別のプログラムがこのファイルを変更しました。保存すると、その内容はあなたの内容に置き換えられます。両方を残すには、キャンセルして「名前を付けて保存」を使ってください。"
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s は別の名前でも保存されています (ハードリンク)。保存すると、この名前だけが新しいテキストになり、ほかの名前には古いテキストが残ります。"
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "このように大きなファイルはディスクから直接読み込まれるため、この変更によってウィンドウ内のテキストも壊れている可能性があります。保存する前に確認してください。"
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "%s を変更する権限がありません。「名前を付けて保存」を使うと、テキストを別のファイルに残せます。"
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "保存中に別のプログラムがファイルを変更したため、ファイルはそのままにしました。テキストはまだ開いています。"

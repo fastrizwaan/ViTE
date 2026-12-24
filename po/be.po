@@ -956,3 +956,27 @@ msgstr "Прадвызначаная цёмная"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Прадвызначаная светлая"
+
+msgid "Read-Only"
+msgstr "Толькі для чытання"
+
+msgid "File Has Several Names"
+msgstr "Файл мае некалькі назваў"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Іншая праграма змяніла %s пасля таго, як вы яго адкрылі. Захаванне заменіць тую версію вашай. Каб пакінуць абедзве, скасуйце і выкарыстайце «Захаваць як»."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s захоўваецца таксама пад іншымі назвамі (жорсткія спасылкі). Пасля захавання новы тэкст будзе толькі пад гэтай назвай, а пад іншымі застанецца стары."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Такія вялікія файлы чытаюцца непасрэдна з дыска, таму змена магла пашкодзіць і тэкст у гэтым акне. Праверце яго перад захаваннем."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "У вас няма дазволу змяняць %s. Выкарыстайце «Захаваць як», каб захаваць тэкст у іншым файле."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Іншая праграма змяніла файл падчас захавання, таму ён пакінуты як ёсць. Ваш тэкст усё яшчэ адкрыты."

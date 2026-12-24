@@ -946,3 +946,27 @@ msgstr "預設深色"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "預設淺色"
+
+msgid "Read-Only"
+msgstr "唯讀"
+
+msgid "File Has Several Names"
+msgstr "檔案有多個名稱"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "您開啟 %s 之後，其他程式變更了它。儲存會以您的版本取代該版本。若要保留兩者，請取消並使用「另存新檔」。"
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s 也以其他名稱儲存（硬連結）。儲存後，只有此名稱會有新文字，其他名稱仍保留舊文字。"
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "這麼大的檔案是直接從磁碟讀取的，因此這項變更可能也損壞了此視窗中的文字。請在儲存前檢查。"
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "您沒有變更 %s 的權限。請使用「另存新檔」將文字儲存到其他檔案。"
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "儲存期間其他程式變更了該檔案，因此檔案維持原樣。您的文字仍在開啟中。"

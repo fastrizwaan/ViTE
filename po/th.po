@@ -946,3 +946,27 @@ msgstr "ค่าปริยาย (มืด)"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "ค่าปริยาย (สว่าง)"
+
+msgid "Read-Only"
+msgstr "อ่านอย่างเดียว"
+
+msgid "File Has Several Names"
+msgstr "แฟ้มมีหลายชื่อ"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "โปรแกรมอื่นได้เปลี่ยน %s หลังจากที่คุณเปิด การบันทึกจะแทนที่รุ่นนั้นด้วยรุ่นของคุณ หากต้องการเก็บทั้งสองรุ่น ให้ยกเลิกแล้วใช้ “บันทึกเป็น”"
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s ถูกเก็บไว้ภายใต้ชื่ออื่นด้วย (ฮาร์ดลิงก์) หลังบันทึก เฉพาะชื่อนี้จะมีข้อความใหม่ ส่วนชื่ออื่นยังคงข้อความเดิม"
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "แฟ้มขนาดใหญ่เช่นนี้อ่านจากดิสก์โดยตรง การเปลี่ยนแปลงจึงอาจทำให้ข้อความในหน้าต่างนี้เสียหายด้วย โปรดตรวจสอบก่อนบันทึก"
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "คุณไม่มีสิทธิ์เปลี่ยน %s ใช้ “บันทึกเป็น” เพื่อเก็บข้อความของคุณไว้ในแฟ้มอื่น"
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "โปรแกรมอื่นเปลี่ยนแฟ้มระหว่างการบันทึก จึงปล่อยแฟ้มไว้ตามเดิม ข้อความของคุณยังเปิดอยู่"

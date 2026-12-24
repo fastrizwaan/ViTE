@@ -961,3 +961,27 @@ msgstr "Implicit întunecat"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Implicit luminos"
+
+msgid "Read-Only"
+msgstr "Doar citire"
+
+msgid "File Has Several Names"
+msgstr "Fișierul are mai multe nume"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Alt program a modificat %s de când l-ați deschis. Salvarea înlocuiește acea versiune cu a dumneavoastră. Pentru a le păstra pe amândouă, anulați și folosiți „Salvează cu nume”."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s este stocat și sub alte nume (legături fizice). După salvare, doar acest nume va avea textul nou, iar celelalte îl păstrează pe cel vechi."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Fișierele atât de mari sunt citite direct de pe disc, așa că modificarea poate să fi deteriorat și textul din această fereastră. Verificați-l înainte de a salva."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Nu aveți permisiunea de a modifica %s. Folosiți „Salvează cu nume” pentru a păstra textul în alt fișier."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Alt program a modificat fișierul în timpul salvării, așa că a fost lăsat așa cum este. Textul dumneavoastră este încă deschis."

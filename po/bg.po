@@ -961,3 +961,27 @@ msgstr "Стандартна тъмна"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Стандартна светла"
+
+msgid "Read-Only"
+msgstr "Само за четене"
+
+msgid "File Has Several Names"
+msgstr "Файлът има няколко имена"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Друга програма е променила %s, след като сте го отворили. Запазването ще замени тази версия с вашата. За да запазите и двете, откажете и използвайте „Запазване като“."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s се съхранява и под други имена (твърди връзки). След запазването само това име ще има новия текст, а другите ще запазят стария."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Толкова големи файлове се четат направо от диска, затова промяната може да е повредила и текста в този прозорец. Проверете го, преди да запазите."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Нямате право да променяте %s. Използвайте „Запазване като“, за да запазите текста си в друг файл."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Друга програма промени файла по време на запазването, затова той беше оставен непроменен. Текстът ви все още е отворен."

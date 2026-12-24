@@ -959,3 +959,27 @@ msgstr "Predvolený tmavý"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Predvolený svetlý"
+
+msgid "Read-Only"
+msgstr "Iba na čítanie"
+
+msgid "File Has Several Names"
+msgstr "Súbor má viac názvov"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Iný program zmenil %s od chvíle, keď ste ho otvorili. Uložením túto verziu nahradíte svojou. Ak chcete zachovať obe, zrušte ukladanie a použite „Uložiť ako“."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s je uložený aj pod inými názvami (pevné odkazy). Po uložení bude mať nový text len tento názov a ostatným zostane starý."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Takéto veľké súbory sa čítajú priamo z disku, takže zmena mohla poškodiť aj text v tomto okne. Pred uložením ho skontrolujte."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Nemáte oprávnenie meniť %s. Pomocou „Uložiť ako“ uložte text do iného súboru."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Iný program zmenil súbor počas ukladania, preto zostal nezmenený. Váš text je stále otvorený."

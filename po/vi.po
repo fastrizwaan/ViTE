@@ -954,3 +954,27 @@ msgstr "Mặc định tối"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Mặc định sáng"
+
+msgid "Read-Only"
+msgstr "Chỉ đọc"
+
+msgid "File Has Several Names"
+msgstr "Tập tin có nhiều tên"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Một chương trình khác đã thay đổi %s kể từ khi bạn mở. Việc lưu sẽ thay phiên bản đó bằng phiên bản của bạn. Để giữ cả hai, hãy hủy và dùng “Lưu thành”."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s cũng được lưu dưới các tên khác (liên kết cứng). Sau khi lưu, chỉ tên này có văn bản mới, các tên khác vẫn giữ văn bản cũ."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Tập tin lớn như thế này được đọc trực tiếp từ đĩa, nên thay đổi đó có thể cũng đã làm hỏng văn bản trong cửa sổ này. Hãy kiểm tra trước khi lưu."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Bạn không có quyền thay đổi %s. Hãy dùng “Lưu thành” để giữ văn bản của bạn trong tập tin khác."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Một chương trình khác đã thay đổi tập tin trong khi lưu, nên tập tin được giữ nguyên. Văn bản của bạn vẫn đang mở."

@@ -953,3 +953,27 @@ msgstr "Noklusējuma tumšais"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Noklusējuma gaišais"
+
+msgid "Read-Only"
+msgstr "Tikai lasāms"
+
+msgid "File Has Several Names"
+msgstr "Datnei ir vairāki nosaukumi"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Cita programma ir mainījusi %s, kopš to atvērāt. Saglabājot šī versija tiks aizstāta ar jūsējo. Lai paturētu abas, atceliet un izmantojiet “Saglabāt kā”."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s ir saglabāta arī ar citiem nosaukumiem (cietās saites). Pēc saglabāšanas jaunais teksts būs tikai šim nosaukumam, bet pārējie paturēs veco."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Tik lielas datnes tiek lasītas tieši no diska, tāpēc izmaiņas varēja sabojāt arī tekstu šajā logā. Pārbaudiet to pirms saglabāšanas."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Jums nav atļaujas mainīt %s. Izmantojiet “Saglabāt kā”, lai paturētu tekstu citā datnē."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Cita programma mainīja datni saglabāšanas laikā, tāpēc tā tika atstāta, kāda ir. Jūsu teksts joprojām ir atvērts."

@@ -950,3 +950,27 @@ msgstr "डिफ़ॉल्ट गहरा"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "डिफ़ॉल्ट हल्का"
+
+msgid "Read-Only"
+msgstr "केवल पढ़ने के लिए"
+
+msgid "File Has Several Names"
+msgstr "फ़ाइल के कई नाम हैं"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "आपके खोलने के बाद किसी अन्य प्रोग्राम ने %s को बदल दिया है। सहेजने पर उस संस्करण की जगह आपका संस्करण आ जाएगा। दोनों को रखने के लिए, रद्द करें और “ऐसे सहेजें” का उपयोग करें।"
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s अन्य नामों से भी सहेजी गई है (हार्ड लिंक)। सहेजने के बाद केवल इस नाम में नया पाठ होगा और बाकी में पुराना रहेगा।"
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "इतनी बड़ी फ़ाइलें सीधे डिस्क से पढ़ी जाती हैं, इसलिए हो सकता है कि बदलाव से इस विंडो का पाठ भी बिगड़ गया हो। सहेजने से पहले इसे जाँच लें।"
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "आपको %s बदलने की अनुमति नहीं है। अपना पाठ दूसरी फ़ाइल में रखने के लिए “ऐसे सहेजें” का उपयोग करें।"
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "सहेजने के दौरान किसी अन्य प्रोग्राम ने फ़ाइल बदल दी, इसलिए उसे वैसा ही छोड़ दिया गया। आपका पाठ अभी भी खुला है।"

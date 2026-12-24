@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: vite\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 20:08+0530\n"
+"POT-Creation-Date: 2026-12-25 03:50+0530\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1918
+#: data/io.github.fastrizwaan.ViTE.desktop:2 src/main.c:1942
 msgid "Virtual Text Editor"
 msgstr ""
 
@@ -33,22 +33,35 @@ msgstr ""
 msgid "text;editor;notepad;code;programming;log;"
 msgstr ""
 
-#: src/document.c:2588
+#: src/document.c:2627
+msgid ""
+"Another program changed the file during the save, so it was left as it is. "
+"Your text is still open."
+msgstr ""
+
+#: src/document.c:2660
+#, c-format
+msgid ""
+"You do not have permission to change %s. Use Save As to keep your text in "
+"another file."
+msgstr ""
+
+#: src/document.c:2669
 #, c-format
 msgid "Not enough disk space in %s"
 msgstr ""
 
-#: src/document.c:2600
+#: src/document.c:2681
 #, c-format
 msgid "Cannot write to the folder %s: %s"
 msgstr ""
 
-#: src/document.c:2650
+#: src/document.c:2748
 #, c-format
 msgid "The file could not be replaced: %s"
 msgstr ""
 
-#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2756
+#: src/editor-actions.c:914 src/editor-clipboard.c:143 src/main.c:2783
 #: src/tab.c:1051
 msgid "Close"
 msgstr ""
@@ -90,8 +103,8 @@ msgid "Large Copy Operation"
 msgstr ""
 
 #. Buttons
-#: src/editor-clipboard.c:665 src/main.c:669 src/main.c:926 src/main.c:4019
-#: src/main.c:7427
+#: src/editor-clipboard.c:665 src/main.c:674 src/main.c:945 src/main.c:4046
+#: src/main.c:7575 src/main.c:7656
 msgid "Cancel"
 msgstr ""
 
@@ -103,15 +116,15 @@ msgstr ""
 msgid "The document was not changed."
 msgstr ""
 
-#: src/editor-input.c:336 src/main.c:1049
+#: src/editor-input.c:336 src/main.c:1068
 msgid "Cut"
 msgstr ""
 
-#: src/editor-input.c:337 src/main.c:1050 src/main.c:2754
+#: src/editor-input.c:337 src/main.c:1069 src/main.c:2781
 msgid "Copy"
 msgstr ""
 
-#: src/editor-input.c:338 src/main.c:1051 src/main.c:2755
+#: src/editor-input.c:338 src/main.c:1070 src/main.c:2782
 msgid "Paste"
 msgstr ""
 
@@ -119,11 +132,11 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: src/editor-input.c:345 src/main.c:1047
+#: src/editor-input.c:345 src/main.c:1066
 msgid "Undo"
 msgstr ""
 
-#: src/editor-input.c:346 src/main.c:1048
+#: src/editor-input.c:346 src/main.c:1067
 msgid "Redo"
 msgstr ""
 
@@ -151,17 +164,17 @@ msgstr ""
 msgid "Change Case"
 msgstr ""
 
-#: src/editor-input.c:365 src/main.c:30 src/main.c:5943 src/status-bar.c:272
+#: src/editor-input.c:365 src/main.c:30 src/main.c:6050 src/status-bar.c:272
 #: src/status-bar.c:532 src/status-bar.c:618
 msgid "Plain Text"
 msgstr ""
 
-#: src/editor-input.c:371 src/main.c:36 src/main.c:5949 src/status-bar.c:278
+#: src/editor-input.c:371 src/main.c:36 src/main.c:6056 src/status-bar.c:278
 msgid "Header"
 msgstr ""
 
-#: src/editor-input.c:377 src/main.c:41 src/main.c:5954 src/status-bar.c:283
-#: src/syntax.c:219
+#: src/editor-input.c:377 src/main.c:41 src/main.c:6061 src/status-bar.c:283
+#: src/syntax.c:233
 msgid "Desktop Entry"
 msgstr ""
 
@@ -169,8 +182,8 @@ msgstr ""
 msgid "Syntax Highlight"
 msgstr ""
 
-#: src/editor-print.c:166 src/main.c:1896 src/main.c:2010 src/main.c:2016
-#: src/main.c:2061 src/main.c:3707 src/main.c:7573 src/tab.c:691
+#: src/editor-print.c:166 src/main.c:1920 src/main.c:2034 src/main.c:2040
+#: src/main.c:2085 src/main.c:3734 src/main.c:7790 src/tab.c:691
 msgid "Untitled"
 msgstr ""
 
@@ -288,7 +301,7 @@ msgid "Not enough disk space to replace"
 msgstr ""
 
 #. Restore UI for Find
-#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1053
+#: src/find-replace-bar.c:965 src/find-replace-bar.c:1173 src/main.c:1072
 msgid "Find"
 msgstr ""
 
@@ -320,7 +333,8 @@ msgstr ""
 msgid "Match whole word only"
 msgstr ""
 
-#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1054
+#: src/find-replace-bar.c:1075 src/find-replace-bar.c:1097 src/main.c:1073
+#: src/main.c:7658
 msgid "Replace"
 msgstr ""
 
@@ -333,382 +347,387 @@ msgstr ""
 msgid "Filter lines (Ctrl+Shift+F)"
 msgstr ""
 
-#: src/main.c:598
+#: src/main.c:603
 msgid "Save Changes?"
 msgstr ""
 
-#: src/main.c:600
+#: src/main.c:605
 msgid ""
 "Open document contains unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
 msgstr ""
 
-#: src/main.c:601
+#: src/main.c:606
 msgid ""
 "Open documents contain unsaved changes.\n"
 "Changes which are not saved will be permanently lost."
 msgstr ""
 
-#: src/main.c:670
+#: src/main.c:675
 msgid "Discard"
 msgstr ""
 
-#: src/main.c:670
+#: src/main.c:675
 msgid "Discard All"
 msgstr ""
 
 #. Save Button
-#: src/main.c:671 src/main.c:1039 src/main.c:5876 src/main.c:6030
+#: src/main.c:676 src/main.c:1058 src/main.c:5983 src/main.c:6137
+#: src/main.c:7658
 msgid "Save"
 msgstr ""
 
-#: src/main.c:704 src/main.c:4379
+#: src/main.c:709 src/main.c:4486
 #, c-format
 msgid "Untitled %d"
 msgstr ""
 
-#: src/main.c:923
+#: src/main.c:942
 msgid "Reload from Disk?"
 msgstr ""
 
-#: src/main.c:924
+#: src/main.c:943
 msgid ""
 "This will replace the current tab with file contents from disk and clear "
 "undo/redo history. Unsaved changes will be lost."
 msgstr ""
 
-#: src/main.c:927 src/main.c:1041 src/main.c:5878
+#: src/main.c:946 src/main.c:1060 src/main.c:4304 src/main.c:5985
 msgid "Reload"
 msgstr ""
 
-#: src/main.c:1035
+#: src/main.c:1054
 msgid "File Operations"
 msgstr ""
 
-#: src/main.c:1036 src/main.c:5858
+#: src/main.c:1055 src/main.c:5965
 msgid "New Tab"
 msgstr ""
 
-#: src/main.c:1037 src/main.c:5870
+#: src/main.c:1056 src/main.c:5977
 msgid "New Window"
 msgstr ""
 
 #. Styling to look like single button by default
 #. By default AdwSplitButton looks joined. We can add specific classes if needed.
-#: src/main.c:1038 src/main.c:5848
+#: src/main.c:1057 src/main.c:5955
 msgid "Open File"
 msgstr ""
 
-#: src/main.c:1040 src/main.c:7545
+#: src/main.c:1059 src/main.c:7762
 msgid "Save As"
 msgstr ""
 
-#: src/main.c:1042
+#: src/main.c:1061
 msgid "Close Tab"
 msgstr ""
 
-#: src/main.c:1043
+#: src/main.c:1062
 msgid "Reopen Closed Tab"
 msgstr ""
 
-#: src/main.c:1044
+#: src/main.c:1063
 msgid "Editor Actions"
 msgstr ""
 
-#: src/main.c:1045 src/main.c:5967
+#: src/main.c:1064 src/main.c:6074
 msgid "Print"
 msgstr ""
 
-#: src/main.c:1046
+#: src/main.c:1065
 msgid "Quit"
 msgstr ""
 
-#: src/main.c:1052 src/main.c:5884
+#: src/main.c:1071 src/main.c:5991
 msgid "Filter Lines"
 msgstr ""
 
-#: src/main.c:1055
+#: src/main.c:1074
 msgid "Go to Line"
 msgstr ""
 
-#: src/main.c:1056
+#: src/main.c:1075
 msgid "View Options"
 msgstr ""
 
-#: src/main.c:1057 src/main.c:5972
+#: src/main.c:1076 src/main.c:6079
 msgid "Fullscreen"
 msgstr ""
 
-#: src/main.c:1058 src/main.c:6017
+#: src/main.c:1077 src/main.c:6124
 msgid "Zoom In"
 msgstr ""
 
-#: src/main.c:1059 src/main.c:6008
+#: src/main.c:1078 src/main.c:6115
 msgid "Zoom Out"
 msgstr ""
 
-#: src/main.c:1060 src/main.c:6012
+#: src/main.c:1079 src/main.c:6119
 msgid "Reset Zoom"
 msgstr ""
 
-#: src/main.c:1267
+#: src/main.c:1286
 msgid "A Virtual Text Editor built with GTK4 and Libadwaita."
 msgstr ""
 
-#: src/main.c:1271
+#: src/main.c:1290
 msgid "Created By"
 msgstr ""
 
-#: src/main.c:1734 src/main.c:4286
+#: src/main.c:1753 src/main.c:4333 src/main.c:7638
 msgid "File Has Changed on Disk"
 msgstr ""
 
-#: src/main.c:1738 src/main.c:4287
+#: src/main.c:1757 src/main.c:4334
 msgid "The file has been changed by another program."
 msgstr ""
 
 #. Right side: Reload Button and Close Button
-#: src/main.c:1745
+#: src/main.c:1764 src/main.c:4304
 msgid "Discard Changes and Reload"
 msgstr ""
 
-#: src/main.c:1897
+#: src/main.c:1914
+msgid "Read-Only"
+msgstr ""
+
+#: src/main.c:1921
 msgid "Unsaved Document"
 msgstr ""
 
-#: src/main.c:3515
+#: src/main.c:3542
 #, c-format
 msgid "The file '%s' could not be found. It may have been moved or deleted."
 msgstr ""
 
-#: src/main.c:3528
+#: src/main.c:3555
 msgid "File Not Found"
 msgstr ""
 
-#: src/main.c:4016
+#: src/main.c:4043
 msgid "Clear Recent Files?"
 msgstr ""
 
-#: src/main.c:4017
+#: src/main.c:4044
 msgid ""
 "This will remove all items from your recent files list. This action cannot "
 "be undone."
 msgstr ""
 
-#: src/main.c:4020
+#: src/main.c:4047
 msgid "Clear All"
 msgstr ""
 
-#: src/main.c:4056
+#: src/main.c:4083
 msgid "Remove from Recents"
 msgstr ""
 
-#: src/main.c:4063
+#: src/main.c:4090
 msgid "Clear All Recents"
 msgstr ""
 
-#: src/main.c:4539
+#: src/main.c:4646
 msgid "Go to Line:"
 msgstr ""
 
-#: src/main.c:4554
+#: src/main.c:4661
 msgid "Go"
 msgstr ""
 
 #. Default to Saving logic
-#: src/main.c:5480 src/tab.c:976
+#: src/main.c:5587 src/tab.c:976
 msgid "Save in Progress"
 msgstr ""
 
-#: src/main.c:5481 src/main.c:5491 src/tab.c:969 src/tab.c:977
+#: src/main.c:5588 src/main.c:5598 src/tab.c:969 src/tab.c:977
 msgid "Choose how to proceed with the active operation."
 msgstr ""
 
-#: src/main.c:5482 src/main.c:5492 src/tab.c:970 src/tab.c:979
+#: src/main.c:5589 src/main.c:5599 src/tab.c:970 src/tab.c:979
 msgid "Cancel & Close"
 msgstr ""
 
-#: src/main.c:5483 src/tab.c:980
+#: src/main.c:5590 src/tab.c:980
 msgid "Close after Save"
 msgstr ""
 
-#: src/main.c:5484 src/tab.c:981
+#: src/main.c:5591 src/tab.c:981
 msgid "Cancel Saving"
 msgstr ""
 
-#: src/main.c:5485 src/tab.c:982
+#: src/main.c:5592 src/tab.c:982
 msgid "Continue Saving"
 msgstr ""
 
 #. Loading
-#: src/main.c:5490 src/tab.c:968
+#: src/main.c:5597 src/tab.c:968
 msgid "Load in Progress"
 msgstr ""
 
-#: src/main.c:5493 src/tab.c:971
+#: src/main.c:5600 src/tab.c:971
 msgid "Cancel Loading"
 msgstr ""
 
-#: src/main.c:5494 src/tab.c:972
+#: src/main.c:5601 src/tab.c:972
 msgid "Continue Loading"
 msgstr ""
 
-#: src/main.c:5642
+#: src/main.c:5749
 msgid "Leave Fullscreen"
 msgstr ""
 
-#: src/main.c:5781
+#: src/main.c:5888
 msgid "Open"
 msgstr ""
 
-#: src/main.c:5808 src/main.c:6062
+#: src/main.c:5915 src/main.c:6169
 msgid "Search documents"
 msgstr ""
 
 #. Set tooltip for the dropdown arrow (if accessible) or just relied on general one.
 #. AdwSplitButton documentation suggests "dropdown-tooltip" property.
-#: src/main.c:5852
+#: src/main.c:5959
 msgid "Recent Files"
 msgstr ""
 
-#: src/main.c:5877
+#: src/main.c:5984
 msgid "Save As…"
 msgstr ""
 
-#: src/main.c:5885
+#: src/main.c:5992
 msgid "Find/Replace"
 msgstr ""
 
-#: src/main.c:5886
+#: src/main.c:5993
 msgid "Go to Line…"
 msgstr ""
 
-#: src/main.c:5895
+#: src/main.c:6002
 msgid "Display Line Numbers"
 msgstr ""
 
-#: src/main.c:5896 src/preferences.c:332
+#: src/main.c:6003 src/preferences.c:332
 msgid "Enable Code Folding"
 msgstr ""
 
-#: src/main.c:5897 src/preferences.c:263
+#: src/main.c:6004 src/preferences.c:263
 msgid "Show Overview Map"
 msgstr ""
 
-#: src/main.c:5898 src/preferences.c:256
+#: src/main.c:6005 src/preferences.c:256
 msgid "Word Wrap"
 msgstr ""
 
-#: src/main.c:5899
+#: src/main.c:6006
 msgid "Show Status Bar"
 msgstr ""
 
-#: src/main.c:5900 src/preferences.c:266
+#: src/main.c:6007 src/preferences.c:266
 msgid "Show Save Button"
 msgstr ""
 
-#: src/main.c:5902
+#: src/main.c:6009
 msgid "Terminal"
 msgstr ""
 
-#: src/main.c:5908
+#: src/main.c:6015
 msgid "Split Left"
 msgstr ""
 
-#: src/main.c:5909 src/main.c:5912
+#: src/main.c:6016 src/main.c:6019
 msgid "Split Down"
 msgstr ""
 
-#: src/main.c:5911
+#: src/main.c:6018
 msgid "Split Right"
 msgstr ""
 
-#: src/main.c:5914
+#: src/main.c:6021
 msgid "Close View"
 msgstr ""
 
-#: src/main.c:5917
+#: src/main.c:6024
 msgid "View"
 msgstr ""
 
 #. Encoding
-#: src/main.c:5932 src/status-bar.c:544
+#: src/main.c:6039 src/status-bar.c:544
 msgid "Encoding"
 msgstr ""
 
-#: src/main.c:5936 src/status-bar.c:138
+#: src/main.c:6043 src/status-bar.c:138
 msgid "Unix/Linux (LF)"
 msgstr ""
 
-#: src/main.c:5937 src/status-bar.c:139
+#: src/main.c:6044 src/status-bar.c:139
 msgid "Windows (CRLF)"
 msgstr ""
 
-#: src/main.c:5938 src/status-bar.c:140
+#: src/main.c:6045 src/status-bar.c:140
 msgid "Legacy Mac (CR)"
 msgstr ""
 
 #. Line Ending
 #. Line Ending
-#: src/main.c:5939 src/status-bar.c:551
+#: src/main.c:6046 src/status-bar.c:551
 msgid "Line Ending"
 msgstr ""
 
 #. File Type
-#: src/main.c:5956 src/status-bar.c:532
+#: src/main.c:6063 src/status-bar.c:532
 msgid "File Type"
 msgstr ""
 
-#: src/main.c:5959
+#: src/main.c:6066
 msgid "Document"
 msgstr ""
 
-#: src/main.c:5988
+#: src/main.c:6095
 msgid "Preferences"
 msgstr ""
 
-#: src/main.c:5989
+#: src/main.c:6096
 msgid "Keyboard Shortcuts"
 msgstr ""
 
-#: src/main.c:5990
+#: src/main.c:6097
 msgid "About ViTE"
 msgstr ""
 
-#: src/main.c:5996
+#: src/main.c:6103
 msgid "Main Menu"
 msgstr ""
 
-#: src/main.c:6031
+#: src/main.c:6138
 msgid "Save (Ctrl+S)"
 msgstr ""
 
-#: src/main.c:6045
+#: src/main.c:6152
 msgid "Open Tabs"
 msgstr ""
 
-#: src/main.c:6448
+#: src/main.c:6578
 msgid "Failed to reload file"
 msgstr ""
 
-#: src/main.c:6448
+#: src/main.c:6578
 msgid "Failed to open file"
 msgstr ""
 
-#: src/main.c:6450 src/main.c:7230 src/main.c:7261 src/main.c:7286
+#: src/main.c:6580 src/main.c:7361 src/main.c:7392 src/main.c:7417
 msgid "OK"
 msgstr ""
 
-#: src/main.c:7229 src/main.c:7299 src/main.c:7307 src/main.c:7486
-#: src/main.c:7520
+#: src/main.c:7360 src/main.c:7430 src/main.c:7438 src/main.c:7703
+#: src/main.c:7737
 msgid "Save Failed"
 msgstr ""
 
-#: src/main.c:7238
+#: src/main.c:7369
 msgid "the target encoding"
 msgstr ""
 
-#: src/main.c:7255
+#: src/main.c:7386
 #, c-format
 msgid ""
 "Some characters in this document cannot be represented in %s and were "
@@ -717,39 +736,63 @@ msgid ""
 "Switch to UTF-8 encoding to preserve all characters."
 msgstr ""
 
-#: src/main.c:7260
+#: src/main.c:7391
 msgid "Characters Lost During Save"
 msgstr ""
 
-#: src/main.c:7300 src/main.c:7487
+#: src/main.c:7431 src/main.c:7704
 msgid ""
 "The document is still being changed. Save it again when that has finished."
 msgstr ""
 
-#: src/main.c:7308
+#: src/main.c:7439
 msgid "Could not start save operation. Check permissions or disk space."
 msgstr ""
 
-#: src/main.c:7419
+#: src/main.c:7567
 #, c-format
 msgid ""
 "Some characters cannot be saved in %s.\n"
 "They will be replaced if you continue."
 msgstr ""
 
-#: src/main.c:7424
+#: src/main.c:7572
 msgid "Unsupported Encoding"
 msgstr ""
 
-#: src/main.c:7428
+#: src/main.c:7576
 msgid "Save Anyway"
 msgstr ""
 
-#: src/main.c:7429
+#: src/main.c:7577
 msgid "Save as UTF-8"
 msgstr ""
 
-#: src/main.c:7520
+#: src/main.c:7639
+#, c-format
+msgid ""
+"Another program has changed %s since you opened it. Saving replaces that "
+"version with yours. To keep both, cancel and use Save As."
+msgstr ""
+
+#: src/main.c:7642
+msgid ""
+"Files this big are read directly from the disk, so the change may also have "
+"damaged the text in this window. Check it before you save."
+msgstr ""
+
+#: src/main.c:7648
+msgid "File Has Several Names"
+msgstr ""
+
+#: src/main.c:7649
+#, c-format
+msgid ""
+"%s is also stored under other names (hard links). After saving, only this "
+"name has the new text and the others keep the old one."
+msgstr ""
+
+#: src/main.c:7737
 msgid "Only files that can be reached through a local path can be saved."
 msgstr ""
 
@@ -884,7 +927,7 @@ msgstr ""
 msgid "Spaces: %d"
 msgstr ""
 
-#: src/syntax.c:214
+#: src/syntax.c:228
 msgid "Shell Script"
 msgstr ""
 

@@ -952,3 +952,27 @@ msgstr "Oletus, tumma"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Oletus, vaalea"
+
+msgid "Read-Only"
+msgstr "Vain luku"
+
+msgid "File Has Several Names"
+msgstr "Tiedostolla on useita nimiä"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Toinen ohjelma on muuttanut tiedostoa %s sen avaamisen jälkeen. Tallennus korvaa sen version omallasi. Säilytä molemmat peruuttamalla ja valitsemalla ”Tallenna nimellä”."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s on tallennettu myös muilla nimillä (kovat linkit). Tallennuksen jälkeen vain tällä nimellä on uusi teksti, ja muilla säilyy vanha."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Näin suuret tiedostot luetaan suoraan levyltä, joten muutos on voinut vahingoittaa myös tämän ikkunan tekstiä. Tarkista se ennen tallentamista."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Sinulla ei ole oikeutta muuttaa tiedostoa %s. Tallenna teksti toiseen tiedostoon valitsemalla ”Tallenna nimellä”."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Toinen ohjelma muutti tiedostoa tallennuksen aikana, joten se jätettiin ennalleen. Tekstisi on yhä avoinna."

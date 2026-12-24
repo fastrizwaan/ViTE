@@ -956,3 +956,27 @@ msgstr "Подразумевана тамна"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Подразумевана светла"
+
+msgid "Read-Only"
+msgstr "Само за читање"
+
+msgid "File Has Several Names"
+msgstr "Датотека има више имена"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Други програм је изменио %s откад сте је отворили. Чување ће ту верзију заменити вашом. Да задржите обе, откажите и користите „Сачувај као“."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s је сачувана и под другим именима (чврсте везе). После чувања само ће ово име имати нови текст, а остала ће задржати стари."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Овако велике датотеке се читају директно са диска, па је измена могла да оштети и текст у овом прозору. Проверите га пре чувања."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Немате дозволу да мењате %s. Користите „Сачувај као“ да сачувате текст у другој датотеци."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Други програм је изменио датотеку током чувања, па је остављена каква јесте. Ваш текст је и даље отворен."

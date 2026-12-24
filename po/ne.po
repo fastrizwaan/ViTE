@@ -950,3 +950,27 @@ msgstr "पूर्वनिर्धारित गाढा"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "पूर्वनिर्धारित हल्का"
+
+msgid "Read-Only"
+msgstr "पढ्न मात्र"
+
+msgid "File Has Several Names"
+msgstr "फाइलका धेरै नामहरू छन्"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "तपाईंले खोलेपछि अर्को कार्यक्रमले %s परिवर्तन गरेको छ। बचत गर्दा त्यो संस्करणको ठाउँमा तपाईंको संस्करण राखिन्छ। दुवै राख्न, रद्द गर्नुहोस् र “यसमा बचत गर्नुहोस्” प्रयोग गर्नुहोस्।"
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s अन्य नामहरूमा पनि भण्डारण गरिएको छ (हार्ड लिङ्क)। बचत गरेपछि यो नाममा मात्र नयाँ पाठ हुन्छ र अरूमा पुरानै रहन्छ।"
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "यति ठूला फाइलहरू सिधै डिस्कबाट पढिन्छन्, त्यसैले परिवर्तनले यो सञ्झ्यालको पाठ पनि बिगारेको हुन सक्छ। बचत गर्नुअघि जाँच गर्नुहोस्।"
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "तपाईंलाई %s परिवर्तन गर्ने अनुमति छैन। आफ्नो पाठ अर्को फाइलमा राख्न “यसमा बचत गर्नुहोस्” प्रयोग गर्नुहोस्।"
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "बचत गर्दा गर्दै अर्को कार्यक्रमले फाइल परिवर्तन गर्‍यो, त्यसैले त्यसलाई जस्ताको तस्तै छोडियो। तपाईंको पाठ अझै खुला छ।"

@@ -951,3 +951,27 @@ msgstr "ਮੂਲ ਗੂੜ੍ਹਾ"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "ਮੂਲ ਹਲਕਾ"
+
+msgid "Read-Only"
+msgstr "ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ"
+
+msgid "File Has Several Names"
+msgstr "ਫਾਇਲ ਦੇ ਕਈ ਨਾਂ ਹਨ"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "ਤੁਹਾਡੇ ਖੋਲ੍ਹਣ ਤੋਂ ਬਾਅਦ ਕਿਸੇ ਹੋਰ ਪਰੋਗਰਾਮ ਨੇ %s ਨੂੰ ਬਦਲ ਦਿੱਤਾ ਹੈ। ਸੰਭਾਲਣ ਨਾਲ ਉਸ ਵਰਜ਼ਨ ਦੀ ਥਾਂ ਤੁਹਾਡਾ ਵਰਜ਼ਨ ਆ ਜਾਵੇਗਾ। ਦੋਵੇਂ ਰੱਖਣ ਲਈ, ਰੱਦ ਕਰੋ ਅਤੇ “ਇੰਝ ਸੰਭਾਲੋ” ਵਰਤੋ।"
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s ਹੋਰ ਨਾਵਾਂ ਹੇਠ ਵੀ ਸੰਭਾਲੀ ਹੋਈ ਹੈ (ਹਾਰਡ ਲਿੰਕ)। ਸੰਭਾਲਣ ਤੋਂ ਬਾਅਦ ਸਿਰਫ਼ ਇਸ ਨਾਂ ਵਿੱਚ ਨਵੀਂ ਲਿਖਤ ਹੋਵੇਗੀ ਅਤੇ ਬਾਕੀਆਂ ਵਿੱਚ ਪੁਰਾਣੀ ਰਹੇਗੀ।"
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "ਇੰਨੀਆਂ ਵੱਡੀਆਂ ਫਾਇਲਾਂ ਸਿੱਧੀਆਂ ਡਿਸਕ ਤੋਂ ਪੜ੍ਹੀਆਂ ਜਾਂਦੀਆਂ ਹਨ, ਇਸ ਲਈ ਹੋ ਸਕਦਾ ਹੈ ਕਿ ਤਬਦੀਲੀ ਨੇ ਇਸ ਵਿੰਡੋ ਦੀ ਲਿਖਤ ਵੀ ਖ਼ਰਾਬ ਕਰ ਦਿੱਤੀ ਹੋਵੇ। ਸੰਭਾਲਣ ਤੋਂ ਪਹਿਲਾਂ ਜਾਂਚ ਕਰੋ।"
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "ਤੁਹਾਨੂੰ %s ਬਦਲਣ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਹੈ। ਆਪਣੀ ਲਿਖਤ ਹੋਰ ਫਾਇਲ ਵਿੱਚ ਰੱਖਣ ਲਈ “ਇੰਝ ਸੰਭਾਲੋ” ਵਰਤੋ।"
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "ਸੰਭਾਲਣ ਦੌਰਾਨ ਕਿਸੇ ਹੋਰ ਪਰੋਗਰਾਮ ਨੇ ਫਾਇਲ ਬਦਲ ਦਿੱਤੀ, ਇਸ ਲਈ ਉਸ ਨੂੰ ਉਵੇਂ ਹੀ ਛੱਡ ਦਿੱਤਾ ਗਿਆ। ਤੁਹਾਡੀ ਲਿਖਤ ਹਾਲੇ ਵੀ ਖੁੱਲ੍ਹੀ ਹੈ।"

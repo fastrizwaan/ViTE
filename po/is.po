@@ -953,3 +953,27 @@ msgstr "Sjálfgefið dökkt"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Sjálfgefið ljóst"
+
+msgid "Read-Only"
+msgstr "Skrifvarið"
+
+msgid "File Has Several Names"
+msgstr "Skráin hefur mörg nöfn"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Annað forrit hefur breytt %s síðan þú opnaðir hana. Ef þú vistar kemur þín útgáfa í stað hinnar. Til að halda báðum skaltu hætta við og nota „Vista sem“."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s er líka geymd undir öðrum nöfnum (harðir tenglar). Eftir vistun er nýi textinn aðeins undir þessu nafni en hin halda þeim gamla."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Svona stórar skrár eru lesnar beint af diskinum og því gæti breytingin líka hafa skemmt textann í þessum glugga. Athugaðu hann áður en þú vistar."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Þú hefur ekki heimild til að breyta %s. Notaðu „Vista sem“ til að geyma textann í annarri skrá."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Annað forrit breytti skránni á meðan verið var að vista, svo hún var látin óhreyfð. Textinn þinn er enn opinn."

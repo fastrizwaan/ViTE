@@ -957,3 +957,27 @@ msgstr "Zadano tamno"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Zadano svijetlo"
+
+msgid "Read-Only"
+msgstr "Samo za čitanje"
+
+msgid "File Has Several Names"
+msgstr "Datoteka ima više imena"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Drugi program promijenio je %s otkako ste je otvorili. Spremanje će tu inačicu zamijeniti vašom. Da biste zadržali obje, odustanite i upotrijebite „Spremi kao”."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s je spremljena i pod drugim imenima (čvrste poveznice). Nakon spremanja samo će ovo ime imati novi tekst, a ostala će zadržati stari."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Ovako velike datoteke čitaju se izravno s diska, pa je promjena mogla oštetiti i tekst u ovom prozoru. Provjerite ga prije spremanja."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Nemate dopuštenje za promjenu datoteke %s. Upotrijebite „Spremi kao” da biste tekst sačuvali u drugoj datoteci."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Drugi program promijenio je datoteku tijekom spremanja, pa je ostavljena kakva jest. Vaš je tekst još otvoren."

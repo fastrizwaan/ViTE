@@ -960,3 +960,27 @@ msgstr "Privzeto temno"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Privzeto svetlo"
+
+msgid "Read-Only"
+msgstr "Samo za branje"
+
+msgid "File Has Several Names"
+msgstr "Datoteka ima več imen"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Drug program je spremenil %s, odkar ste jo odprli. Shranjevanje bo to različico zamenjalo z vašo. Če želite obdržati obe, prekličite in uporabite »Shrani kot«."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s je shranjena tudi pod drugimi imeni (trde povezave). Po shranjevanju bo imelo novo besedilo samo to ime, druga pa bodo obdržala staro."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Tako velike datoteke se berejo neposredno z diska, zato je sprememba morda poškodovala tudi besedilo v tem oknu. Preverite ga, preden shranite."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Nimate dovoljenja za spreminjanje %s. Uporabite »Shrani kot«, da besedilo ohranite v drugi datoteki."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Drug program je med shranjevanjem spremenil datoteko, zato je ostala takšna, kot je. Vaše besedilo je še odprto."

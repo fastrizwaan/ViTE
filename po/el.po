@@ -959,3 +959,27 @@ msgstr "Προεπιλογή, σκούρο"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Προεπιλογή, φωτεινό"
+
+msgid "Read-Only"
+msgstr "Μόνο για ανάγνωση"
+
+msgid "File Has Several Names"
+msgstr "Το αρχείο έχει πολλά ονόματα"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Ένα άλλο πρόγραμμα άλλαξε το %s από τότε που το ανοίξατε. Η αποθήκευση θα αντικαταστήσει εκείνη την έκδοση με τη δική σας. Για να κρατήσετε και τις δύο, ακυρώστε και χρησιμοποιήστε «Αποθήκευση ως»."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "Το %s είναι αποθηκευμένο και με άλλα ονόματα (σκληροί σύνδεσμοι). Μετά την αποθήκευση, μόνο αυτό το όνομα θα έχει το νέο κείμενο και τα άλλα θα κρατήσουν το παλιό."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Τόσο μεγάλα αρχεία διαβάζονται απευθείας από τον δίσκο, οπότε η αλλαγή μπορεί να κατέστρεψε και το κείμενο σε αυτό το παράθυρο. Ελέγξτε το πριν το αποθηκεύσετε."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Δεν έχετε δικαίωμα να αλλάξετε το %s. Χρησιμοποιήστε «Αποθήκευση ως» για να κρατήσετε το κείμενό σας σε άλλο αρχείο."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Ένα άλλο πρόγραμμα άλλαξε το αρχείο κατά την αποθήκευση, γι' αυτό έμεινε ως έχει. Το κείμενό σας είναι ακόμα ανοιχτό."

@@ -954,3 +954,27 @@ msgstr "Domyślny ciemny"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Domyślny jasny"
+
+msgid "Read-Only"
+msgstr "Tylko do odczytu"
+
+msgid "File Has Several Names"
+msgstr "Plik ma kilka nazw"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Inny program zmienił %s od czasu otwarcia. Zapisanie zastąpi tamtą wersję Twoją. Aby zachować obie, anuluj i użyj „Zapisz jako”."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s jest zapisany także pod innymi nazwami (dowiązania twarde). Po zapisaniu tylko ta nazwa będzie mieć nowy tekst, a pozostałe zachowają stary."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Tak duże pliki są odczytywane bezpośrednio z dysku, więc zmiana mogła uszkodzić także tekst w tym oknie. Sprawdź go przed zapisaniem."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Nie masz uprawnień do zmiany %s. Użyj „Zapisz jako”, aby zachować tekst w innym pliku."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Inny program zmienił plik podczas zapisywania, więc pozostawiono go bez zmian. Twój tekst jest nadal otwarty."

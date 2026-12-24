@@ -973,3 +973,27 @@ msgstr "Sombre par défaut"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Clair par défaut"
+
+msgid "Read-Only"
+msgstr "Lecture seule"
+
+msgid "File Has Several Names"
+msgstr "Le fichier a plusieurs noms"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Un autre programme a modifié %s depuis que vous l’avez ouvert. L’enregistrement remplacera cette version par la vôtre. Pour garder les deux, annulez et utilisez « Enregistrer sous »."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s est aussi enregistré sous d’autres noms (liens physiques). Après l’enregistrement, seul ce nom aura le nouveau texte et les autres garderont l’ancien."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Les fichiers de cette taille sont lus directement sur le disque : la modification a donc pu aussi endommager le texte de cette fenêtre. Vérifiez-le avant d’enregistrer."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Vous n’avez pas l’autorisation de modifier %s. Utilisez « Enregistrer sous » pour garder votre texte dans un autre fichier."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Un autre programme a modifié le fichier pendant l’enregistrement ; il a donc été laissé tel quel. Votre texte est toujours ouvert."

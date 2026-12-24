@@ -953,3 +953,27 @@ msgstr "ნაგულისხმევი მუქი"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "ნაგულისხმევი ღია"
+
+msgid "Read-Only"
+msgstr "მხოლოდ წაკითხვადი"
+
+msgid "File Has Several Names"
+msgstr "ფაილს რამდენიმე სახელი აქვს"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "გახსნის შემდეგ სხვა პროგრამამ შეცვალა %s. შენახვა იმ ვერსიას თქვენით ჩაანაცვლებს. ორივეს დასატოვებლად გააუქმეთ და გამოიყენეთ „შენახვა, როგორც“."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s სხვა სახელებითაც ინახება (მყარი ბმულები). შენახვის შემდეგ ახალი ტექსტი მხოლოდ ამ სახელს ექნება, სხვებს კი ძველი დარჩება."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "ასეთი დიდი ფაილები პირდაპირ დისკიდან იკითხება, ამიტომ ცვლილებას შეიძლება ამ ფანჯრის ტექსტიც დაეზიანებინა. შენახვამდე შეამოწმეთ."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "არ გაქვთ %s-ის შეცვლის უფლება. ტექსტის სხვა ფაილში შესანახად გამოიყენეთ „შენახვა, როგორც“."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "შენახვისას ფაილი სხვა პროგრამამ შეცვალა, ამიტომ ის უცვლელად დარჩა. თქვენი ტექსტი კვლავ გახსნილია."

@@ -956,3 +956,27 @@ msgstr "Numatytoji tamsi"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Numatytoji šviesi"
+
+msgid "Read-Only"
+msgstr "Tik skaitymui"
+
+msgid "File Has Several Names"
+msgstr "Failas turi kelis pavadinimus"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Kita programa pakeitė %s po to, kai jį atvėrėte. Įrašant ta versija bus pakeista jūsiške. Norėdami išsaugoti abi, atsisakykite ir naudokite „Įrašyti taip“."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s taip pat saugomas kitais pavadinimais (standžiosios nuorodos). Įrašius, naująjį tekstą turės tik šis pavadinimas, o kiti išlaikys senąjį."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Tokie dideli failai skaitomi tiesiai iš disko, todėl pakeitimas galėjo sugadinti ir šiame lange esantį tekstą. Prieš įrašydami jį patikrinkite."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Neturite teisės keisti %s. Naudokite „Įrašyti taip“, kad išsaugotumėte tekstą kitame faile."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Kita programa pakeitė failą įrašymo metu, todėl jis paliktas toks, koks yra. Jūsų tekstas tebėra atvertas."

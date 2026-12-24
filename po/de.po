@@ -970,3 +970,27 @@ msgstr "Standard (dunkel)"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Standard (hell)"
+
+msgid "Read-Only"
+msgstr "Schreibgeschützt"
+
+msgid "File Has Several Names"
+msgstr "Datei hat mehrere Namen"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Ein anderes Programm hat %s geändert, seit Sie die Datei geöffnet haben. Beim Speichern wird diese Version durch Ihre ersetzt. Um beide zu behalten, brechen Sie ab und verwenden Sie „Speichern unter“."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s ist auch unter anderen Namen gespeichert (harte Links). Nach dem Speichern hat nur dieser Name den neuen Text, die anderen behalten den alten."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "So große Dateien werden direkt von der Festplatte gelesen. Die Änderung kann daher auch den Text in diesem Fenster beschädigt haben. Prüfen Sie ihn vor dem Speichern."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Sie dürfen %s nicht ändern. Mit „Speichern unter“ können Sie Ihren Text in einer anderen Datei speichern."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Ein anderes Programm hat die Datei während des Speicherns geändert, daher wurde sie so belassen. Ihr Text ist noch geöffnet."

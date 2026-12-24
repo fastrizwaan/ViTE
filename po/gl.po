@@ -954,3 +954,27 @@ msgstr "Predeterminado escuro"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Predeterminado claro"
+
+msgid "Read-Only"
+msgstr "Só lectura"
+
+msgid "File Has Several Names"
+msgstr "O ficheiro ten varios nomes"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Outro programa cambiou %s desde que o abriu. Ao gardar, esa versión substituirase pola súa. Para conservar as dúas, cancele e use «Gardar como»."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s tamén está gardado con outros nomes (ligazóns duras). Despois de gardar, só este nome terá o texto novo e os demais conservarán o antigo."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Os ficheiros tan grandes lense directamente do disco, polo que o cambio tamén puido danar o texto desta xanela. Revíseo antes de gardar."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Non ten permiso para cambiar %s. Use «Gardar como» para gardar o texto noutro ficheiro."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Outro programa cambiou o ficheiro mentres se gardaba, así que se deixou como estaba. O seu texto segue aberto."

@@ -954,3 +954,27 @@ msgstr "Predeterminat fosc"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Predeterminat clar"
+
+msgid "Read-Only"
+msgstr "Només de lectura"
+
+msgid "File Has Several Names"
+msgstr "El fitxer té diversos noms"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Un altre programa ha canviat %s des que l'heu obert. En desar, aquella versió se substituirà per la vostra. Per conservar-les totes dues, cancel·leu i useu «Anomena i desa»."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s també està desat amb altres noms (enllaços durs). Després de desar, només aquest nom tindrà el text nou i els altres conservaran l'antic."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Els fitxers tan grans es llegeixen directament del disc, de manera que el canvi també pot haver malmès el text d'aquesta finestra. Reviseu-lo abans de desar."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "No teniu permís per canviar %s. Useu «Anomena i desa» per desar el text en un altre fitxer."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Un altre programa ha canviat el fitxer mentre es desava, i per això s'ha deixat tal com estava. El vostre text continua obert."

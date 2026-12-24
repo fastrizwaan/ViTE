@@ -958,3 +958,27 @@ msgstr "По умолчанию, тёмная"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "По умолчанию, светлая"
+
+msgid "Read-Only"
+msgstr "Только для чтения"
+
+msgid "File Has Several Names"
+msgstr "У файла несколько имён"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Другая программа изменила %s после того, как вы его открыли. При сохранении та версия будет заменена вашей. Чтобы оставить обе, нажмите «Отмена» и используйте «Сохранить как»."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s хранится и под другими именами (жёсткие ссылки). После сохранения новый текст будет только под этим именем, а под остальными останется старый."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Такие большие файлы читаются прямо с диска, поэтому изменение могло повредить и текст в этом окне. Проверьте его перед сохранением."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "У вас нет прав на изменение %s. Используйте «Сохранить как», чтобы сохранить текст в другом файле."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Другая программа изменила файл во время сохранения, поэтому он оставлен как есть. Ваш текст всё ещё открыт."

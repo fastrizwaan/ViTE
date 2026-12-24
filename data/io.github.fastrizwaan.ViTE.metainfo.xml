@@ -82,6 +82,20 @@
   </supports>
 
   <releases>
+    <release version="0.4" date="2026-12-25">
+      <url type="details">https://github.com/fastrizwaan/ViTE/releases/tag/v0.4</url>
+      <description>
+        <ul>
+          <li>Fixed a crash, with loss of unsaved text, when another program shortened or rewrote an open file</li>
+          <li>When another program changes an open file, ViTE shows the new text and keeps your place; if you have edited the file, or it is bigger than 32 MB, it offers to reload it instead</li>
+          <li>Saving asks before it replaces a newer version of the file that another program has written</li>
+          <li>Changes shortly after a save, through links, or by files moved in from another folder are noticed</li>
+          <li>Files you may not change are marked Read-Only and are no longer replaced</li>
+          <li>Files that mix different line endings keep them, until you choose one</li>
+          <li>Saved files are safer when the power fails</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3" date="2026-12-24">
       <url type="details">https://github.com/fastrizwaan/ViTE/releases/tag/v0.3</url>
       <description>

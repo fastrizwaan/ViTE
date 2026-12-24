@@ -955,3 +955,27 @@ msgstr "Default Dark"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Default Light"
+
+msgid "Read-Only"
+msgstr "Read-Only"
+
+msgid "File Has Several Names"
+msgstr "File Has Several Names"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "You do not have permission to change %s. Use Save As to keep your text in another file."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Another program changed the file during the save, so it was left as it is. Your text is still open."

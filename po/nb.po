@@ -956,3 +956,27 @@ msgstr "Standard mørk"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Standard lys"
+
+msgid "Read-Only"
+msgstr "Skrivebeskyttet"
+
+msgid "File Has Several Names"
+msgstr "Filen har flere navn"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Et annet program har endret %s siden du åpnet den. Hvis du lagrer, erstattes den versjonen med din. Avbryt og bruk «Lagre som» for å beholde begge."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s er også lagret under andre navn (harde lenker). Etter lagring har bare dette navnet den nye teksten, og de andre beholder den gamle."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Så store filer leses direkte fra disken, så endringen kan også ha skadet teksten i dette vinduet. Kontroller den før du lagrer."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Du har ikke tillatelse til å endre %s. Bruk «Lagre som» for å beholde teksten i en annen fil."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Et annet program endret filen under lagringen, så den ble latt være som den er. Teksten din er fortsatt åpen."

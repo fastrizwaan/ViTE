@@ -957,3 +957,27 @@ msgstr "Alapértelmezett sötét"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Alapértelmezett világos"
+
+msgid "Read-Only"
+msgstr "Csak olvasható"
+
+msgid "File Has Several Names"
+msgstr "A fájlnak több neve van"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Egy másik program módosította ezt a megnyitása óta: %s. A mentés azt a változatot az Önével cseréli le. Ha mindkettőt meg szeretné tartani, szakítsa meg, és használja ezt: „Mentés másként”."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s más neveken is tárolva van (hard linkek). Mentés után csak ezen a néven lesz az új szöveg, a többi a régit tartja meg."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Az ekkora fájlokat a program közvetlenül a lemezről olvassa, ezért a változás az ablakban lévő szöveget is károsíthatta. Mentés előtt ellenőrizze."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Nincs jogosultsága módosítani ezt: %s. A „Mentés másként” paranccsal másik fájlban őrizheti meg a szövegét."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Egy másik program mentés közben módosította a fájlt, ezért az érintetlen maradt. A szövege továbbra is nyitva van."

@@ -940,3 +940,27 @@ msgstr "Escur per defaut"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Clar per defaut"
+
+msgid "Read-Only"
+msgstr "Lectura sola"
+
+msgid "File Has Several Names"
+msgstr "Lo fichièr a mantun nom"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Un autre programa a modificat %s dempuèi que l'avètz dobèrt. L'enregistrament remplaçarà aquela version per la vòstra. Per gardar las doas, anullatz e utilizatz « Enregistrar jos »."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s es tanben enregistrat jos d'autres noms (ligams fisics). Aprèp l'enregistrament, sonque aqueste nom aurà lo tèxt novèl e los autres gardaràn l'ancian."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Los fichièrs tan grands son legits dirèctament sul disc : la modificacion a donc pogut tanben damatjar lo tèxt d'aquesta fenèstra. Verificatz-lo abans d'enregistrar."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Avètz pas la permission de modificar %s. Utilizatz « Enregistrar jos » per gardar vòstre tèxt dins un autre fichièr."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Un autre programa a modificat lo fichièr pendent l'enregistrament, doncas es estat daissat tal coma es. Vòstre tèxt es encara dobèrt."

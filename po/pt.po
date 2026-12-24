@@ -967,3 +967,27 @@ msgstr "Predefinido escuro"
 #: src/theme-manager.c:1966
 msgid "Default Light"
 msgstr "Predefinido claro"
+
+msgid "Read-Only"
+msgstr "Só de leitura"
+
+msgid "File Has Several Names"
+msgstr "O ficheiro tem vários nomes"
+
+#, c-format
+msgid "Another program has changed %s since you opened it. Saving replaces that version with yours. To keep both, cancel and use Save As."
+msgstr "Outro programa alterou %s desde que o abriu. Ao gravar, essa versão será substituída pela sua. Para manter ambas, cancele e use “Gravar como”."
+
+#, c-format
+msgid "%s is also stored under other names (hard links). After saving, only this name has the new text and the others keep the old one."
+msgstr "%s também está gravado com outros nomes (ligações fixas). Depois de gravar, só este nome terá o texto novo e os outros manterão o antigo."
+
+msgid "Files this big are read directly from the disk, so the change may also have damaged the text in this window. Check it before you save."
+msgstr "Os ficheiros deste tamanho são lidos diretamente do disco, pelo que a alteração também pode ter danificado o texto desta janela. Verifique-o antes de gravar."
+
+#, c-format
+msgid "You do not have permission to change %s. Use Save As to keep your text in another file."
+msgstr "Não tem permissão para alterar %s. Use “Gravar como” para guardar o texto noutro ficheiro."
+
+msgid "Another program changed the file during the save, so it was left as it is. Your text is still open."
+msgstr "Outro programa alterou o ficheiro durante a gravação, por isso foi deixado como está. O seu texto continua aberto."
