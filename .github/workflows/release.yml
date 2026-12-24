@@ -46,7 +46,7 @@ jobs:
       # flatpak-builder needs to create namespaces.
       options: --privileged
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check the version and the metadata
         run: |
@@ -72,7 +72,7 @@ jobs:
           flatpak install -y --noninteractive --or-update flathub "org.freedesktop.Platform.GL.default//$MESA"
 
       # The libraries ViTE bundles, so that only ViTE itself is built each time
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .flatpak-builder
           key: flatpak-builder-${{ matrix.arch }}-${{ hashFiles(env.MANIFEST) }}
@@ -101,7 +101,7 @@ jobs:
           # Does it start? Every symbol is looked up; --help needs no display.
           LD_BIND_NOW=1 "out/ViTE-$VER-${{ matrix.arch }}.AppImage" --appimage-extract-and-run --help
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vite-${{ matrix.arch }}
           path: out/*
@@ -116,8 +116,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: out
           merge-multiple: true
