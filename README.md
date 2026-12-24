@@ -31,7 +31,7 @@ These are results from one computer. Yours will differ, mostly depending on how 
 
 ## Why it stays light
 
-Most editors load the whole file into memory. ViTE leaves it on disk and only prepares the part you are looking at. Your changes, undo history and large copies are kept on disk too.
+Most editors load the whole file into memory. ViTE leaves big files (over 32 MB) on disk and only prepares the part you are looking at. Your changes, undo history and large copies are kept on disk too.
 
 This means big edits need some free disk space. The temporary files disappear when you close ViTE.
 
@@ -84,9 +84,10 @@ Most of these are in the main menu (☰), under **View** and **Document**, or in
 ### Looking after your files
 
 - **Text from anywhere.** ViTE recognizes files from other systems and languages (UTF-8, UTF-16, Windows, Chinese, Japanese, Korean, Cyrillic and many more) and saves them back the same way. To convert a file, pick another encoding from the status bar or the Document menu and save.
-- **Line endings** for Windows, Linux and old Mac files stay as they were, or can be converted. Useful when a script from Windows won't run on Linux.
+- **Line endings** for Windows, Linux and old Mac files stay as they were, even in a file that mixes them, or can be converted. Useful when a script from Windows won't run on Linux.
 - **A warning before anything is lost**, if some characters can't be saved in the encoding you chose
-- **Outside changes noticed.** If another program changes your open file, ViTE offers to reload it. F5 reloads it any time.
+- **Outside changes noticed.** If another program changes your open file, ViTE shows the new text and keeps your place. If you have edited the file, or it is bigger than 32 MB, ViTE offers to reload it instead. F5 reloads it any time.
+- **Nothing overwritten by accident.** If the file on disk is newer than the text you see, saving asks first. Files you may not change are marked Read-Only and stay as they are.
 - **Printing** (Ctrl+P) with the file name and page numbers on each page, and line numbers if you have them turned on
 
 ViTE speaks 50 languages, including right-to-left ones such as Arabic, Persian and Hebrew, and four more in part (Abkhaz, Friulian, Interlingue and Kabyle). It follows your system language. Many of the translations were made by machine, so if something reads oddly in your language, please [tell us](https://github.com/fastrizwaan/ViTE/issues) or fix its file in the `po` folder.

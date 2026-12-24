@@ -1668,6 +1668,44 @@ editor_widget_get_selected_text(EditorWidget *self)
 }
 
 void
+editor_widget_get_caret_place(EditorWidget *self, size_t *line, size_t *column)
+{
+    *line = *column = 0;
+    if (!self->doc || !self->cursors || self->cursors->len == 0) return;
+    size_t offset = g_array_index(self->cursors, EditorCursor, 0).cursor_offset;
+    *line = document_get_line_of_offset(self->doc, offset);
+    *column = offset - document_get_offset_of_line(self->doc, *line);
+}
+
+/* One caret without a selection, as near to the place as the text allows. Does not scroll. */
+void
+editor_widget_set_caret_place(EditorWidget *self, size_t line, size_t column)
+{
+    if (!self->doc || !self->cursors) return;
+    size_t lines = document_get_line_count(self->doc);
+    if (lines == 0) line = column = 0;
+    else if (line >= lines) line = lines - 1;
+
+    size_t start = document_get_offset_of_line(self->doc, line);
+    size_t offset = start + MIN(column, document_get_line_length(self->doc, line));
+    offset = MIN(offset, document_get_length(self->doc));
+    if (offset > start) offset = editor_widget_snap_to_char_start(self, offset);
+
+    g_array_set_size(self->cursors, 0);
+    editor_widget_add_cursor(self, offset);
+    self->cursor_offset = self->selection_anchor = offset;
+    self->has_bracket_match = FALSE;
+    g_signal_emit(self, editor_signals[CURSOR_MOVED], 0, (guint)line, (guint)(offset - start));
+    gtk_widget_queue_draw(GTK_WIDGET(self));
+}
+
+gboolean
+editor_widget_is_filtered(EditorWidget *self)
+{
+    return self->filtered_lines != NULL;
+}
+
+void
 editor_widget_get_cursor_position(EditorWidget *self, size_t *line, size_t *col)
 {
     if (!self->cursors || self->cursors->len == 0) {

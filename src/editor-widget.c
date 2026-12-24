@@ -1202,7 +1202,7 @@ editor_widget_set_line_ending(EditorWidget *self, const char *line_ending_id)
     if (g_strcmp0(line_ending_id, "crlf") == 0) type = NEWLINE_CRLF;
     else if (g_strcmp0(line_ending_id, "cr") == 0) type = NEWLINE_CR;
     
-    document_set_newline_type(self->doc, type);
+    document_convert_newlines(self->doc, type);
     /* No redraw needed usually, unless we visualize line endings, but we don't yet. */
 }
 

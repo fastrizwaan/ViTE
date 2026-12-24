@@ -15,6 +15,24 @@
 
 /* Forward declarations */
 static int document_snapshot_to_fd(Document *doc);
+static char *resolve_save_target(const char *path);
+
+/* Which version of a file is on disk. Size and full-precision time tell versions apart;
+ * the inode does not help, as it is not stable on every file system. */
+typedef struct {
+    gboolean exists;
+    off_t size;
+    struct timespec mtime;
+} FileStamp;
+
+#define DISK_CHECK_DELAY_MS 200
+#define DISK_SETTLE_MAX_US (2 * G_TIME_SPAN_SECOND)
+
+static FileStamp
+file_stamp_from_stat(const struct stat *st)
+{
+    return (FileStamp){ TRUE, st->st_size, st->st_mtim };
+}
 
 static gboolean
 file_monitor_event_may_change_content(GFileMonitorEvent event_type)
@@ -26,19 +44,9 @@ file_monitor_event_may_change_content(GFileMonitorEvent event_type)
         case G_FILE_MONITOR_EVENT_CREATED:
         case G_FILE_MONITOR_EVENT_DELETED:
         case G_FILE_MONITOR_EVENT_RENAMED:
-            return TRUE;
-#ifdef G_FILE_MONITOR_EVENT_MOVED
-        case G_FILE_MONITOR_EVENT_MOVED:
-            return TRUE;
-#endif
-#ifdef G_FILE_MONITOR_EVENT_MOVED_IN
         case G_FILE_MONITOR_EVENT_MOVED_IN:
-            return TRUE;
-#endif
-#ifdef G_FILE_MONITOR_EVENT_MOVED_OUT
         case G_FILE_MONITOR_EVENT_MOVED_OUT:
             return TRUE;
-#endif
         default:
             return FALSE;
     }
@@ -93,7 +101,14 @@ struct _Document {
     
     /* External File Monitoring */
     GFileMonitor *file_monitor;
-    GDateTime *last_mtime;
+    FileStamp disk_base;    /* the version our text comes from */
+    FileStamp disk_seen;    /* the version the views were last told about */
+    FileStamp disk_pending; /* the version being loaded */
+    FileStamp disk_polled;  /* the version found by the last look at a changing file */
+    gint64 disk_check_start;
+    guint disk_check_id;
+    FileStamp save_checked; /* the version that document_check_save_conflict() judged */
+    gboolean has_save_checked;
     GList *ext_mod_callbacks; /* List of struct { func, user_data } */
 
     int busy; /* running tasks that rewrite the document, see document_is_busy() */
@@ -191,20 +206,23 @@ document_snapshot_to_fd(Document *doc)
     return w.fd;
 }
 
-static void
-document_set_last_mtime_from_info(Document *doc, GFileInfo *info)
+/* The state of the file on disk now. Links are followed. */
+static FileStamp
+file_stamp_read(const char *path)
 {
-    GDateTime *mtime;
+    FileStamp stamp = {0};
+    struct stat st;
+    if (path && stat(path, &st) == 0) stamp = file_stamp_from_stat(&st);
+    return stamp;
+}
 
-    if (!doc || !info) return;
-
-    mtime = g_file_info_get_modification_date_time(info);
-    if (!mtime) return;
-
-    if (doc->last_mtime) {
-        g_date_time_unref(doc->last_mtime);
-    }
-    doc->last_mtime = g_date_time_ref(mtime);
+static gboolean
+file_stamp_equal(const FileStamp *a, const FileStamp *b)
+{
+    if (a->exists != b->exists) return FALSE;
+    return !a->exists || (a->size == b->size &&
+                          a->mtime.tv_sec == b->mtime.tv_sec &&
+                          a->mtime.tv_nsec == b->mtime.tv_nsec);
 }
 
 /* Modified = the undo stack top differs from the state recorded at save time.
@@ -308,9 +326,7 @@ document_free(Document *doc)
         g_file_monitor_cancel(doc->file_monitor);
         g_object_unref(doc->file_monitor);
     }
-    if (doc->last_mtime) {
-        g_date_time_unref(doc->last_mtime);
-    }
+    if (doc->disk_check_id) g_source_remove(doc->disk_check_id);
 
     piece_table_free(doc->pt);
     undo_stack_free(doc->undo_stack);
@@ -331,6 +347,47 @@ document_get_file_path(Document *doc)
     return doc->file_path;
 }
 
+/* Tell the views if the file is now a version that they have not been told about */
+static gboolean
+disk_check_cb(gpointer user_data)
+{
+    Document *doc = user_data;
+
+    /* A load compares with the file itself when it ends; tasks must not be disturbed */
+    if (doc->pending_file_path || document_is_busy(doc)) return G_SOURCE_CONTINUE;
+
+    /* Half-written files would lose the user's place, so wait until the file stays the same.
+       An empty one is most likely about to be written. A log never rests: do not wait long. */
+    FileStamp now = file_stamp_read(doc->file_path);
+    gboolean settled = file_stamp_equal(&now, &doc->disk_polled) &&
+                       !(now.exists && now.size == 0 && doc->disk_base.size > 0);
+    doc->disk_polled = now;
+    if (!settled && g_get_monotonic_time() - doc->disk_check_start < DISK_SETTLE_MAX_US) return G_SOURCE_CONTINUE;
+    doc->disk_check_id = 0;
+
+    if (!now.exists || file_stamp_equal(&now, &doc->disk_seen)) return G_SOURCE_REMOVE;
+    doc->disk_seen = now;
+    if (file_stamp_equal(&now, &doc->disk_base)) return G_SOURCE_REMOVE;
+
+    document_ref(doc); /* a callback may let go of it */
+    for (GList *l = doc->ext_mod_callbacks, *next; l != NULL; l = next) {
+        next = l->next;
+        ExtModCallbackData *cb = l->data;
+        cb->func(doc, cb->user_data);
+    }
+    document_free(doc);
+    return G_SOURCE_REMOVE;
+}
+
+static void
+schedule_disk_check(Document *doc)
+{
+    if (doc->disk_check_id) return;
+    doc->disk_polled = file_stamp_read(doc->file_path);
+    doc->disk_check_start = g_get_monotonic_time();
+    doc->disk_check_id = g_timeout_add(DISK_CHECK_DELAY_MS, disk_check_cb, doc);
+}
+
 static void
 on_file_changed (GFileMonitor *monitor G_GNUC_UNUSED,
                  GFile *file G_GNUC_UNUSED,
@@ -339,75 +396,38 @@ on_file_changed (GFileMonitor *monitor G_GNUC_UNUSED,
                  gpointer user_data)
 {
     Document *doc = (Document *)user_data;
-    GFile *current_file;
-    GFileInfo *info;
-    GDateTime *mtime;
-
     if (!doc || !doc->file_path) return;
-    if (!file_monitor_event_may_change_content(event_type)) return;
+    if (file_monitor_event_may_change_content(event_type)) schedule_disk_check(doc);
+}
 
-    current_file = g_file_new_for_path(doc->file_path);
-    info = g_file_query_info(current_file,
-                             G_FILE_ATTRIBUTE_TIME_MODIFIED "," G_FILE_ATTRIBUTE_TIME_MODIFIED_USEC,
-                             G_FILE_QUERY_INFO_NONE, NULL, NULL);
-    if (!info) {
-        g_object_unref(current_file);
-        return;
-    }
-
-    mtime = g_file_info_get_modification_date_time(info);
-    if (mtime) {
-        gboolean changed = TRUE;
-        if (doc->last_mtime) {
-            GTimeSpan diff = g_date_time_difference(mtime, doc->last_mtime);
-            if (diff < 0) diff = -diff;
-            
-            /* Tolerate up to 2 seconds of difference to account for filesystem 
-             * rounding, cache delays, and async monitor events. */
-            if (diff <= G_TIME_SPAN_SECOND * 2) {
-                changed = FALSE;
-            }
-        }
-        
-        if (changed) {
-            document_set_last_mtime_from_info(doc, info);
-            /* File changed externally */
-            for (GList *l = doc->ext_mod_callbacks; l != NULL; l = l->next) {
-                ExtModCallbackData *cb = l->data;
-                cb->func(doc, cb->user_data);
-            }
-        }
-    }
-
-    g_object_unref(info);
-    g_object_unref(current_file);
+/* The text of the document is the one of this version of the file */
+static void
+set_disk_base(Document *doc, FileStamp stamp)
+{
+    doc->disk_base = doc->disk_seen = stamp;
 }
 
 void
 document_set_file_path(Document *doc, const char *path)
 {
+    char *new_path = path ? g_strdup(path) : NULL; /* path may be doc->file_path */
     g_free(doc->file_path);
-    doc->file_path = path ? g_strdup(path) : NULL;
+    doc->file_path = new_path;
 
     if (doc->file_monitor) {
         g_file_monitor_cancel(doc->file_monitor);
         g_object_unref(doc->file_monitor);
         doc->file_monitor = NULL;
     }
-    
-    if (doc->last_mtime) {
-        g_date_time_unref(doc->last_mtime);
-        doc->last_mtime = NULL;
-    }
+
+    set_disk_base(doc, file_stamp_read(doc->file_path));
 
     if (doc->file_path) {
-        GFile *file = g_file_new_for_path(doc->file_path);
+        /* Watch the real file: writing to it does not touch a link that leads there */
+        char *target = resolve_save_target(doc->file_path);
+        GFile *file = g_file_new_for_path(target);
         GError *error = NULL;
-        GFileMonitorFlags monitor_flags = G_FILE_MONITOR_NONE;
-#ifdef G_FILE_MONITOR_WATCH_MOVES
-        monitor_flags |= G_FILE_MONITOR_WATCH_MOVES;
-#endif
-        doc->file_monitor = g_file_monitor_file(file, monitor_flags, NULL, &error);
+        doc->file_monitor = g_file_monitor_file(file, G_FILE_MONITOR_WATCH_MOVES, NULL, &error);
         
         if (doc->file_monitor) {
             g_signal_connect(doc->file_monitor, "changed", G_CALLBACK(on_file_changed), doc);
@@ -415,17 +435,36 @@ document_set_file_path(Document *doc, const char *path)
             g_warning("Failed to create file monitor for %s: %s", doc->file_path, error->message);
             g_error_free(error);
         }
-        
-        GFileInfo *info = g_file_query_info(file,
-                                            G_FILE_ATTRIBUTE_TIME_MODIFIED "," G_FILE_ATTRIBUTE_TIME_MODIFIED_USEC,
-                                            G_FILE_QUERY_INFO_NONE, NULL, NULL);
-        if (info) {
-            document_set_last_mtime_from_info(doc, info);
-            g_object_unref(info);
-        }
-        
         g_object_unref(file);
+        g_free(target);
     }
+}
+
+DocumentSaveConflict
+document_check_save_conflict(Document *doc, const char *path)
+{
+    if (!doc || !path || g_strcmp0(path, doc->file_path) != 0) return DOCUMENT_SAVE_SAFE;
+
+    struct stat st;
+    gboolean exists = stat(path, &st) == 0;
+    FileStamp now = exists ? file_stamp_from_stat(&st) : (FileStamp){0};
+    doc->save_checked = now;
+    doc->has_save_checked = TRUE;
+    if (!exists) return DOCUMENT_SAVE_SAFE; /* nothing there to lose */
+    if (!file_stamp_equal(&now, &doc->disk_base)) return DOCUMENT_SAVE_CHANGED_ON_DISK;
+    return st.st_nlink > 1 ? DOCUMENT_SAVE_HARD_LINKED : DOCUMENT_SAVE_SAFE;
+}
+
+gboolean
+document_shares_file(Document *doc)
+{
+    return doc && piece_table_maps_file(doc->pt);
+}
+
+gboolean
+document_is_read_only(Document *doc)
+{
+    return doc && doc->file_path && access(doc->file_path, F_OK) == 0 && access(doc->file_path, W_OK) != 0;
 }
 
 char *
@@ -1284,6 +1323,14 @@ NewlineType
 document_get_newline_type(Document *doc)
 {
     return doc ? piece_table_get_newline_type(doc->pt) : NEWLINE_LF;
+}
+
+void
+document_convert_newlines(Document *doc, NewlineType type)
+{
+    if (!doc) return;
+    piece_table_set_newline_type(doc->pt, type);
+    piece_table_set_mixed_newlines(doc->pt, FALSE);
 }
 
 void
@@ -2171,6 +2218,8 @@ document_load_file_async(Document *doc, const char *filename, GCancellable *canc
 
     g_free(doc->pending_file_path);
     doc->pending_file_path = filename ? g_strdup(filename) : NULL;
+    /* Before reading: whatever is written from now on counts as a change */
+    doc->disk_pending = file_stamp_read(filename);
     
     DocLoadCtx *ctx = g_new0(DocLoadCtx, 1);
     ctx->doc = document_ref(doc);
@@ -2199,6 +2248,8 @@ document_load_file_finish(Document *doc, GAsyncResult *res, GError **error)
             char *loaded_path = g_steal_pointer(&doc->pending_file_path);
             document_set_file_path(doc, loaded_path);
             g_free(loaded_path);
+            set_disk_base(doc, doc->disk_pending);
+            schedule_disk_check(doc); /* it may have changed while loading */
         }
         
         doc->saved_serial = undo_stack_state_serial(doc->undo_stack);
@@ -2527,6 +2578,7 @@ struct _DocumentSaveTask {
     char *path;        /* as the user knows it; may be a symlink */
     char *target_path; /* the real file that gets replaced */
     char *temp_path;
+    FileStamp replaces; /* the version of target_path that may be replaced */
     int fd;
     PieceTableSaveTask *pt_task;
 };
@@ -2568,6 +2620,13 @@ document_save_task_free(DocumentSaveTask *task)
     g_free(task);
 }
 
+static void
+set_changed_during_save_error(GError **error)
+{
+    g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_WRONG_ETAG,
+                        _("Another program changed the file during the save, so it was left as it is. Your text is still open."));
+}
+
 DocumentSaveTask *
 document_save_async_start(Document *doc, const char *path, GError **error)
 {
@@ -2581,6 +2640,28 @@ document_save_async_start(Document *doc, const char *path, GError **error)
     task->path = g_strdup(path);
     task->target_path = resolve_save_target(path);
     task->fd = -1;
+    task->replaces = file_stamp_read(task->target_path);
+    
+    /* The user has agreed to replace the version that was checked, not a later one */
+    if (doc->has_save_checked && g_strcmp0(path, doc->file_path) == 0) {
+        doc->has_save_checked = FALSE;
+        if (task->replaces.exists && !file_stamp_equal(&task->replaces, &doc->save_checked)) {
+            set_changed_during_save_error(error);
+            document_save_task_free(task);
+            return NULL;
+        }
+    }
+    
+    /* rename() only asks the folder for permission, not the file */
+    if (task->replaces.exists && access(task->target_path, W_OK) != 0) {
+        int err = errno;
+        char *name = g_path_get_basename(task->target_path);
+        g_set_error(error, G_IO_ERROR, g_io_error_from_errno(err),
+                    _("You do not have permission to change %s. Use Save As to keep your text in another file."), name);
+        g_free(name);
+        document_save_task_free(task);
+        return NULL;
+    }
     
     char *dir = g_path_get_dirname(task->target_path);
     size_t total_size = document_get_length(doc);
@@ -2636,21 +2717,50 @@ document_save_async_step(DocumentSaveTask *task, gint64 budget_us, double *progr
     return piece_table_save_async_step(task->pt_task, budget_us, progress_out);
 }
 
+/* Make the rename itself survive a power cut. Not every file system can do this. */
+static void
+sync_folder_of(const char *path)
+{
+    char *dir = g_path_get_dirname(path);
+    int fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd >= 0) {
+        if (fsync(fd) != 0) g_debug("Could not sync %s: %s", dir, strerror(errno));
+        close(fd);
+    }
+    g_free(dir);
+}
+
 void
 document_save_async_finish(DocumentSaveTask *task, GError **error)
 {
     if (!task) return;
     
+    struct stat written, installed;
     GError *write_err = piece_table_save_async_get_error(task->pt_task);
+    FileStamp now = file_stamp_read(task->target_path);
     if (write_err) {
         g_propagate_error(error, write_err);
-    } else if (rename(task->temp_path, task->target_path) < 0) {
+    } else if (now.exists && !file_stamp_equal(&now, &task->replaces)) {
+        set_changed_during_save_error(error);
+    } else if (fstat(task->fd, &written) != 0 || rename(task->temp_path, task->target_path) < 0) {
         int err = errno;
         g_set_error(error, G_IO_ERROR, g_io_error_from_errno(err),
                     _("The file could not be replaced: %s"), strerror(err));
     } else {
         g_clear_pointer(&task->temp_path, g_free);
-        document_set_file_path(task->doc, task->path); /* also records the new mtime */
+        sync_folder_of(task->target_path);
+        close(task->fd);
+        task->fd = -1;
+        document_set_file_path(task->doc, task->path);
+        /* Network file systems may adjust the time when the file is closed. A different
+           inode means that someone already replaced our version: that is a change. */
+        if (stat(task->target_path, &installed) == 0 &&
+            installed.st_dev == written.st_dev && installed.st_ino == written.st_ino &&
+            installed.st_size == written.st_size) {
+            written = installed;
+        }
+        set_disk_base(task->doc, file_stamp_from_stat(&written));
+        schedule_disk_check(task->doc);
         document_mark_saved(task->doc);
     }
     document_save_task_free(task);

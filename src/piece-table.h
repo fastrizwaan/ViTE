@@ -107,6 +107,7 @@ typedef struct {
     FileEncoding encoding;
     NewlineType newline_style;
     gboolean has_bom;
+    gboolean mixed_newlines; /* the file mixes line endings: save each line with its own */
     gboolean is_mmapped;
     char *mmap_base;
     size_t mmap_size;
@@ -222,6 +223,11 @@ void piece_table_print_tree(PieceTable *pt);
 
 void piece_table_set_newline_type(PieceTable *pt, NewlineType type);
 NewlineType piece_table_get_newline_type(PieceTable *pt);
+/* TRUE: saving keeps the different line endings of the file instead of making them equal */
+void piece_table_set_mixed_newlines(PieceTable *pt, gboolean mixed);
+gboolean piece_table_get_mixed_newlines(PieceTable *pt);
+/* TRUE: the text is read from the opened file itself, so writing into that changes it */
+gboolean piece_table_maps_file(PieceTable *pt);
 
 void piece_table_set_encoding(PieceTable *pt, FileEncoding enc);
 FileEncoding piece_table_get_encoding(PieceTable *pt);

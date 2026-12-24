@@ -35,6 +35,10 @@ void editor_widget_scroll_to_cursor(EditorWidget *self);
 GtkAdjustment *editor_widget_get_vadjustment(EditorWidget *self);
 void editor_widget_refresh_syntax(EditorWidget *self);
 void editor_widget_reset_cursor_to_start(EditorWidget *self);
+/* The primary caret as line and byte column, to find the place again after a reload */
+void editor_widget_get_caret_place(EditorWidget *self, size_t *line, size_t *column);
+void editor_widget_set_caret_place(EditorWidget *self, size_t line, size_t column);
+gboolean editor_widget_is_filtered(EditorWidget *self);
 char *editor_widget_get_selected_text(EditorWidget *self);
 void editor_widget_scroll_to_line(EditorWidget *self, size_t line);
 void editor_widget_get_cursor_position(EditorWidget *self, size_t *line, size_t *col);

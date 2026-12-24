@@ -43,6 +43,8 @@ gboolean document_is_modified(Document *doc);
 void document_mark_saved(Document *doc);
 void document_set_newline_type(Document *doc, NewlineType type);
 NewlineType document_get_newline_type(Document *doc);
+/* The user picked a line ending: all lines get it, also in a file that mixed several */
+void document_convert_newlines(Document *doc, NewlineType type);
 void document_set_encoding(Document *doc, FileEncoding enc);
 FileEncoding document_get_encoding(Document *doc);
 void document_add_modification_callback(Document *doc, void (*func)(Document *doc, gboolean modified, void *user_data), void *user_data);
@@ -60,6 +62,20 @@ gboolean document_check_encoding_lossy(Document *doc);
 typedef struct _DocumentSaveTask DocumentSaveTask;
 typedef void (*DocumentSaveProgressCallback)(double progress, gboolean finished, gpointer user_data);
 
+/* What the user should agree to before the document is saved over its own file */
+typedef enum {
+    DOCUMENT_SAVE_SAFE,
+    DOCUMENT_SAVE_CHANGED_ON_DISK, /* another program wrote a version we have not loaded */
+    DOCUMENT_SAVE_HARD_LINKED      /* the other names of the file would keep the old text */
+} DocumentSaveConflict;
+DocumentSaveConflict document_check_save_conflict(Document *doc, const char *path);
+/* TRUE if a program that writes into the opened file also changes our text (big files) */
+gboolean document_shares_file(Document *doc);
+/* TRUE if the file exists and the user may not write to it */
+gboolean document_is_read_only(Document *doc);
+
+/* Replaces the version seen by the last document_check_save_conflict() for this path, or else
+ * the one on disk now. If there is another one by then, the save fails and that one is kept. */
 DocumentSaveTask *document_save_async_start(Document *doc, const char *path, GError **error);
 gboolean document_save_async_step(DocumentSaveTask *task, gint64 budget_us, double *progress_out);
 void document_save_async_finish(DocumentSaveTask *task, GError **error);

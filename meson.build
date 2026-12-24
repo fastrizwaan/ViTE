@@ -110,26 +110,18 @@ install_data(
   install_dir: join_paths(get_option('datadir'), 'icons', 'hicolor', 'scalable', 'actions')
 )
 
-# Reproduction Test (disabled - test file doesn't exist)
-# test_sources = files(
-#   'tests/reproduce_crash.c',
-#   'src/piece-table.c',
-#   'src/document.c',
-#   'src/undo.c',
-#   'src/preferences.c',
-#   'src/syntax.c',
-#   'src/editor-widget.c',
-#   'src/find-replace-bar.c',
-#   'src/tab.c',
-#   'src/tab-bar.c',
-#   'src/fading-label.c',
-#   'src/compact-matches.c'
-# )
-
-# reproduce_crash_exe = executable('reproduce_crash',
-#   test_sources,
-#   dependencies : [gtk_dep, adw_dep, m_dep],
-#   install : false)
+# Tests: meson test -C build
+document_test = executable('document-test',
+  'src/document-test.c',
+  'src/document.c',
+  'src/piece-table.c',
+  'src/undo.c',
+  'src/compact-matches.c',
+  'src/resource-check.c',
+  dependencies : [gtk_dep, m_dep, uchardet_dep],
+  build_by_default : false,
+  install : false)
+test('document', document_test)
 
 # Install AppData/AppStream metadata, with its translations
 i18n.merge_file(

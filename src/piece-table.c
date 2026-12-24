@@ -116,6 +116,16 @@ guarded_map_add(const void *base, size_t len)
     g_mutex_unlock(&guarded_maps_lock);
 }
 
+static gboolean
+guarded_map_contains(const void *base)
+{
+    if (!base) return FALSE;
+    for (int i = 0; i < MAX_GUARDED_MAPS; i++) {
+        if (__atomic_load_n(&guarded_maps[i].base, __ATOMIC_ACQUIRE) == (size_t)base) return TRUE;
+    }
+    return FALSE;
+}
+
 /* munmap() for a mapping that may be guarded */
 static void
 guarded_munmap(void *base, size_t len)
@@ -821,7 +831,8 @@ detect_newline_style_raw(const char *data, size_t size, FileEncoding enc, Newlin
 static const char *
 find_next_newline(const char *ptr, const char *end, int *nl_len)
 {
-    if (ptr >= end) return NULL;
+    /* NULL: an earlier search came up empty, because the mapped file has changed */
+    if (!ptr || ptr >= end) return NULL;
     
     size_t len = end - ptr;
     const char *p_lf = (const char *)memchr(ptr, '\n', len);
@@ -860,8 +871,11 @@ find_next_newline(const char *ptr, const char *end, int *nl_len)
     return NULL;
 }
 
-static size_t
-count_newlines(const char *data, size_t len)
+/* Kinds of line breaks seen by count_newlines_and_kinds() */
+enum { SEEN_LF = 1, SEEN_CRLF = 2, SEEN_CR = 4 };
+
+static inline size_t
+count_newlines_and_kinds(const char *data, size_t len, unsigned *kinds)
 {
     size_t count = 0;
     const char *ptr = data;
@@ -869,9 +883,16 @@ count_newlines(const char *data, size_t len)
     int nl_len;
     while ((ptr = find_next_newline(ptr, end, &nl_len))) {
         count++;
+        if (kinds) *kinds |= nl_len == 2 ? SEEN_CRLF : *ptr == '\n' ? SEEN_LF : SEEN_CR;
         ptr += nl_len;
     }
     return count;
+}
+
+static size_t
+count_newlines(const char *data, size_t len)
+{
+    return count_newlines_and_kinds(data, len, NULL);
 }
 
 /* Split a piece's cached newline count at local offset 'split'.
@@ -2767,6 +2788,7 @@ typedef struct {
     gboolean is_mmapped;
     FileEncoding encoding;
     NewlineType newline_style;
+    gboolean mixed_newlines;
     gboolean has_bom;
     char *mmap_base;
     size_t mmap_size;
@@ -2865,6 +2887,34 @@ on_convert_progress(double fraction, gpointer user_data)
     queue_load_progress(cp->data, LOAD_CONVERSION_SHARE * fraction, cp->res->encoding, cp->res->newline_style);
 }
 
+/* Files up to this size are copied into memory. Bigger ones stay mapped, and then a program
+ * that writes into the file, instead of replacing it, also changes the text being edited. */
+#define LOAD_COPY_MAX (32 * 1024 * 1024)
+
+/* A private copy of the file in pages of its own, or MAP_FAILED. The file may shrink
+ * meanwhile, so *len is what was really read. */
+static char *
+read_private_copy(int fd, size_t size, size_t *len)
+{
+    char *copy = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (copy == MAP_FAILED) return copy;
+
+    *len = 0;
+    while (*len < size) {
+        ssize_t n = read(fd, copy + *len, size - *len);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) {
+            int err = errno;
+            munmap(copy, size);
+            errno = err;
+            return MAP_FAILED;
+        }
+        if (n == 0) break;
+        *len += (size_t)n;
+    }
+    return copy;
+}
+
 /* Thread worker */
 static void
 load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer task_data, GCancellable *cancellable)
@@ -2888,25 +2938,29 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
     }
     
     size_t size = sb.st_size;
+    size_t text_size = size;
     char *mmap_ptr = NULL;
+    gboolean copied = S_ISREG(sb.st_mode) && size <= LOAD_COPY_MAX;
     if (size > 0) {
-        mmap_ptr = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+        mmap_ptr = copied ? read_private_copy(fd, size, &text_size)
+                          : mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
     }
+    int map_errno = errno;
     close(fd);
     
     if (size > 0 && (mmap_ptr == MAP_FAILED || mmap_ptr == NULL)) {
-        g_task_return_new_error(task, G_FILE_ERROR, g_file_error_from_errno(errno), 
-                                "Failed to mmap file: %s (ptr=%p)", strerror(errno), mmap_ptr);
+        g_task_return_new_error(task, G_FILE_ERROR, g_file_error_from_errno(map_errno), 
+                                "Failed to read file: %s", strerror(map_errno));
         return;
     }
 
-    guarded_map_add(mmap_ptr, size);
+    if (!copied) guarded_map_add(mmap_ptr, size);
     LoadResult *res = g_new0(LoadResult, 1);
     res->mmap_base = mmap_ptr;
     res->mmap_size = size;
     res->is_mmapped = (size > 0);
     res->data = mmap_ptr;
-    res->size = size;
+    res->size = text_size;
 
     /* Detect Encoding */
     size_t bom_len = 0;
@@ -2980,6 +3034,7 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
         /* 1. Create nodes */
         size_t actual_count = 0;
         size_t start = 0;
+        unsigned kinds = 0;
         while (start < res->size) {
              if (g_cancellable_is_cancelled(cancellable)) {
                  load_result_free(res);
@@ -2995,12 +3050,13 @@ load_file_worker(GTask *task, gpointer source_object G_GNUC_UNUSED, gpointer tas
              }
 
             size_t len = adjust_chunk_boundary(res->data + start, res->size - start);
-            size_t lf = count_newlines(res->data + start, len);
+            size_t lf = count_newlines_and_kinds(res->data + start, len, &kinds);
             Piece p = { SOURCE_ORIGINAL, start, len, lf };
             res->temp_nodes[actual_count++] = node_new(p);
             res->node_count = actual_count;
             start += len;
         }
+        res->mixed_newlines = (kinds & (kinds - 1)) != 0;
 
 #ifdef MADV_NORMAL
         /* Restore normal access pattern for interactive use */
@@ -3078,6 +3134,7 @@ piece_table_load_finish(PieceTable *pt, GAsyncResult *res, GError **error)
     pt->root = lr->root;
     pt->encoding = lr->encoding;
     pt->newline_style = lr->newline_style;
+    pt->mixed_newlines = lr->mixed_newlines;
     pt->has_bom = lr->has_bom;
     pt->temp_path = lr->temp_path;  /* Transfer ownership of temp file */
     
@@ -3322,6 +3379,24 @@ NewlineType
 piece_table_get_newline_type(PieceTable *pt)
 {
     return pt ? pt->newline_style : NEWLINE_LF;
+}
+
+void
+piece_table_set_mixed_newlines(PieceTable *pt, gboolean mixed)
+{
+    if (pt) pt->mixed_newlines = mixed;
+}
+
+gboolean
+piece_table_maps_file(PieceTable *pt)
+{
+    return pt && guarded_map_contains(pt->mmap_base);
+}
+
+gboolean
+piece_table_get_mixed_newlines(PieceTable *pt)
+{
+    return pt && pt->mixed_newlines;
 }
 
 void
@@ -3580,11 +3655,13 @@ save_encode_and_write(PieceTableSaveTask *task, const char *data, size_t len)
     return ok;
 }
 
-/* Normalize newlines to the document's style, then convert and write.
+/* Normalize newlines to the document's style (unless the file mixes them), then convert and write.
    'last' flushes what was held back for the next chunk. */
 static gboolean
 save_text(PieceTableSaveTask *task, const char *data, size_t len, gboolean last)
 {
+    if (task->pt->mixed_newlines) return save_encode_and_write(task, data, len);
+
     const char *nl_str = "\n";
     if (task->pt->newline_style == NEWLINE_CRLF) nl_str = "\r\n";
     else if (task->pt->newline_style == NEWLINE_CR) nl_str = "\r";
