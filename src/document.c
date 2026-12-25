@@ -26,6 +26,7 @@ typedef struct {
 } FileStamp;
 
 #define DISK_CHECK_DELAY_MS 200
+#define DISK_POLL_SECONDS 2
 #define DISK_SETTLE_MAX_US (2 * G_TIME_SPAN_SECOND)
 
 static FileStamp
@@ -107,6 +108,7 @@ struct _Document {
     FileStamp disk_polled;  /* the version found by the last look at a changing file */
     gint64 disk_check_start;
     guint disk_check_id;
+    guint disk_poll_id;     /* only for files whose changes are not reported */
     FileStamp save_checked; /* the version that document_check_save_conflict() judged */
     gboolean has_save_checked;
     GList *ext_mod_callbacks; /* List of struct { func, user_data } */
@@ -327,6 +329,7 @@ document_free(Document *doc)
         g_object_unref(doc->file_monitor);
     }
     if (doc->disk_check_id) g_source_remove(doc->disk_check_id);
+    if (doc->disk_poll_id) g_source_remove(doc->disk_poll_id);
 
     piece_table_free(doc->pt);
     undo_stack_free(doc->undo_stack);
@@ -388,6 +391,26 @@ schedule_disk_check(Document *doc)
     doc->disk_check_id = g_timeout_add(DISK_CHECK_DELAY_MS, disk_check_cb, doc);
 }
 
+static gboolean
+disk_poll_cb(gpointer user_data)
+{
+    Document *doc = user_data;
+    FileStamp now = file_stamp_read(doc->file_path);
+    if (now.exists && !file_stamp_equal(&now, &doc->disk_seen)) schedule_disk_check(doc);
+    return G_SOURCE_CONTINUE;
+}
+
+/* Files that a sandboxed app gets from the file chooser are on the file system of the
+ * document portal. The kernel does not report there what programs outside do to them. */
+static gboolean
+is_portal_path(const char *path)
+{
+    char *doc_dir = g_build_filename(g_get_user_runtime_dir(), "doc", "", NULL);
+    gboolean inside = g_str_has_prefix(path, doc_dir);
+    g_free(doc_dir);
+    return inside || g_str_has_prefix(path, "/run/flatpak/doc/");
+}
+
 static void
 on_file_changed (GFileMonitor *monitor G_GNUC_UNUSED,
                  GFile *file G_GNUC_UNUSED,
@@ -420,11 +443,16 @@ document_set_file_path(Document *doc, const char *path)
         doc->file_monitor = NULL;
     }
 
+    g_clear_handle_id(&doc->disk_poll_id, g_source_remove);
+
     set_disk_base(doc, file_stamp_read(doc->file_path));
 
     if (doc->file_path) {
         /* Watch the real file: writing to it does not touch a link that leads there */
         char *target = resolve_save_target(doc->file_path);
+        if (is_portal_path(target)) {
+            doc->disk_poll_id = g_timeout_add_seconds(DISK_POLL_SECONDS, disk_poll_cb, doc);
+        }
         GFile *file = g_file_new_for_path(target);
         GError *error = NULL;
         doc->file_monitor = g_file_monitor_file(file, G_FILE_MONITOR_WATCH_MOVES, NULL, &error);

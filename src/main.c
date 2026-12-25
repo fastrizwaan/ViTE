@@ -1280,7 +1280,7 @@ on_about_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNUC_
     gtk_widget_add_css_class(GTK_WIDGET(about), "vite-about-dialog");
     adw_about_dialog_set_application_name(about, "ViTE");
     adw_about_dialog_set_application_icon(about, "io.github.fastrizwaan.ViTE");
-    adw_about_dialog_set_version(about, "0.4");
+    adw_about_dialog_set_version(about, "0.4.1");
     adw_about_dialog_set_developer_name(about, "Mohammed Asif Ali Rizvan");
     adw_about_dialog_set_license_type(about, GTK_LICENSE_GPL_3_0);
     adw_about_dialog_set_comments(about, _("A Virtual Text Editor built with GTK4 and Libadwaita."));
@@ -6334,6 +6334,11 @@ clear_tab_loading_timeout(gpointer user_data)
     /* Something else may have started meanwhile */
     if (vite_tab_get_operation_type(tab) == VITE_OP_NONE && !document_is_busy(get_tab_document(tab))) {
         vite_tab_set_loading(tab, FALSE);
+
+        /* Reload was not available while loading */
+        ViteWindow *win = window_of_widget(GTK_WIDGET(tab));
+        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        if (win && page && vite_tab_is_active(tab)) update_reload_action_enabled(win, get_editor_from_page(page));
     }
     g_object_unref(tab);
     return G_SOURCE_REMOVE;
