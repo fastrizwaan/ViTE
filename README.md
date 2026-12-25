@@ -2,7 +2,7 @@
 
 **ViTE** (Virtual Text Editor) is a text editor for the Linux desktop that stays quick and light, even with files far too big for most editors. Use it for everyday notes and code, or to open a 10 GB log file on an ordinary laptop.
 
-Version **0.4** · [Download](https://github.com/fastrizwaan/ViTE/releases/latest)
+Version **0.4.1** · [Download](https://github.com/fastrizwaan/ViTE/releases/latest)
 
 ![The Meditations of Marcus Aurelius open in ViTE, with the overview map on the right](screenshots/editor.png)
 
@@ -154,7 +154,12 @@ ninja -C build
 
 The last two need Meson, Ninja, a C compiler and the development packages for `gtk4`, `libadwaita-1` and `json-glib-1.0`. Two more are optional: `uchardet` recognizes more text encodings, and `vte-2.91-gtk4` adds the terminal.
 
-## What's new in 0.4
+## What's new in 0.4.1
+
+- The Flatpak notices when another program changes a file that you opened with the file chooser
+- F5 reloads a file right after you open it, not only after saving or switching tabs
+
+### Earlier, in 0.4
 
 - Fixed a crash, with loss of unsaved text, when another program shortened or rewrote an open file
 - When another program changes an open file, ViTE shows the new text and keeps your place

@@ -82,6 +82,15 @@
   </supports>
 
   <releases>
+    <release version="0.4.1" date="2026-12-25">
+      <url type="details">https://github.com/fastrizwaan/ViTE/releases/tag/v0.4.1</url>
+      <description>
+        <ul>
+          <li>The Flatpak notices when another program changes a file that you opened with the file chooser</li>
+          <li>F5 reloads a file right after you open it, not only after saving or switching tabs</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4" date="2026-12-25">
       <url type="details">https://github.com/fastrizwaan/ViTE/releases/tag/v0.4</url>
       <description>
