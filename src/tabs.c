@@ -535,6 +535,28 @@ adopt_tab(GtkWidget *box)
     }
 }
 
+/* The box of the tabs does not let the arrow keys through to its menu: the focus would leave the menu. */
+static gboolean
+on_menu_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode G_GNUC_UNUSED,
+                    GdkModifierType state G_GNUC_UNUSED, gpointer user_data G_GNUC_UNUSED)
+{
+    GtkWidget *menu = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(controller));
+
+    if (keyval == GDK_KEY_Down || keyval == GDK_KEY_KP_Down) gtk_widget_child_focus(menu, GTK_DIR_DOWN);
+    else if (keyval == GDK_KEY_Up || keyval == GDK_KEY_KP_Up) gtk_widget_child_focus(menu, GTK_DIR_UP);
+    else return GDK_EVENT_PROPAGATE;
+    return GDK_EVENT_STOP;
+}
+
+static void
+adopt_menu(GtkWidget *menu)
+{
+    GtkEventController *keys = gtk_event_controller_key_new();
+    gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
+    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_menu_key_pressed), NULL);
+    gtk_widget_add_controller(menu, keys);
+}
+
 static void
 on_tabs_changed(GListModel *tabs, guint position, guint removed G_GNUC_UNUSED, guint added, gpointer user_data G_GNUC_UNUSED)
 {
@@ -542,6 +564,7 @@ on_tabs_changed(GListModel *tabs, guint position, guint removed G_GNUC_UNUSED, g
         GtkWidget *child = g_list_model_get_item(tabs, i);
         if (!child) continue;
         if (g_strcmp0(gtk_widget_get_css_name(child), "tabboxchild") == 0) adopt_tab(child);
+        else if (GTK_IS_POPOVER_MENU(child)) adopt_menu(child);
         g_object_unref(child);
     }
 }
