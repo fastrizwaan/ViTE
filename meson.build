@@ -50,9 +50,7 @@ sources = files(
   'src/find-replace-bar.c',
 
   'src/status-bar.c',
-  'src/tab.c',
-  'src/tab-bar.c',
-  'src/fading-label.c',
+  'src/tabs.c',
   'src/popover-utils.c',
   'src/compact-matches.c',
   'src/syntax-c.c',

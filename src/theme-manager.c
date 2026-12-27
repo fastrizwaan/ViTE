@@ -1731,8 +1731,8 @@ generate_css(const ViteTheme *theme)
         c_bd_dialog_tbg, c_bd_dialog_tbg, c_bd_dialog_tfg);
     /* --- Tab bar container: use chrome bg for consistency --- */
     g_string_append_printf(css,
-        ".vite-tab-bar-container { background-color: %s; }\n"
-        ".vite-tab-bar-container:backdrop { background-color: transparent; }\n",
+        "tabbar { background-color: %s; }\n"
+        "tabbar:backdrop { background-color: transparent; }\n",
         c_chrome);
 
     /* --- Headerbar --- */

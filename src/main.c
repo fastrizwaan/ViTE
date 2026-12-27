@@ -7,9 +7,8 @@
 #include "editor-widget.h"
 #include "document.h"
 #include "preferences.h"
-#include "tab-bar.h"
 #include "popover-utils.h"
-#include "tab.h"
+#include "tabs.h"
 #include "find-replace-bar.h"
 #include "editor-print.h"
 #include "status-bar.h"
@@ -69,8 +68,8 @@ typedef struct _ViteWindow ViteWindow;
 
 struct _ViteWindow {
     AdwApplicationWindow *window;
-    ViteTabBar *tab_bar;
-    GtkStack *stack;
+    AdwTabBar *tab_bar;
+    AdwTabView *tab_view;
     AdwWindowTitle *window_title;
     GtkWidget *header_progress;
     GtkWidget *header_spinner;
@@ -94,8 +93,8 @@ struct _ViteWindow {
 };
 
 typedef struct {
-    ViteTab *tab;
-    ViteTabBar *tab_bar; /* Weak Ref */
+    AdwTabPage *tab;
+    AdwTabView *tab_view; /* Weak Ref */
     GtkWidget *header_progress; /* Weak Ref */
     GtkWidget *header_spinner; /* Weak Ref */
     char *filename;
@@ -149,7 +148,6 @@ static void on_close_recent_btn_clicked(GtkButton *btn, gpointer user_data);
 static void on_open_dialog_response(GtkFileDialog *dialog, GAsyncResult *result, gpointer user_data);
 static GtkWidget *get_active_editor(ViteWindow *win);
 
-static void move_tab_to_window(ViteWindow *target_win, ViteTab *tab, int position);
 
 
 /* Unused callback */
@@ -260,7 +258,7 @@ view_watch_free(gpointer data)
 
 /* Keep title and state of the tab in sync with doc (NULL: with nothing) */
 static void
-tab_watch_document(ViteTab *tab, Document *doc)
+tab_watch_document(AdwTabPage *tab, Document *doc)
 {
     g_object_set_data(G_OBJECT(tab), "document-watch", NULL);
     if (!doc) return;
@@ -321,12 +319,12 @@ static void on_cursor_moved(EditorWidget *editor, guint line, guint col, gpointe
 static void on_insert_mode_changed(EditorWidget *editor, gpointer user_data);
 static void on_editor_undo_redo_progress(EditorWidget *editor, double progress, gboolean busy, gpointer user_data);
 static GtkWidget *get_editor_from_page(GtkWidget *page);
-static void on_tab_clicked (ViteTab *tab, gpointer user_data G_GNUC_UNUSED);
+static void on_tab_clicked (AdwTabPage *tab, gpointer user_data G_GNUC_UNUSED);
 static void on_new_tab_clicked_header(GtkButton *btn G_GNUC_UNUSED, gpointer user_data);
 static void on_new_window_action(GSimpleAction *action, GVariant *parameter, gpointer user_data);
 static void on_preferences_action(GSimpleAction *action, GVariant *parameter, gpointer user_data);
-static void on_overflow_changed(ViteTabBar *bar, gboolean overflowing, gpointer user_data);
-static void on_tab_dropped(ViteTabBar *bar, ViteTab *tab, int position, gpointer user_data);
+static AdwTabView *on_tab_create_window(AdwTabView *view, gpointer user_data);
+static void on_tab_moved(AdwTabPage *tab, AdwTabView *from, AdwTabView *to);
 static void update_open_tabs_list(GtkWidget *widget, gpointer user_data);
 static GtkWidget *create_view_container(GtkWidget *editor);
 static void on_find_action(GSimpleAction *action, GVariant *parameter, gpointer user_data);
@@ -347,7 +345,7 @@ static void on_zoom_in_action(GSimpleAction *action, GVariant *parameter, gpoint
 static void on_zoom_out_action(GSimpleAction *action, GVariant *parameter, gpointer user_data);
 static void on_zoom_reset_action(GSimpleAction *action, GVariant *parameter, gpointer user_data);
 static void check_close_when_done(ViteWindow *win);
-static void abort_pending_close(ViteWindow *win, ViteTab *tab);
+static void abort_pending_close(ViteWindow *win, AdwTabPage *tab);
 static gboolean close_window_idle(gpointer user_data);
 static void on_close_split_action(GSimpleAction *action, GVariant *parameter, gpointer user_data);
 static void on_close_tab_action(GSimpleAction *action, GVariant *parameter, gpointer user_data);
@@ -360,17 +358,17 @@ static void on_document_changed_externally(Document *doc, void *user_data);
 static void on_ignore_external_change(GtkButton *btn, gpointer user_data);
 static void on_reload_external_change(GtkButton *btn, gpointer user_data);
 static void on_recent_item_activated(GtkListBox *list, GtkListBoxRow *row, gpointer user_data);
-static void on_tab_close_clicked(ViteTab *tab, gpointer user_data G_GNUC_UNUSED);
-static void on_tab_move_to_new_window(ViteTab *tab, gpointer user_data G_GNUC_UNUSED);
+static void on_tab_close_clicked(AdwTabPage *tab, gpointer user_data G_GNUC_UNUSED);
+static void on_tab_move_to_new_window(AdwTabPage *tab);
 static void on_open_tab_close_btn_clicked(GtkButton *btn, gpointer user_data);
 static void load_css(void);
 static gboolean on_search_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode, GdkModifierType state, gpointer user_data);
 static void on_search_changed(GtkSearchEntry *entry, gpointer user_data);
-static void update_window_title_for_tab(ViteTab *tab);
+static void update_window_title_for_tab(AdwTabPage *tab);
 static void update_header_spinner(ViteWindow *win);
 static void update_reload_action_enabled(ViteWindow *win, GtkWidget *editor);
-static gboolean tab_has_unsaved_changes(ViteTab *tab);
-static void close_tab_now(ViteWindow *win, ViteTab *tab);
+static gboolean tab_has_unsaved_changes(AdwTabPage *tab);
+static void close_tab_now(ViteWindow *win, AdwTabPage *tab);
 
 #define MAX_RECENTLY_CLOSED 20
 static GList *recently_closed_files = NULL;
@@ -380,7 +378,7 @@ typedef void (*SaveChangesDialogCallback)(const char *response, SaveChangesDialo
 
 struct _SaveChangesDialogData {
     GWeakRef win_ref;
-    GPtrArray *tabs;     /* strong refs: ViteTab* */
+    GPtrArray *tabs;     /* strong refs: AdwTabPage* */
     GPtrArray *checks;   /* GtkCheckButton* by row index */
     GPtrArray *entries;  /* GtkEntry* by row index */
     SaveChangesDialogCallback callback;
@@ -388,9 +386,9 @@ struct _SaveChangesDialogData {
     gboolean handled;
 };
 
-static gboolean save_async_with_progress(ViteWindow *win, ViteTab *tab, Document *doc, const char *path);
-static gboolean save_changes_dialog_tab_selected(SaveChangesDialogData *dialog, ViteTab *tab);
-static char *save_changes_dialog_path_for_tab(SaveChangesDialogData *dialog, ViteTab *tab, Document *doc, GHashTable *reserved);
+static gboolean save_async_with_progress(ViteWindow *win, AdwTabPage *tab, Document *doc, const char *path);
+static gboolean save_changes_dialog_tab_selected(SaveChangesDialogData *dialog, AdwTabPage *tab);
+static char *save_changes_dialog_path_for_tab(SaveChangesDialogData *dialog, AdwTabPage *tab, Document *doc, GHashTable *reserved);
 
 static void show_save_changes_dialog(ViteWindow *win, GPtrArray *tabs, SaveChangesDialogCallback callback, gpointer user_data);
 
@@ -406,17 +404,17 @@ save_changes_dialog_data_free(SaveChangesDialogData *dialog)
 }
 
 static Document *
-get_tab_document(ViteTab *tab)
+get_tab_document(AdwTabPage *tab)
 {
-    if (!tab || !VITE_IS_TAB(tab)) return NULL;
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+    if (!tab || !ADW_IS_TAB_PAGE(tab)) return NULL;
+    GtkWidget *page = adw_tab_page_get_child(tab);
     GtkWidget *editor = get_editor_from_page(page);
     if (!EDITOR_IS_WIDGET(editor)) return NULL;
     return editor_widget_get_document(EDITOR_WIDGET(editor));
 }
 
 static gboolean
-tab_has_unsaved_changes(ViteTab *tab)
+tab_has_unsaved_changes(AdwTabPage *tab)
 {
     Document *doc = get_tab_document(tab);
     /* A replace or paste that is still running will change it */
@@ -485,10 +483,10 @@ unique_path(const char *dir, const char *name, GHashTable *reserved)
 }
 
 static char *
-suggest_untitled_filename(ViteTab *tab, Document *doc)
+suggest_untitled_filename(AdwTabPage *tab, Document *doc)
 {
     (void)doc; /* Unused now, we rely on the tab's pre-calculated title */
-    const char *title = vite_tab_get_title(tab);
+    const char *title = tab_get_title(tab);
     
     char *clean_title = sanitize_filename(title && *title ? title : "untitled");
     char *name = g_str_has_suffix(clean_title, ".txt") ? clean_title : g_strconcat(clean_title, ".txt", NULL);
@@ -497,7 +495,7 @@ suggest_untitled_filename(ViteTab *tab, Document *doc)
 }
 
 static char *
-display_path_for_tab(ViteTab *tab)
+display_path_for_tab(AdwTabPage *tab)
 {
     Document *doc = get_tab_document(tab);
     if (!doc) return g_strdup("");
@@ -536,7 +534,7 @@ on_save_changes_alert_response(AdwAlertDialog *alert G_GNUC_UNUSED, const char *
 
 
 static gboolean
-save_changes_dialog_tab_selected(SaveChangesDialogData *dialog, ViteTab *tab)
+save_changes_dialog_tab_selected(SaveChangesDialogData *dialog, AdwTabPage *tab)
 {
     if (!dialog || !tab) return FALSE;
     for (guint i = 0; i < dialog->tabs->len; i++) {
@@ -552,7 +550,7 @@ save_changes_dialog_tab_selected(SaveChangesDialogData *dialog, ViteTab *tab)
  * A new name never overwrites an existing file. reserved collects the paths handed out,
  * for files that are saved at the same time. */
 static char *
-save_changes_dialog_path_for_tab(SaveChangesDialogData *dialog, ViteTab *tab, Document *doc, GHashTable *reserved)
+save_changes_dialog_path_for_tab(SaveChangesDialogData *dialog, AdwTabPage *tab, Document *doc, GHashTable *reserved)
 {
     GtkWidget *entry = NULL;
     for (guint i = 0; i < dialog->tabs->len; i++) {
@@ -622,7 +620,7 @@ show_save_changes_dialog(ViteWindow *win, GPtrArray *tabs, SaveChangesDialogCall
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), files_box);
 
     for (guint i = 0; i < tabs->len; i++) {
-        ViteTab *tab = VITE_TAB(g_ptr_array_index(tabs, i));
+        AdwTabPage *tab = ADW_TAB_PAGE(g_ptr_array_index(tabs, i));
         Document *doc = get_tab_document(tab);
         if (!doc) continue;
 
@@ -688,11 +686,11 @@ show_save_changes_dialog(ViteWindow *win, GPtrArray *tabs, SaveChangesDialogCall
 }
 
 static void
-reset_tab_to_empty(ViteWindow *win, ViteTab *tab)
+reset_tab_to_empty(ViteWindow *win, AdwTabPage *tab)
 {
-    if (!win || !tab || !VITE_IS_TAB(tab)) return;
+    if (!win || !tab || !ADW_IS_TAB_PAGE(tab)) return;
 
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+    GtkWidget *page = adw_tab_page_get_child(tab);
     if (page) {
         Document *doc = document_new(NULL);
         page_set_document(page, doc);
@@ -707,15 +705,15 @@ reset_tab_to_empty(ViteWindow *win, ViteTab *tab)
     }
 
     char *title = g_strdup_printf(_("Untitled %d"), untitled_count++);
-    vite_tab_set_title(tab, title);
+    tab_set_title(tab, title);
     g_object_set_data_full(G_OBJECT(tab), "original_title", g_strdup(title), g_free);
     g_free(title);
 
-    vite_tab_set_modified(tab, FALSE);
-    vite_tab_set_operation_type(tab, VITE_OP_NONE);
-    vite_tab_set_loading(tab, FALSE);
+    tab_set_modified(tab, FALSE);
+    tab_set_operation_type(tab, TAB_OP_NONE);
+    tab_set_loading(tab, FALSE);
 
-    if (vite_tab_is_active(tab)) {
+    if (tab_is_active(tab)) {
         update_window_title_for_tab(tab);
     }
 }
@@ -758,12 +756,12 @@ typedef struct {
     gboolean had_focus;
 } CaretPlace;
 
-static ViteTab *
+static AdwTabPage *
 find_tab_for_widget(GtkWidget *widget)
 {
     while (widget) {
-        ViteTab *tab = g_object_get_data(G_OBJECT(widget), "tab");
-        if (tab && VITE_IS_TAB(tab)) {
+        AdwTabPage *tab = g_object_get_data(G_OBJECT(widget), "tab");
+        if (tab && ADW_IS_TAB_PAGE(tab)) {
             return tab;
         }
         widget = gtk_widget_get_parent(widget);
@@ -772,7 +770,7 @@ find_tab_for_widget(GtkWidget *widget)
 }
 
 static gboolean
-reload_tab_from_disk(ViteWindow *win, ViteTab *tab, gboolean automatic)
+reload_tab_from_disk(ViteWindow *win, AdwTabPage *tab, gboolean automatic)
 {
     GtkWidget *page;
     GtkWidget *editor;
@@ -783,9 +781,9 @@ reload_tab_from_disk(ViteWindow *win, ViteTab *tab, gboolean automatic)
     GCancellable *cancellable;
 
     if (!win || !tab) return FALSE;
-    if (vite_tab_is_loading(tab)) return FALSE;
+    if (tab_is_loading(tab)) return FALSE;
 
-    page = g_object_get_data(G_OBJECT(tab), "page");
+    page = adw_tab_page_get_child(tab);
     if (!page) return FALSE;
 
     editor = get_editor_from_page(page);
@@ -812,8 +810,8 @@ reload_tab_from_disk(ViteWindow *win, ViteTab *tab, gboolean automatic)
     }
     g_ptr_array_unref(editors);
 
-    vite_tab_set_operation_type(tab, VITE_OP_LOADING);
-    vite_tab_set_loading(tab, TRUE);
+    tab_set_operation_type(tab, TAB_OP_LOADING);
+    tab_set_loading(tab, TRUE);
     update_window_title_for_tab(tab);
     update_reload_action_enabled(win, editor);
 
@@ -821,8 +819,8 @@ reload_tab_from_disk(ViteWindow *win, ViteTab *tab, gboolean automatic)
     update_header_spinner(win);
 
     gboolean show_in_header = TRUE;
-    if (win->tab_bar) {
-        GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
+    if (win->tab_view) {
+        GList *tabs = tabs_list(win->tab_view);
         guint n_tabs = g_list_length(tabs);
         g_list_free(tabs);
         show_in_header = (n_tabs <= 1);
@@ -834,7 +832,7 @@ reload_tab_from_disk(ViteWindow *win, ViteTab *tab, gboolean automatic)
 
     ctx = g_new0(LoadContext, 1);
     ctx->tab = tab;
-    ctx->tab_bar = win->tab_bar;
+    ctx->tab_view = win->tab_view;
     ctx->header_progress = win->header_progress;
     ctx->header_spinner = win->header_spinner;
     ctx->filename = g_strdup(path);
@@ -849,8 +847,8 @@ reload_tab_from_disk(ViteWindow *win, ViteTab *tab, gboolean automatic)
     ctx->has_prev_format = TRUE;
 
     g_object_add_weak_pointer(G_OBJECT(tab), (gpointer *)&ctx->tab);
-    if (ctx->tab_bar) {
-        g_object_add_weak_pointer(G_OBJECT(ctx->tab_bar), (gpointer *)&ctx->tab_bar);
+    if (ctx->tab_view) {
+        g_object_add_weak_pointer(G_OBJECT(ctx->tab_view), (gpointer *)&ctx->tab_view);
     }
     if (ctx->header_progress) {
         g_object_add_weak_pointer(G_OBJECT(ctx->header_progress), (gpointer *)&ctx->header_progress);
@@ -865,7 +863,7 @@ reload_tab_from_disk(ViteWindow *win, ViteTab *tab, gboolean automatic)
     document_set_progress_callback(doc, on_load_progress, ctx);
 
     cancellable = g_cancellable_new();
-    vite_tab_set_cancellable(tab, cancellable);
+    tab_set_cancellable(tab, cancellable);
     document_load_file_async(doc, path, cancellable, on_load_complete, ctx);
     g_object_unref(cancellable);
 
@@ -875,10 +873,10 @@ reload_tab_from_disk(ViteWindow *win, ViteTab *tab, gboolean automatic)
 static gboolean
 reload_active_tab_from_disk(ViteWindow *win)
 {
-    ViteTab *tab;
+    AdwTabPage *tab;
 
-    if (!win || !win->tab_bar) return FALSE;
-    tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    if (!win || !win->tab_view) return FALSE;
+    tab = adw_tab_view_get_selected_page(win->tab_view);
     if (!tab) return FALSE;
     return reload_tab_from_disk(win, tab, FALSE);
 }
@@ -897,8 +895,8 @@ update_reload_action_enabled(ViteWindow *win, GtkWidget *editor)
     if (editor && EDITOR_IS_WIDGET(editor)) {
         Document *doc = editor_widget_get_document(EDITOR_WIDGET(editor));
         if (doc && document_get_file_path(doc)) {
-            ViteTab *tab = find_tab_for_widget(editor);
-            enabled = (!tab || !vite_tab_is_loading(tab));
+            AdwTabPage *tab = find_tab_for_widget(editor);
+            enabled = (!tab || !tab_is_loading(tab));
         }
     }
 
@@ -923,10 +921,10 @@ on_discard_all_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G
     gboolean modified = FALSE;
     
     /* Check active tab */
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     if (!tab) return;
     
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+    GtkWidget *page = adw_tab_page_get_child(tab);
     GtkWidget *editor = get_editor_from_page(page);
     if (!editor) return;
     
@@ -1337,63 +1335,15 @@ on_open_btn_clicked(GtkButton *btn, gpointer user_data G_GNUC_UNUSED)
     show_open_dialog(win);
 }
 
-static void update_window_title_for_tab(ViteTab *tab);
+static void update_window_title_for_tab(AdwTabPage *tab);
 
 /* ============================================================================
  * Widget Lifecycle Helper Functions
- * These provide safe, consistent patterns for GtkStack widget manipulation.
  * ============================================================================ */
 
 /* Forward Declarations */
 static void on_editor_notify_indentation(GObject *editor, GParamSpec *pspec, gpointer user_data);
 static void update_status_bar_from_editor(ViteWindow *win, GtkWidget *editor);
-
-/**
- * Safely removes a child from a GtkStack with transition locking.
- * Prevents snapshot assertions by disabling transitions during removal.
- */
-static void
-stack_safe_remove_child(GtkStack *stack, GtkWidget *child)
-{
-    if (!stack || !child) return;
-    if (gtk_widget_get_parent(child) != GTK_WIDGET(stack)) return; /* Already removed or wrong parent */
-    
-    guint dur = gtk_stack_get_transition_duration(stack);
-    gtk_stack_set_transition_duration(stack, 0);
-    gtk_widget_set_visible(child, FALSE);
-    gtk_stack_remove(stack, child); /* Use gtk_stack_remove for proper bookkeeping */
-    gtk_stack_set_transition_duration(stack, dur);
-}
-
-/**
- * Safely adds a child to a GtkStack and makes it visible.
- * Prevents snapshot assertions by disabling transitions during addition.
- * Always generates a unique name to avoid collisions.
- */
-static void
-stack_safe_add_child(GtkStack *stack, GtkWidget *child, const char *base_name)
-{
-    if (!stack || !child) return;
-    
-    /* If already parented to this stack, just make visible */
-    if (gtk_widget_get_parent(child) == GTK_WIDGET(stack)) {
-        gtk_widget_set_visible(child, TRUE);
-        gtk_stack_set_visible_child(stack, child);
-        return;
-    }
-    
-    guint dur = gtk_stack_get_transition_duration(stack);
-    gtk_stack_set_transition_duration(stack, 0);
-    
-    /* Always generate unique name to prevent any collision */
-    char name[128];
-    snprintf(name, sizeof(name), "%s_%u", base_name, g_random_int());
-    
-    gtk_stack_add_named(stack, child, name);
-    gtk_widget_set_visible(child, TRUE);
-    gtk_stack_set_visible_child(stack, child);
-    gtk_stack_set_transition_duration(stack, dur);
-}
 
 /**
  * Callback for deferred focus restoration.
@@ -1436,7 +1386,7 @@ update_header_spinner(ViteWindow *win)
        - Tab bar must NOT be visible (avoids redundancy)
     */
     gboolean active = (win->loading_count > 0);
-    gboolean tab_bar_visible = win->tab_bar && gtk_widget_get_visible(GTK_WIDGET(win->tab_bar));
+    gboolean tab_bar_visible = win->tab_bar && adw_tab_bar_get_tabs_revealed(win->tab_bar);
     
     if (active && !tab_bar_visible) {
         if (!gtk_widget_get_visible(win->header_spinner)) {
@@ -1454,15 +1404,15 @@ update_header_spinner(ViteWindow *win)
 }
 
 static void
-on_tab_bar_visible_changed(GObject *obj G_GNUC_UNUSED, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data)
+on_tab_bar_revealed_changed(GObject *bar, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data G_GNUC_UNUSED)
 {
-    ViteWindow *win = (ViteWindow *)user_data;
-    update_header_spinner(win);
+    ViteWindow *win = window_of_widget(GTK_WIDGET(bar)); /* none while the window is being destroyed */
+    if (win) update_header_spinner(win);
 }
 
 /* Forward declarations */
 static void close_split_view(GtkWidget *overlay);
-static void update_window_title_for_tab(ViteTab *tab);
+static void update_window_title_for_tab(AdwTabPage *tab);
 
 static void
 on_close_split_clicked(GtkWidget *overlay, gpointer user_data G_GNUC_UNUSED)
@@ -1520,16 +1470,16 @@ on_overlay_focus_enter(GtkEventControllerFocus *controller G_GNUC_UNUSED, gpoint
         }
     }
     
-    /* Find the ViteTab ancestor */
+    /* Find the tab */
     GtkWidget *iter = overlay;
-    while (iter && !VITE_IS_TAB(iter)) {
+    while (iter) {
         GtkWidget *parent = gtk_widget_get_parent(iter);
         if (!parent) break;
         iter = parent;
         
-        ViteTab *tab = g_object_get_data(G_OBJECT(iter), "tab");
+        AdwTabPage *tab = g_object_get_data(G_OBJECT(iter), "tab");
         if (tab) {
-             vite_tab_set_last_focused_child(tab, overlay);
+             tab_set_last_focused_child(tab, overlay);
              return;
         }
     }
@@ -1554,12 +1504,12 @@ on_find_bar_progress(ViteFindReplaceBar *bar, double progress, gboolean busy, gp
     /* Iterate tabs to find which one owns the page containing this bar */
     /* The bar is in a ViewContainer, which is in a StackPage usually, or nested in paneds */
     /* Scan tabs */
-    GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
-    ViteTab *found_tab = NULL;
+    GList *tabs = tabs_list(win->tab_view);
+    AdwTabPage *found_tab = NULL;
     
     for (GList *l = tabs; l != NULL; l = l->next) {
-        ViteTab *t = VITE_TAB(l->data);
-        GtkWidget *page = g_object_get_data(G_OBJECT(t), "page");
+        AdwTabPage *t = ADW_TAB_PAGE(l->data);
+        GtkWidget *page = adw_tab_page_get_child(t);
         if (page && gtk_widget_is_ancestor(widget, page)) {
             found_tab = t;
             break;
@@ -1570,9 +1520,9 @@ on_find_bar_progress(ViteFindReplaceBar *bar, double progress, gboolean busy, gp
     if (found_tab) {
         if (busy) {
             /* For replace operations, only show progress bar, not spinner */
-            vite_tab_set_progress(found_tab, progress);
+            tab_set_progress(found_tab, progress);
         } else {
-            vite_tab_set_progress(found_tab, 0.0);
+            tab_set_progress(found_tab, 0.0);
         }
     }
 }
@@ -1589,12 +1539,12 @@ on_editor_undo_redo_progress(EditorWidget *editor, double progress, gboolean bus
     if (!win) return;
     
     /* Find the tab that owns this editor */
-    GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
-    ViteTab *found_tab = NULL;
+    GList *tabs = tabs_list(win->tab_view);
+    AdwTabPage *found_tab = NULL;
     
     for (GList *l = tabs; l != NULL; l = l->next) {
-        ViteTab *t = VITE_TAB(l->data);
-        GtkWidget *page = g_object_get_data(G_OBJECT(t), "page");
+        AdwTabPage *t = ADW_TAB_PAGE(l->data);
+        GtkWidget *page = adw_tab_page_get_child(t);
         if (page && gtk_widget_is_ancestor(widget, page)) {
             found_tab = t;
             break;
@@ -1603,17 +1553,17 @@ on_editor_undo_redo_progress(EditorWidget *editor, double progress, gboolean bus
     g_list_free(tabs);
     
     /* A load or save shows its own progress */
-    if (found_tab && vite_tab_get_operation_type(found_tab) == VITE_OP_NONE) {
+    if (found_tab && tab_get_operation_type(found_tab) == TAB_OP_NONE) {
         if (busy) {
             /* Show spinner and progress on the tab itself */
-            vite_tab_set_loading(found_tab, TRUE);
-            vite_tab_set_progress(found_tab, progress);
+            tab_set_loading(found_tab, TRUE);
+            tab_set_progress(found_tab, progress);
             
             /* Update headerbar progress only if requested conditions met 
                User wants header progress when it's "header only" (single tab)
             */
             if (win->header_progress) {
-                GList *all_tabs = vite_tab_bar_get_tabs(win->tab_bar);
+                GList *all_tabs = tabs_list(win->tab_view);
                 guint tab_count = g_list_length(all_tabs);
                 g_list_free(all_tabs);
                 
@@ -1626,8 +1576,8 @@ on_editor_undo_redo_progress(EditorWidget *editor, double progress, gboolean bus
             }
         } else {
             /* Hide spinner and progress */
-            vite_tab_set_loading(found_tab, FALSE);
-            vite_tab_set_progress(found_tab, 0.0);
+            tab_set_loading(found_tab, FALSE);
+            tab_set_progress(found_tab, 0.0);
             
             if (win->header_progress) {
                 gtk_widget_set_visible(win->header_progress, FALSE);
@@ -1864,9 +1814,9 @@ on_preferences_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G
     
     /* Fallback: Active Tab */
     if (!editor) {
-        ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+        AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
         if (tab) {
-            GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+            GtkWidget *page = adw_tab_page_get_child(tab);
             if (page) {
                 editor = find_first_editor_recursive(page);
             }
@@ -1885,15 +1835,15 @@ get_editor_from_page(GtkWidget *page) {
 }
 
 static void
-update_window_title_for_tab(ViteTab *tab)
+update_window_title_for_tab(AdwTabPage *tab)
 {
-    GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(tab));
+    GtkRoot *root = gtk_widget_get_root(adw_tab_page_get_child(tab));
     if (!root) return;
     
     ViteWindow *win = g_object_get_data(G_OBJECT(root), "vite-window");
-    if (!win || !vite_tab_is_active(tab)) return; /* the title is that of the active tab */
+    if (!win || !tab_is_active(tab)) return; /* the title is that of the active tab */
     
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+    GtkWidget *page = adw_tab_page_get_child(tab);
     if (!page) return;
     
     GtkWidget *editor = get_editor_from_page(page);
@@ -1916,7 +1866,7 @@ update_window_title_for_tab(ViteTab *tab)
             subtitle = tmp;
         }
     } else {
-        const char *tab_title = vite_tab_get_title(tab);
+        const char *tab_title = tab_get_title(tab);
         title = g_strdup(tab_title && *tab_title ? tab_title : _("Untitled"));
         subtitle = g_strdup(_("Unsaved Document"));
     }
@@ -1934,8 +1884,8 @@ update_window_title_for_tab(ViteTab *tab)
         title = tmp;
     } else if (!doc_path) {
         /* Check if this is the only tab */
-        GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
-        if (g_list_length(tabs) == 1 && !vite_tab_is_loading(tab)) {
+        GList *tabs = tabs_list(win->tab_view);
+        if (g_list_length(tabs) == 1 && !tab_is_loading(tab)) {
             /* Single untitled, unmodified tab -> Default Title */
             g_free(title);
             g_free(subtitle);
@@ -1965,8 +1915,8 @@ update_window_title(Document *doc G_GNUC_UNUSED)
 static void
 on_document_content_changed(Document *doc, void *user_data)
 {
-    ViteTab *tab = VITE_TAB(user_data);
-    if (!document_get_file_path(doc) && !vite_tab_is_loading(tab)) {
+    AdwTabPage *tab = ADW_TAB_PAGE(user_data);
+    if (!document_get_file_path(doc) && !tab_is_loading(tab)) {
         size_t len = 0;
         /* Only the first few dozen characters are used for the title; never read
            the whole first line (it can be hundreds of MB after a big paste). */
@@ -2027,26 +1977,26 @@ on_document_content_changed(Document *doc, void *user_data)
                 /* Use the STRIPPED version or original? User said: "when non white space is entered use it". 
                    "if the starting text is white space do not use it".
                    I'll use the STRIPPED version for the title, it looks cleaner. */
-                vite_tab_set_title(tab, stripped);
+                tab_set_title(tab, stripped);
             } else {
                  /* Text is all whitespace or empty - Restore original title */
                  const char *orig = g_object_get_data(G_OBJECT(tab), "original_title");
-                 vite_tab_set_title(tab, orig ? orig : _("Untitled"));
+                 tab_set_title(tab, orig ? orig : _("Untitled"));
             }
             g_free(stripped);
         } else {
              /* Empty document */
              const char *orig = g_object_get_data(G_OBJECT(tab), "original_title");
-             vite_tab_set_title(tab, orig ? orig : _("Untitled"));
+             tab_set_title(tab, orig ? orig : _("Untitled"));
         }
         g_free(line);
         
-        if (vite_tab_is_active(tab)) {
+        if (tab_is_active(tab)) {
             update_window_title_for_tab(tab);
         }
 
         /* Auto-detect language if currently Plain Text */
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(tab);
         GtkWidget *editor = get_editor_from_page(page);
         if (EDITOR_IS_WIDGET(editor)) {
              SyntaxContext *ctx = editor_widget_get_syntax_context(EDITOR_WIDGET(editor));
@@ -2057,7 +2007,7 @@ on_document_content_changed(Document *doc, void *user_data)
                      const char *detected = syntax_detect_language(sample);
                      if (detected) {
                          editor_widget_set_language(EDITOR_WIDGET(editor), detected);
-                         if (vite_tab_is_active(tab)) {
+                         if (tab_is_active(tab)) {
                              on_tab_clicked(tab, NULL); /* Refresh status bar */
                          }
                      }
@@ -2071,34 +2021,34 @@ on_document_content_changed(Document *doc, void *user_data)
 static void
 on_document_modified(Document *doc G_GNUC_UNUSED, gboolean modified, void *user_data)
 {
-    ViteTab *tab = VITE_TAB(user_data);
+    AdwTabPage *tab = ADW_TAB_PAGE(user_data);
     GtkWidget *page;
     GtkWidget *editor;
     GtkRoot *root;
     ViteWindow *win;
 
-    vite_tab_set_modified(tab, modified);
+    tab_set_modified(tab, modified);
     
     /* If an untitled document is reverted to its original unmodified state, force the title reset */
     if (!modified && !document_get_file_path(doc)) {
         const char *orig = g_object_get_data(G_OBJECT(tab), "original_title");
-        vite_tab_set_title(tab, orig ? orig : _("Untitled"));
+        tab_set_title(tab, orig ? orig : _("Untitled"));
     }
     
     /* Update window title if this is the active tab */
-    if (vite_tab_is_active(tab)) {
+    if (tab_is_active(tab)) {
         update_window_title_for_tab(tab);
 
-        page = g_object_get_data(G_OBJECT(tab), "page");
+        page = adw_tab_page_get_child(tab);
         editor = page ? get_editor_from_page(page) : NULL;
-        root = gtk_widget_get_root(GTK_WIDGET(tab));
+        root = gtk_widget_get_root(adw_tab_page_get_child(tab));
         win = root ? g_object_get_data(G_OBJECT(root), "vite-window") : NULL;
         if (win) {
             update_reload_action_enabled(win, editor);
         }
     }
 
-    GtkWidget *modified_page = g_object_get_data(G_OBJECT(user_data), "page");
+    GtkWidget *modified_page = adw_tab_page_get_child(user_data);
     if (modified_page) page_update_reload_buttons(modified_page, modified);
 }
 
@@ -2156,29 +2106,18 @@ bind_action_to_editor (GActionMap *map, const char *action_name, GObject *editor
 }
 
 static void
-on_tab_clicked (ViteTab *tab, gpointer user_data)
+on_tab_clicked (AdwTabPage *tab, gpointer user_data G_GNUC_UNUSED)
 {
-    ViteWindow *win = NULL;
-    GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(tab));
-    if (root) {
-        win = g_object_get_data(G_OBJECT(root), "vite-window");
-    }
-
-
-/* Fallback if called manually before rooting */
-    if (!win && user_data) {
-        win = (ViteWindow*)user_data;
-    }
-
+    ViteWindow *win = window_of_widget(adw_tab_page_get_child(tab));
     if (!win) return;
 
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
-    if (!page) return;
+    if (!tab_is_active(tab)) {
+        adw_tab_view_set_selected_page(win->tab_view, tab); /* on_tab_selected brings it back here */
+        return;
+    }
 
-    /* Per-Tab Split Model: Just switch the stack to this tab's page */
-    gtk_stack_set_visible_child(win->stack, page);
-    vite_tab_bar_set_active_tab(win->tab_bar, tab);
-    
+    GtkWidget *page = adw_tab_page_get_child(tab);
+
     /* Update Status Bar */
     if (win && win->status_bar) {
         GtkWidget *editor = NULL;
@@ -2302,6 +2241,13 @@ on_tab_clicked (ViteTab *tab, gpointer user_data)
 }
 
 static void
+on_tab_selected(AdwTabView *view, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data G_GNUC_UNUSED)
+{
+    AdwTabPage *tab = adw_tab_view_get_selected_page(view);
+    if (tab) on_tab_clicked(tab, NULL);
+}
+
+static void
 close_split_view(GtkWidget *view_container)
 {
     if (!view_container) return;
@@ -2317,10 +2263,10 @@ close_split_view(GtkWidget *view_container)
         
         if (win) {
             /* Check if parent is indeed a page root */
-            GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
+            GList *tabs = tabs_list(win->tab_view);
             for (GList *l = tabs; l != NULL; l = l->next) {
-                ViteTab *t = VITE_TAB(l->data);
-                GtkWidget *page = g_object_get_data(G_OBJECT(t), "page");
+                AdwTabPage *t = ADW_TAB_PAGE(l->data);
+                GtkWidget *page = adw_tab_page_get_child(t);
                 if (page == parent) {
                     on_tab_close_clicked(t, NULL);
                     break;
@@ -2348,8 +2294,8 @@ close_split_view(GtkWidget *view_container)
         
         /* The last editor of a tab next to a terminal: the document would be lost */
         if (find_first_editor_recursive(view_container) && !find_first_editor_recursive(sibling)) {
-            ViteTab *owner = find_tab_for_widget(find_first_editor_recursive(view_container));
-            GtkWidget *owner_page = owner ? g_object_get_data(G_OBJECT(owner), "page") : NULL;
+            AdwTabPage *owner = find_tab_for_widget(find_first_editor_recursive(view_container));
+            GtkWidget *owner_page = owner ? adw_tab_page_get_child(owner) : NULL;
             GPtrArray *editors = find_all_editors_recursive(owner_page);
             gboolean is_last = editors->len == 1;
             g_ptr_array_unref(editors);
@@ -2456,9 +2402,9 @@ promote_to_view_container(GtkWidget *widget, GtkWidget *page)
 }
 
 static GtkWidget *
-resolve_split_target_view(ViteWindow *win, ViteTab *tab, GtkWidget *page, gboolean require_editor)
+resolve_split_target_view(ViteWindow *win, AdwTabPage *tab, GtkWidget *page, gboolean require_editor)
 {
-    GtkWidget *target_overlay = vite_tab_get_last_focused_child(tab);
+    GtkWidget *target_overlay = tab_get_last_focused_child(tab);
 
     if (!target_overlay && win->window) {
         GtkWidget *focus = gtk_window_get_focus(GTK_WINDOW(win->window));
@@ -2486,10 +2432,10 @@ resolve_split_target_view(ViteWindow *win, ViteTab *tab, GtkWidget *page, gboole
 static void
 do_split(ViteWindow *win, GtkOrientation orientation)
 {
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
-    if (!tab || vite_tab_get_operation_type(tab) != VITE_OP_NONE) return; /* its editors are locked */
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
+    if (!tab || tab_get_operation_type(tab) != TAB_OP_NONE) return; /* its editors are locked */
     
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+    GtkWidget *page = adw_tab_page_get_child(tab);
     if (!page) return;
 
     GtkWidget *view_container = resolve_split_target_view(win, tab, page, TRUE);
@@ -2894,10 +2840,10 @@ set_paned_pos_idle(gpointer user_data)
 static void
 do_terminal_split(ViteWindow *win, GtkOrientation orientation)
 {
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     if (!tab) return;
 
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+    GtkWidget *page = adw_tab_page_get_child(tab);
     if (!page) return;
 
     GtkWidget *view_container = resolve_split_target_view(win, tab, page, FALSE);
@@ -2950,12 +2896,12 @@ static void
 on_terminal_toggle(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNUC_UNUSED, gpointer user_data)
 {
     ViteWindow *win = (ViteWindow *)user_data;
-    if (!win || !win->tab_bar) return;
+    if (!win || !win->tab_view) return;
 
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     if (!tab) return;
 
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+    GtkWidget *page = adw_tab_page_get_child(tab);
     if (!page) return;
 
     GtkWidget *terminal_view = find_terminal_view_recursive(page);
@@ -2974,15 +2920,15 @@ on_close_split_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G
     ViteWindow *win = (ViteWindow *)user_data;
     
     /* 1. Get Active Tab */
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     if (!tab) return;
     
     /* 2. Get Focused Child via Tracks & Promote to ViewContainer */
-    GtkWidget *target = vite_tab_get_last_focused_child(tab);
+    GtkWidget *target = tab_get_last_focused_child(tab);
     
     if (target) {
         GtkWidget *vc = target;
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(tab);
         
         while (vc && !gtk_widget_has_css_class(vc, "view-split") && vc != page) {
             vc = gtk_widget_get_parent(vc);
@@ -3013,10 +2959,10 @@ load_css(void)
     "    box-shadow: none;"
     "}"
     ".titlebar-box { background: @headerbar_bg_color; }"
-    ".vite-tab-bar-container {"
+    "tabbar {"
     "    background: @headerbar_bg_color;"
     "}"
-    ".vite-tab-bar-container:backdrop {"
+    "tabbar:backdrop {"
     "    background: transparent;"
     "}"
     "findbar { "
@@ -3357,10 +3303,10 @@ load_css(void)
 static void
 on_close_modified_tab_response(const char *response, SaveChangesDialogData *dialog, gpointer user_data)
 {
-    ViteTab *tab = VITE_TAB(user_data);
-    if (!tab || !VITE_IS_TAB(tab)) return;
+    AdwTabPage *tab = ADW_TAB_PAGE(user_data);
+    if (!tab || !ADW_IS_TAB_PAGE(tab)) return;
 
-    GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(tab));
+    GtkRoot *root = gtk_widget_get_root(adw_tab_page_get_child(tab));
     if (!root) return;
 
     ViteWindow *win = g_object_get_data(G_OBJECT(root), "vite-window");
@@ -3382,9 +3328,9 @@ on_close_modified_tab_response(const char *response, SaveChangesDialogData *dial
 
         GHashTable *reserved = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
         char *path = save_changes_dialog_path_for_tab(dialog, tab, doc, reserved);
-        vite_tab_set_close_when_done(tab, TRUE);
+        tab_set_close_when_done(tab, TRUE);
         if (!save_async_with_progress(win, tab, doc, path)) {
-            vite_tab_set_close_when_done(tab, FALSE);
+            tab_set_close_when_done(tab, FALSE);
         }
         g_free(path);
         g_hash_table_unref(reserved);
@@ -3392,77 +3338,46 @@ on_close_modified_tab_response(const char *response, SaveChangesDialogData *dial
 }
 
 static void
-close_tab_now(ViteWindow *win, ViteTab *tab)
+close_tab_now(ViteWindow *win, AdwTabPage *tab)
 {
-    if (!win || !tab || !VITE_IS_TAB(tab)) return;
+    if (!win || !tab || !ADW_IS_TAB_PAGE(tab)) return;
 
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
-    GtkWidget *parent = NULL;
+    Document *doc = get_tab_document(tab);
+    const char *path = doc ? document_get_file_path(doc) : NULL;
+    if (path) remember_recently_closed_file(path);
 
-    Document *doc_to_free = NULL;
-    if (page && GTK_IS_WIDGET(page)) {
-        GtkWidget *editor = get_editor_from_page(page);
-        if (EDITOR_IS_WIDGET(editor)) {
-            doc_to_free = document_ref(editor_widget_get_document(EDITOR_WIDGET(editor)));
-        }
-        g_object_ref(page);
-        parent = gtk_widget_get_parent(page);
-    } else {
-        page = NULL;
-    }
+    tab_set_close_when_done(tab, FALSE);
 
-    if (doc_to_free) {
-        const char *path = document_get_file_path(doc_to_free);
-        if (path) remember_recently_closed_file(path);
-    }
-
-    vite_tab_set_close_when_done(tab, FALSE);
-
-    if (vite_tab_bar_get_n_tabs(win->tab_bar) == 1) {
+    if (adw_tab_view_get_n_pages(win->tab_view) == 1) {
         reset_tab_to_empty(win, tab);
-        if (doc_to_free) document_free(doc_to_free);
-        if (page) g_object_unref(page);
         return;
     }
 
     tab_watch_document(tab, NULL);
-    g_object_set_data(G_OBJECT(tab), "page", NULL);
-
-    vite_tab_bar_remove_tab(win->tab_bar, tab);
-
-    if (page && parent) {
-        if (GTK_IS_STACK(parent)) {
-            stack_safe_remove_child(GTK_STACK(parent), page);
-        } else {
-            gtk_widget_unparent(page);
-        }
-    }
-
-    if (page) g_object_unref(page);
-    if (doc_to_free) document_free(doc_to_free);
-
-    if (vite_tab_bar_get_n_tabs(win->tab_bar) == 0) {
-        Document *doc = document_new(NULL);
-        create_new_tab(win, "Untitled", doc);
-        document_free(doc);
-    }
+    tab_remove(tab);
 }
 
 static void
-on_tab_close_clicked (ViteTab *tab, gpointer user_data G_GNUC_UNUSED)
+request_tab_close(AdwTabPage *tab)
 {
-    if (!tab || !VITE_IS_TAB(tab)) return;
-    GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(tab));
+    on_tab_close_clicked(tab, NULL);
+}
+
+static void
+on_tab_close_clicked (AdwTabPage *tab, gpointer user_data G_GNUC_UNUSED)
+{
+    if (!tab || !ADW_IS_TAB_PAGE(tab)) return;
+    GtkRoot *root = gtk_widget_get_root(adw_tab_page_get_child(tab));
     if (!root) return;
 
     ViteWindow *win = g_object_get_data(G_OBJECT(root), "vite-window");
     if (!win) return;
 
     /* Close it when the running operation has ended (see on_load_complete, on_save_complete) */
-    ViteTabOperationType op = vite_tab_get_operation_type(tab);
-    if (op != VITE_OP_NONE) {
-        vite_tab_set_close_when_done(tab, TRUE);
-        if (op == VITE_OP_LOADING) vite_tab_cancel_load(tab);
+    TabOperation op = tab_get_operation_type(tab);
+    if (op != TAB_OP_NONE) {
+        tab_set_close_when_done(tab, TRUE);
+        if (op == TAB_OP_LOADING) tab_cancel_load(tab);
         return;
     }
 
@@ -3649,41 +3564,14 @@ add_to_local_recents(const char *uri)
     g_list_free_full(uris, g_free);
 }
 
-typedef struct {
-    GtkWidget *btn;
-    gboolean overflowing;
-} OverflowUpdate;
-
-static void
-update_overflow_idle (gpointer data)
-{
-    OverflowUpdate *u = data;
-    if (GTK_IS_WIDGET(u->btn)) {
-        gtk_widget_set_visible(u->btn, u->overflowing);
-    }
-    g_object_unref(u->btn);
-    g_free(u);
-}
-
-static void
-on_overflow_changed (ViteTabBar *bar G_GNUC_UNUSED, gboolean overflowing, gpointer user_data)
-{
-    GtkWidget *btn = GTK_WIDGET(user_data);
-    
-    OverflowUpdate *u = g_new(OverflowUpdate, 1);
-    u->btn = g_object_ref(btn);
-    u->overflowing = overflowing;
-    g_idle_add_once(update_overflow_idle, u);
-}
-
 static void
 on_popover_tab_row_activated (GtkListBox *list, GtkListBoxRow *row, gpointer user_data G_GNUC_UNUSED)
 {
-    ViteTab *tab = g_object_get_data(G_OBJECT(row), "tab");
+    AdwTabPage *tab = g_object_get_data(G_OBJECT(row), "tab");
     if (tab) {
-        g_signal_emit_by_name(tab, "clicked");
+        on_tab_clicked(tab, NULL);
 
-        GtkRoot *tab_root = gtk_widget_get_root(GTK_WIDGET(tab));
+        GtkRoot *tab_root = gtk_widget_get_root(adw_tab_page_get_child(tab));
         if (tab_root && GTK_IS_WINDOW(tab_root)) {
             gtk_window_present(GTK_WINDOW(tab_root));
         }
@@ -3699,7 +3587,7 @@ on_open_tab_close_btn_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     GtkListBoxRow *row = GTK_LIST_BOX_ROW(user_data);
     if (!row) return;
 
-    ViteTab *tab = g_object_get_data(G_OBJECT(row), "tab");
+    AdwTabPage *tab = g_object_get_data(G_OBJECT(row), "tab");
     if (!tab) return;
 
     on_tab_close_clicked(tab, NULL);
@@ -3728,9 +3616,9 @@ append_open_tabs_splitter(GtkListBox *list)
 }
 
 static void
-append_open_tab_row(GtkListBox *list, ViteTab *tab)
+append_open_tab_row(GtkListBox *list, AdwTabPage *tab)
 {
-    const char *title = vite_tab_get_title(tab);
+    const char *title = tab_get_title(tab);
     const char *display_name = (title && *title) ? title : _("Untitled");
 
     GtkWidget *row_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
@@ -3768,12 +3656,12 @@ append_open_tab_row(GtkListBox *list, ViteTab *tab)
 static int
 append_window_open_tabs(GtkListBox *list, ViteWindow *win)
 {
-    if (!win || !win->tab_bar) return 0;
+    if (!win || !win->tab_view) return 0;
 
     int count = 0;
-    GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
+    GList *tabs = tabs_list(win->tab_view);
     for (GList *l = tabs; l != NULL; l = l->next) {
-        append_open_tab_row(list, VITE_TAB(l->data));
+        append_open_tab_row(list, ADW_TAB_PAGE(l->data));
         count++;
     }
     g_list_free(tabs);
@@ -3820,7 +3708,7 @@ update_open_tabs_list (GtkWidget *popover, gpointer user_data G_GNUC_UNUSED)
          win = g_object_get_data(G_OBJECT(r), "vite-window");
     }
     
-    if (!win || !win->tab_bar) return;
+    if (!win || !win->tab_view) return;
 
     int current_window_tabs = append_window_open_tabs(list, win);
 
@@ -3834,8 +3722,8 @@ update_open_tabs_list (GtkWidget *popover, gpointer user_data G_GNUC_UNUSED)
         GList *windows = gtk_application_get_windows(app);
         for (GList *w = windows; w != NULL; w = w->next) {
             ViteWindow *other_win = g_object_get_data(G_OBJECT(w->data), "vite-window");
-            if (!other_win || other_win == win || !other_win->tab_bar) continue;
-            if (vite_tab_bar_get_n_tabs(other_win->tab_bar) == 0) continue;
+            if (!other_win || other_win == win || !other_win->tab_view) continue;
+            if (adw_tab_view_get_n_pages(other_win->tab_view) == 0) continue;
 
             if (needs_splitter) {
                 append_open_tabs_splitter(list);
@@ -4124,27 +4012,24 @@ on_new_tab_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNU
     create_new_tab(win, "Untitled", doc);
     document_free(doc);
 }
-static void
-on_tab_move_to_new_window (ViteTab *tab, gpointer user_data G_GNUC_UNUSED)
+
+/* An empty window, for a tab that leaves another one */
+static ViteWindow *
+create_window_for_tab(ViteWindow *source)
 {
-    GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(tab));
-    ViteWindow *current_win = g_object_get_data(G_OBJECT(root), "vite-window");
-    if (!current_win) return;
-    
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
-    if (!page) return;
-    
-    /* 1. Create new window */
-    GtkApplication *app = gtk_window_get_application(GTK_WINDOW(current_win->window));
+    GtkApplication *app = gtk_window_get_application(GTK_WINDOW(source->window));
     AdwApplicationWindow *w = ADW_APPLICATION_WINDOW(adw_application_window_new(app));
-    ViteWindow *new_win = setup_window(w);
+    ViteWindow *win = setup_window(w);
     gtk_window_set_default_size(GTK_WINDOW(w), 800, 600);
-    
-    /* 2. Move tab */
-    move_tab_to_window(new_win, tab, -1);
+    return win;
 }
 
-
+static void
+on_tab_move_to_new_window (AdwTabPage *tab)
+{
+    ViteWindow *win = window_of_widget(adw_tab_page_get_child(tab));
+    if (win) adw_tab_view_transfer_page(win->tab_view, tab, create_window_for_tab(win)->tab_view, 0);
+}
 
 static gboolean
 close_window_idle(gpointer user_data)
@@ -4157,86 +4042,41 @@ close_window_idle(gpointer user_data)
     return G_SOURCE_REMOVE;
 }
 
+/* A tab was dragged or moved from one window to another */
 static void
-move_tab_to_window(ViteWindow *target_win, ViteTab *tab, int position)
+on_tab_moved(AdwTabPage *tab, AdwTabView *from, AdwTabView *to)
 {
-    GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(tab));
-    if (!root) return; /* Already Detached? */
-    
-    ViteWindow *source_win = g_object_get_data(G_OBJECT(root), "vite-window");
-    if (!source_win) return;
-    
-    if (source_win == target_win) return; 
+    ViteWindow *source_win = window_of_widget(GTK_WIDGET(from));
+    ViteWindow *target_win = window_of_widget(GTK_WIDGET(to));
+    if (!target_win) return;
 
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
-    if (!page) return;
-    
-    /* Hold references during transfer */
-    g_object_ref(tab);
-    g_object_ref(page);
-    
-    /* Remove from source window using safe helper */
-    vite_tab_bar_remove_tab(source_win->tab_bar, tab);
-    if (source_win->stack && GTK_IS_STACK(source_win->stack)) {
-        stack_safe_remove_child(source_win->stack, page);
-    }
-    
-    /* Add to target window using safe helper */
-    char id[64];
-    snprintf(id, sizeof(id), "page_%p", (void *)page);
-    if (target_win->stack && GTK_IS_STACK(target_win->stack)) {
-        stack_safe_add_child(target_win->stack, page, id);
-    }
-    
-    /* A running load or save is counted in the window that shows it */
-    if (vite_tab_get_operation_type(tab) != VITE_OP_NONE && source_win->loading_count > 0) {
-        source_win->loading_count--;
-        target_win->loading_count++;
-    }
-
-    if (position < 0) position = vite_tab_bar_get_n_tabs(target_win->tab_bar);
-    vite_tab_bar_insert_tab(target_win->tab_bar, tab, position);
-    
-    /* Activate */
-    on_tab_clicked(tab, NULL);
-    update_header_spinner(source_win);
-    update_header_spinner(target_win);
-    gtk_window_present(GTK_WINDOW(target_win->window));
-
-    g_object_unref(tab);
-    g_object_unref(page);
-    
-    /* Check if source window empty */
-    if (vite_tab_bar_get_n_tabs(source_win->tab_bar) == 0) {
-        /* Close source window if empty - ASYNCHRONOUSLY to avoid Wayland/Popup crash */
-        if (source_win->window && GTK_IS_WINDOW(source_win->window)) {
-            g_object_ref(source_win->window);
-            g_idle_add(close_window_idle, source_win->window);
+    if (source_win) {
+        /* A running load or save is counted in the window that shows it */
+        if (tab_get_operation_type(tab) != TAB_OP_NONE && source_win->loading_count > 0) {
+            source_win->loading_count--;
+            target_win->loading_count++;
         }
+        update_header_spinner(source_win);
+        update_header_spinner(target_win);
+
+        /* Close the window that is empty now. Later, as the drag has not ended yet */
+        if (adw_tab_view_get_n_pages(from) == 0) g_idle_add(close_window_idle, g_object_ref(source_win->window));
     }
+    gtk_window_present(GTK_WINDOW(target_win->window));
 }
 
-static void
-on_tab_dropped(ViteTabBar *tab_bar G_GNUC_UNUSED, ViteTab *tab, int position, gpointer user_data)
+static AdwTabView *
+on_tab_create_window(AdwTabView *view, gpointer user_data G_GNUC_UNUSED)
 {
-    ViteWindow *target_win = (ViteWindow *)user_data;
-    move_tab_to_window(target_win, tab, position);
+    ViteWindow *win = window_of_widget(GTK_WIDGET(view));
+    return win ? create_window_for_tab(win)->tab_view : NULL;
 }
 
 static gboolean
 on_window_drop(GtkDropTarget *target G_GNUC_UNUSED, const GValue *value, double x G_GNUC_UNUSED, double y G_GNUC_UNUSED, ViteWindow *win)
 {
 
-    if (value && G_VALUE_HOLDS(value, VITE_TYPE_TAB)) {
-        ViteTab *tab = VITE_TAB(g_value_get_object(value));
-        /* Move to end of tab list */
-        move_tab_to_window(win, tab, -1);
-        /* Signal successful drop to tab bar? The tab bar monitors itself via drag-end/failed?
-           Actually, vite_tab_bar_clear_dragging_tab is manual.
-           We might need to ensure the source tab bar knows it's done?
-           move_tab_to_window removes it from source, so source updates. */
-        return TRUE;
-    } else if (value && G_VALUE_HOLDS(value, GDK_TYPE_FILE_LIST)) {
+    if (value && G_VALUE_HOLDS(value, GDK_TYPE_FILE_LIST)) {
         GSList *files = gdk_file_list_get_files(g_value_get_boxed(value));
         GtkApplication *app = gtk_window_get_application(GTK_WINDOW(win->window));
         for (GSList *l = files; l != NULL; l = l->next) {
@@ -4281,7 +4121,7 @@ on_reload_external_change(GtkButton *btn, gpointer user_data)
     GtkWidget *editor = GTK_WIDGET(user_data);
     GtkRoot *root;
     ViteWindow *win;
-    ViteTab *tab;
+    AdwTabPage *tab;
     
     root = gtk_widget_get_root(GTK_WIDGET(btn));
     if (!root) return;
@@ -4290,8 +4130,8 @@ on_reload_external_change(GtkButton *btn, gpointer user_data)
     if (!win) return;
 
     tab = find_tab_for_widget(editor);
-    if (!tab && win->tab_bar) {
-        tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    if (!tab && win->tab_view) {
+        tab = adw_tab_view_get_selected_page(win->tab_view);
     }
     if (!tab) return;
 
@@ -4324,7 +4164,7 @@ view_show_external_change(GtkWidget *view)
     GtkWidget *revealer = g_object_get_data(G_OBJECT(view), "external_change_revealer");
     if (!GTK_IS_REVEALER(revealer)) return;
 
-    ViteTab *tab = find_tab_for_widget(view);
+    AdwTabPage *tab = find_tab_for_widget(view);
     Document *doc = tab ? get_tab_document(tab) : NULL;
     GtkWidget *title_lbl = g_object_get_data(G_OBJECT(revealer), "title_label");
     GtkWidget *sub_lbl = g_object_get_data(G_OBJECT(revealer), "subtitle_label");
@@ -4357,7 +4197,7 @@ page_show_external_change(GtkWidget *page)
 /* A reload drops unsaved edits, undo history, a chosen encoding or line ending, and the
  * lines of a filter. Without any of these nothing is lost by just showing the new text. */
 static gboolean
-can_reload_silently(ViteTab *tab, Document *doc)
+can_reload_silently(AdwTabPage *tab, Document *doc)
 {
     GStatBuf st;
     const char *path = document_get_file_path(doc);
@@ -4369,7 +4209,7 @@ can_reload_silently(ViteTab *tab, Document *doc)
     const char *enc_id = file_encoding_to_id(document_get_encoding(doc));
 
     gboolean ok = TRUE;
-    GPtrArray *editors = find_all_editors_recursive(g_object_get_data(G_OBJECT(tab), "page"));
+    GPtrArray *editors = find_all_editors_recursive(adw_tab_page_get_child(tab));
     for (guint i = 0; i < editors->len && ok; i++) {
         GObject *editor = g_ptr_array_index(editors, i);
         const char *orig_enc = g_object_get_data(editor, "original-encoding");
@@ -4386,13 +4226,13 @@ static void
 on_document_changed_externally(Document *doc, void *user_data)
 {
     GtkWidget *view = GTK_WIDGET(user_data);
-    ViteTab *tab = find_tab_for_widget(view);
-    ViteWindow *win = tab ? window_of_widget(GTK_WIDGET(tab)) : NULL;
+    AdwTabPage *tab = find_tab_for_widget(view);
+    ViteWindow *win = tab ? window_of_widget(adw_tab_page_get_child(tab)) : NULL;
 
     if (win) {
         /* Every view of a split page gets here; the first one starts the reload for all */
-        if (vite_tab_get_operation_type(tab) == VITE_OP_LOADING) return;
-        if (vite_tab_get_operation_type(tab) == VITE_OP_NONE && can_reload_silently(tab, doc) &&
+        if (tab_get_operation_type(tab) == TAB_OP_LOADING) return;
+        if (tab_get_operation_type(tab) == TAB_OP_NONE && can_reload_silently(tab, doc) &&
             reload_tab_from_disk(win, tab, TRUE)) return;
     }
     view_show_external_change(view);
@@ -4471,13 +4311,6 @@ create_new_tab (ViteWindow *win, const char *title, Document *doc)
     gtk_widget_set_vexpand(page_root, TRUE);
     gtk_box_append(GTK_BOX(page_root), view_container);
     
-    char id[32];
-    sprintf(id, "page_%p", (void *)page_root);
-    
-    if (win->stack) {
-        gtk_stack_add_named(win->stack, page_root, id);
-    }
-    
     char *final_title = g_strdup(title);
     
     /* Handle untitled numbering */
@@ -4486,37 +4319,19 @@ create_new_tab (ViteWindow *win, const char *title, Document *doc)
         final_title = g_strdup_printf(_("Untitled %d"), untitled_count++);
     }
     
-    GtkWidget *tab = vite_tab_new(final_title);
-    g_object_set_data_full(G_OBJECT(tab), "original_title", g_strdup(final_title), g_free);
-    g_free(final_title);
-
-    /* Tab Page is the Root Container (Box) */
-    g_object_set_data_full(G_OBJECT(tab), "page", g_object_ref(page_root), g_object_unref);
+    /* Next to the active tab */
+    AdwTabPage *active = adw_tab_view_get_selected_page(win->tab_view);
+    int position = active ? adw_tab_view_get_page_position(win->tab_view, active) + 1 : 0;
+    AdwTabPage *tab = adw_tab_view_insert(win->tab_view, page_root, position);
     g_object_set_data(G_OBJECT(page_root), "tab", tab);
-    
-    g_signal_connect(tab, "clicked", G_CALLBACK(on_tab_clicked), NULL);
-    g_signal_connect(tab, "close-clicked", G_CALLBACK(on_tab_close_clicked), NULL);
-    g_signal_connect(tab, "move-to-new-window", G_CALLBACK(on_tab_move_to_new_window), NULL); /* Connect new signal */
+    tab_set_title(tab, final_title);
+    g_object_set_data_full(G_OBJECT(tab), "original_title", final_title, g_free);
     
     /* Connect modification and content callbacks */
-    tab_watch_document(VITE_TAB(tab), doc);
-    
-    /* Calculate insertion position (next to active) */
-    int position = -1;
-    if (win->tab_bar) {
-        ViteTab *active = vite_tab_bar_get_active_tab(win->tab_bar);
-        if (active) {
-            GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
-            int idx = g_list_index(tabs, active);
-            if (idx != -1) position = idx + 1;
-            g_list_free(tabs);
-        }
-    }
-    
-    vite_tab_bar_insert_tab(win->tab_bar, VITE_TAB(tab), position);
+    tab_watch_document(tab, doc);
     
     /* Use on_tab_clicked to activate and update UI (Status Bar, Title, etc.) */
-    on_tab_clicked(VITE_TAB(tab), win);
+    on_tab_clicked(tab, NULL);
     
     /* Use defer_focus to safely grab focus after hierarchy is stable */
     defer_focus(editor);
@@ -4534,8 +4349,8 @@ on_close_curr_tab_clicked (GtkButton *btn, gpointer user_data G_GNUC_UNUSED)
     
     if (!win) return;
     
-    ViteTab *active = vite_tab_bar_get_active_tab(win->tab_bar);
-    if (active && VITE_IS_TAB(active)) {
+    AdwTabPage *active = adw_tab_view_get_selected_page(win->tab_view);
+    if (active && ADW_IS_TAB_PAGE(active)) {
         on_tab_close_clicked(active, NULL);
     }
 }
@@ -4545,9 +4360,9 @@ static void
 on_close_tab_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNUC_UNUSED, gpointer user_data)
 {
     ViteWindow *win = (ViteWindow *)user_data;
-    if (!win || !win->tab_bar) return;
-    ViteTab *active = vite_tab_bar_get_active_tab(win->tab_bar);
-    if (active && VITE_IS_TAB(active)) {
+    if (!win || !win->tab_view) return;
+    AdwTabPage *active = adw_tab_view_get_selected_page(win->tab_view);
+    if (active && ADW_IS_TAB_PAGE(active)) {
         on_tab_close_clicked(active, NULL);
     }
 }
@@ -4750,15 +4565,15 @@ on_goto_line_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_G
     ViteWindow *win = (ViteWindow *)user_data;
     
     /* 1. Identify active editor in active tab/split */
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     if (!tab) return;
     
     /* Get last focused child in the tab to identify the correct split */
-    GtkWidget *focused_child = vite_tab_get_last_focused_child(tab);
+    GtkWidget *focused_child = tab_get_last_focused_child(tab);
     
     /* If no specific child tracked, fallback to finding one */
     if (!focused_child) {
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(tab);
         if (page) focused_child = find_first_editor_recursive(page);
         if (focused_child) {
              /* usually find_first returns editor directly, need its overlay/container? */
@@ -4796,23 +4611,20 @@ on_goto_line_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_G
 static GtkWidget *
 get_active_editor(ViteWindow *win)
 {
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     GtkWidget *page = NULL;
     
     if (tab) {
-        page = g_object_get_data(G_OBJECT(tab), "page");
+        page = adw_tab_page_get_child(tab);
     } else {
-        /* Fallback: internal stack state */
-        if (win->stack) {
-             page = gtk_stack_get_visible_child(win->stack);
-        }
+        return NULL;
     }
     
     if (!page) return NULL;
     
     /* If we have a tab, check for specific focused split */
     if (tab) {
-        GtkWidget *overlay = vite_tab_get_last_focused_child(tab);
+        GtkWidget *overlay = tab_get_last_focused_child(tab);
         if (overlay && GTK_IS_OVERLAY(overlay)) {
             GtkWidget *child = gtk_overlay_get_child(GTK_OVERLAY(overlay));
             if (GTK_IS_SCROLLED_WINDOW(child)) {
@@ -4841,11 +4653,11 @@ static void
 on_status_bar_file_type_changed(ViteStatusBar *bar G_GNUC_UNUSED, const char *lang_id, gpointer user_data)
 {
     ViteWindow *win = (ViteWindow*)user_data;
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     GtkWidget *active_editor = get_active_editor(win);
     
     if (tab) {
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(tab);
         if (page) {
             GPtrArray *editors = find_all_editors_recursive(page);
             for (guint i = 0; i < editors->len; i++) {
@@ -4901,13 +4713,13 @@ static void
 on_status_bar_line_ending_changed(ViteStatusBar *bar G_GNUC_UNUSED, const char *line_ending_id, gpointer user_data)
 {
     ViteWindow *win = (ViteWindow*)user_data;
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     GtkWidget *active_editor = get_active_editor(win);
     
     g_debug("STATUS BAR line ending changed to: '%s'", line_ending_id);
     
     if (tab) {
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(tab);
         if (page) {
             GPtrArray *editors = find_all_editors_recursive(page);
             for (guint i = 0; i < editors->len; i++) {
@@ -4946,11 +4758,11 @@ static void
 on_status_bar_encoding_changed(ViteStatusBar *bar G_GNUC_UNUSED, const char *encoding_id, gpointer user_data)
 {
     ViteWindow *win = (ViteWindow*)user_data;
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     GtkWidget *active_editor = get_active_editor(win);
     
     if (tab) {
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(tab);
         if (page) {
             GPtrArray *editors = find_all_editors_recursive(page);
             for (guint i = 0; i < editors->len; i++) {
@@ -4988,9 +4800,9 @@ static void
 on_status_bar_indent_width_changed(ViteStatusBar *bar, int width, gpointer user_data)
 {
     ViteWindow *win = (ViteWindow*)user_data;
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     if (tab) {
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(tab);
         if (page) {
             GPtrArray *editors = find_all_editors_recursive(page);
             for (guint i = 0; i < editors->len; i++) {
@@ -5025,9 +4837,9 @@ static void
 on_status_bar_indent_style_changed(ViteStatusBar *bar, int style, gpointer user_data)
 {
     ViteWindow *win = (ViteWindow*)user_data;
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     if (tab) {
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(tab);
         if (page) {
             GPtrArray *editors = find_all_editors_recursive(page);
             for (guint i = 0; i < editors->len; i++) {
@@ -5244,11 +5056,11 @@ on_show_line_numbers_toggled(GSimpleAction *action G_GNUC_UNUSED, GVariant *valu
 static void
 apply_to_all_editors_in_active_tab(ViteWindow *win, void (*func)(GtkWidget *, gpointer), gpointer user_data)
 {
-    if (!win || !win->tab_bar) return;
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    if (!win || !win->tab_view) return;
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     if (!tab) return;
     
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+    GtkWidget *page = adw_tab_page_get_child(tab);
     if (!page) return;
     
     GPtrArray *editors = find_all_editors_recursive(page);
@@ -5354,14 +5166,14 @@ on_toggle_insert_mode(GSimpleAction *action G_GNUC_UNUSED, GVariant *value G_GNU
 
 /* A save failed or was declined: nothing may close because of it */
 static void
-abort_pending_close(ViteWindow *win, ViteTab *tab)
+abort_pending_close(ViteWindow *win, AdwTabPage *tab)
 {
-    if (tab) vite_tab_set_close_when_done(tab, FALSE);
+    if (tab) tab_set_close_when_done(tab, FALSE);
     if (!win) return;
     win->close_when_done = FALSE;
     win->force_close_once = FALSE;
 
-    GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
+    GList *tabs = tabs_list(win->tab_view);
     for (GList *l = tabs; l != NULL; l = l->next) {
         g_object_set_data(G_OBJECT(l->data), "discard-on-close", NULL);
     }
@@ -5460,11 +5272,11 @@ static GPtrArray *
 collect_modified_tabs(ViteWindow *win)
 {
     GPtrArray *modified = g_ptr_array_new_with_free_func(g_object_unref);
-    if (!win || !win->tab_bar) return modified;
+    if (!win || !win->tab_view) return modified;
 
-    GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
+    GList *tabs = tabs_list(win->tab_view);
     for (GList *l = tabs; l != NULL; l = l->next) {
-        ViteTab *tab = VITE_TAB(l->data);
+        AdwTabPage *tab = ADW_TAB_PAGE(l->data);
         if (tab_has_unsaved_changes(tab) && !g_object_get_data(G_OBJECT(tab), "discard-on-close")) {
             g_ptr_array_add(modified, g_object_ref(tab));
         }
@@ -5496,7 +5308,7 @@ on_unsaved_window_close_response(const char *response, SaveChangesDialogData *di
     GHashTable *reserved = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     gboolean ok = TRUE;
     for (guint i = 0; i < dialog->tabs->len; i++) {
-        ViteTab *tab = VITE_TAB(g_ptr_array_index(dialog->tabs, i));
+        AdwTabPage *tab = ADW_TAB_PAGE(g_ptr_array_index(dialog->tabs, i));
         if (!save_changes_dialog_tab_selected(dialog, tab)) {
             g_object_set_data(G_OBJECT(tab), "discard-on-close", GINT_TO_POINTER(TRUE));
             continue;
@@ -5529,11 +5341,11 @@ on_window_close_response(AdwAlertDialog *dialog G_GNUC_UNUSED, const char *respo
     
     if (g_strcmp0(response, "cancel-close") == 0) {
         win->close_when_done = TRUE;
-        if (win->tab_bar) {
-            GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
+        if (win->tab_view) {
+            GList *tabs = tabs_list(win->tab_view);
             for (GList *l = tabs; l != NULL; l = l->next) {
-                ViteTab *tab = VITE_TAB(l->data);
-                if (vite_tab_is_loading(tab)) vite_tab_cancel_load(tab);
+                AdwTabPage *tab = ADW_TAB_PAGE(l->data);
+                if (tab_is_loading(tab)) tab_cancel_load(tab);
             }
             g_list_free(tabs);
         }
@@ -5543,11 +5355,11 @@ on_window_close_response(AdwAlertDialog *dialog G_GNUC_UNUSED, const char *respo
         check_close_when_done(win);
     } else if (g_strcmp0(response, "cancel-save") == 0 || g_strcmp0(response, "cancel-load") == 0) {
         abort_pending_close(win, NULL); /* User wants to stay open */
-        if (win->tab_bar) {
-            GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
+        if (win->tab_view) {
+            GList *tabs = tabs_list(win->tab_view);
             for (GList *l = tabs; l != NULL; l = l->next) {
-                ViteTab *tab = VITE_TAB(l->data);
-                if (vite_tab_is_loading(tab)) vite_tab_cancel_load(tab);
+                AdwTabPage *tab = ADW_TAB_PAGE(l->data);
+                if (tab_is_loading(tab)) tab_cancel_load(tab);
             }
             g_list_free(tabs);
         }
@@ -5570,10 +5382,10 @@ on_window_close_request(GtkWindow *window, gpointer user_data)
         GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(window));
         
         gboolean any_saving = FALSE;
-        if (win->tab_bar) {
-             GList *tabs = vite_tab_bar_get_tabs(win->tab_bar);
+        if (win->tab_view) {
+             GList *tabs = tabs_list(win->tab_view);
              for (GList *l = tabs; l != NULL; l = l->next) {
-                 if (vite_tab_get_operation_type(VITE_TAB(l->data)) == VITE_OP_SAVING) {
+                 if (tab_get_operation_type(ADW_TAB_PAGE(l->data)) == TAB_OP_SAVING) {
                      any_saving = TRUE;
                      break;
                  }
@@ -5696,7 +5508,7 @@ on_window_destroy(GtkWidget *widget, gpointer user_data)
     g_clear_weak_pointer(&win->last_active_editor);
     g_weak_ref_clear(&win->active_dialog_ref);
     
-    /* Pointers to widgets (stack, tab_bar, etc.) don't need free as they are destroyed with window */
+    /* Pointers to widgets (tab_view, tab_bar, etc.) don't need free as they are destroyed with window */
 
     g_free(win);
 }
@@ -5725,9 +5537,9 @@ setup_window(AdwApplicationWindow *window)
     /* NOTE: AdwApplicationWindow does not support gtk_window_set_titlebar().
      * The titlebar is integrated into the main content area below. */
     
-    /* Add drop target to window to accept tabs and files */
+    /* Add drop target to window to accept files */
     GtkDropTarget *window_drop = gtk_drop_target_new(G_TYPE_INVALID, GDK_ACTION_COPY | GDK_ACTION_MOVE);
-    GType drop_types[] = { VITE_TYPE_TAB, GDK_TYPE_FILE_LIST };
+    GType drop_types[] = { GDK_TYPE_FILE_LIST };
     gtk_drop_target_set_gtypes(window_drop, drop_types, G_N_ELEMENTS(drop_types));
     g_signal_connect(window_drop, "drop", G_CALLBACK(on_window_drop), win);
     gtk_widget_add_controller(GTK_WIDGET(window), GTK_EVENT_CONTROLLER(window_drop));
@@ -5965,6 +5777,25 @@ setup_window(AdwApplicationWindow *window)
     gtk_widget_set_tooltip_text(btn_new, _("New Tab"));
     g_signal_connect(btn_new, "clicked", G_CALLBACK(on_new_tab_clicked_header), window);
     adw_header_bar_pack_start(ADW_HEADER_BAR(header), btn_new);
+
+    /* Open Tabs Button, only shown while there are more tabs than fit */
+    GtkWidget *btn_tabs = gtk_menu_button_new();
+    gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(btn_tabs), "pan-down-symbolic");
+    gtk_widget_set_tooltip_text(btn_tabs, _("Open Tabs"));
+
+    /* The view has the documents, and goes below the header bar */
+    static const TabFuncs tab_funcs = {
+        .close = request_tab_close,
+        .move_to_new_window = on_tab_move_to_new_window,
+        .moved = on_tab_moved,
+    };
+    win->tab_view = ADW_TAB_VIEW(adw_tab_view_new());
+    win->tab_bar = adw_tab_bar_new();
+    gtk_widget_add_css_class(GTK_WIDGET(win->tab_bar), "inline");
+    tabs_setup(win->tab_bar, win->tab_view, btn_tabs, &tab_funcs);
+    g_signal_connect(win->tab_view, "notify::selected-page", G_CALLBACK(on_tab_selected), NULL);
+    g_signal_connect(win->tab_view, "create-window", G_CALLBACK(on_tab_create_window), NULL);
+    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(win->titlebar_container), GTK_WIDGET(win->tab_bar));
     
     win->loading_count = 0;
     
@@ -6139,19 +5970,9 @@ setup_window(AdwApplicationWindow *window)
     gtk_actionable_set_action_name(GTK_ACTIONABLE(btn_save), "win.save");
     gtk_widget_add_css_class(btn_save, "header-button"); /* Use header button style */
     adw_header_bar_pack_end(ADW_HEADER_BAR(header), btn_save);
+    adw_header_bar_pack_end(ADW_HEADER_BAR(header), btn_tabs);
     win->save_button = btn_save; /* Store reference to the save button */
 
-
-    /* main_tab_bar = NULL; Removed */
-    win->tab_bar = VITE_TAB_BAR(vite_tab_bar_new());
-    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(win->titlebar_container), GTK_WIDGET(win->tab_bar));
-
-    /* Open Tabs Button (Overflow Menu) */
-    GtkWidget *btn_tabs = gtk_menu_button_new();
-    gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(btn_tabs), "pan-down-symbolic");
-    gtk_widget_set_tooltip_text(btn_tabs, _("Open Tabs"));
-    gtk_widget_set_visible(btn_tabs, FALSE); /* Hidden by default until overflow */
-    adw_header_bar_pack_end(ADW_HEADER_BAR(header), btn_tabs);
 
     /* Popover for tabs */
     GtkWidget *tabs_popover = gtk_popover_new();
@@ -6183,13 +6004,9 @@ setup_window(AdwApplicationWindow *window)
     gtk_box_append(GTK_BOX(tabs_pop_vbox), tabs_scrolled);
     gtk_menu_button_set_popover(GTK_MENU_BUTTON(btn_tabs), tabs_popover);
     
-    /* Check for overflow logic helper */
-    g_object_set_data(G_OBJECT(win->tab_bar), "tabs-btn", btn_tabs);
     g_object_set_data(G_OBJECT(tabs_popover), "list", tabs_list);
     g_object_set_data(G_OBJECT(tabs_popover), "search-entry", tabs_search_entry);
     
-    g_signal_connect(win->tab_bar, "overflow-changed", G_CALLBACK(on_overflow_changed), btn_tabs);
-    g_signal_connect(win->tab_bar, "tab-dropped", G_CALLBACK(on_tab_dropped), win);
     g_signal_connect(tabs_list, "row-activated", G_CALLBACK(on_popover_tab_row_activated), tabs_list);
     g_signal_connect(tabs_search_entry, "search-changed", G_CALLBACK(on_search_changed), tabs_list);
     g_signal_connect(tabs_popover, "map", G_CALLBACK(update_open_tabs_list), tabs_list);
@@ -6197,7 +6014,7 @@ setup_window(AdwApplicationWindow *window)
     g_signal_connect(tabs_popover, "unmap", G_CALLBACK(on_recent_popover_unmap), tabs_search_entry);
     
     /* Monitor tab bar visibility to update header spinner */
-    g_signal_connect(win->tab_bar, "notify::visible", G_CALLBACK(on_tab_bar_visible_changed), win);
+    g_signal_connect(win->tab_bar, "notify::tabs-revealed", G_CALLBACK(on_tab_bar_revealed_changed), NULL);
     
     /* Main Overlay as Root */
     GtkOverlay *main_overlay = GTK_OVERLAY(gtk_overlay_new());
@@ -6251,11 +6068,9 @@ setup_window(AdwApplicationWindow *window)
     g_object_set_data(G_OBJECT(global_error_revealer), "title_label", err_title_label);
     g_object_set_data(G_OBJECT(global_error_revealer), "subtitle_label", err_subtitle_label);
     
-    /* Initialize Stack */
-    win->stack = GTK_STACK(gtk_stack_new());
-    gtk_stack_set_transition_type(win->stack, GTK_STACK_TRANSITION_TYPE_NONE);
-    gtk_widget_set_vexpand(GTK_WIDGET(win->stack), TRUE);
-    gtk_box_append(GTK_BOX(main_box), GTK_WIDGET(win->stack));
+    /* The documents */
+    gtk_widget_set_vexpand(GTK_WIDGET(win->tab_view), TRUE);
+    gtk_box_append(GTK_BOX(main_box), GTK_WIDGET(win->tab_view));
     
     /* Status Bar in AdwToolbarView Bottom Bar */
     win->status_bar = vite_status_bar_new();
@@ -6330,15 +6145,15 @@ hide_header_progress_timeout(gpointer user_data)
 static gboolean
 clear_tab_loading_timeout(gpointer user_data)
 {
-    ViteTab *tab = user_data;
+    AdwTabPage *tab = user_data;
     /* Something else may have started meanwhile */
-    if (vite_tab_get_operation_type(tab) == VITE_OP_NONE && !document_is_busy(get_tab_document(tab))) {
-        vite_tab_set_loading(tab, FALSE);
+    if (tab_get_operation_type(tab) == TAB_OP_NONE && !document_is_busy(get_tab_document(tab))) {
+        tab_set_loading(tab, FALSE);
 
         /* Reload was not available while loading */
-        ViteWindow *win = window_of_widget(GTK_WIDGET(tab));
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
-        if (win && page && vite_tab_is_active(tab)) update_reload_action_enabled(win, get_editor_from_page(page));
+        ViteWindow *win = window_of_widget(adw_tab_page_get_child(tab));
+        GtkWidget *page = adw_tab_page_get_child(tab);
+        if (win && page && tab_is_active(tab)) update_reload_action_enabled(win, get_editor_from_page(page));
     }
     g_object_unref(tab);
     return G_SOURCE_REMOVE;
@@ -6379,8 +6194,8 @@ on_load_progress(double progress, FileEncoding encoding, NewlineType newline, vo
     }
     /* Determine visibility based on tab count */
     gboolean show_in_header = TRUE;
-    if (ctx->tab_bar) {
-        GList *tabs = vite_tab_bar_get_tabs(ctx->tab_bar);
+    if (ctx->tab_view) {
+        GList *tabs = tabs_list(ctx->tab_view);
         guint n_tabs = g_list_length(tabs);
         g_list_free(tabs);
         
@@ -6389,7 +6204,7 @@ on_load_progress(double progress, FileEncoding encoding, NewlineType newline, vo
     
     /* Update Tab Progress */
     if (ctx->tab) {
-        vite_tab_set_progress(ctx->tab, progress);
+        tab_set_progress(ctx->tab, progress);
         /* If showing in header, maybe hide tab progress? 
            User said: "when only 1 tab ... show progress in headerbar". 
            Implies NOT in tab? Or both?
@@ -6440,14 +6255,14 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
     gboolean success = document_load_file_finish(doc, res, &err);
     
     /* The window that counts this operation; the tab may be closed below */
-    ViteWindow *win = ctx->tab ? window_of_widget(GTK_WIDGET(ctx->tab)) : NULL;
+    ViteWindow *win = ctx->tab ? window_of_widget(adw_tab_page_get_child(ctx->tab)) : NULL;
 
     if (ctx->tab) {
-        vite_tab_set_progress(ctx->tab, 1.0);
+        tab_set_progress(ctx->tab, 1.0);
         g_timeout_add(150, clear_tab_loading_timeout, g_object_ref(ctx->tab));
-        vite_tab_close_active_dialog(ctx->tab);
+        tab_close_active_dialog(ctx->tab);
         
-        GtkWidget *page = g_object_get_data(G_OBJECT(ctx->tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(ctx->tab);
         GPtrArray *editors = find_all_editors_recursive(page);
 
         for (guint i = 0; i < editors->len; i++) {
@@ -6458,7 +6273,7 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
             if (place) {
                 if (success) editor_widget_set_caret_place(EDITOR_WIDGET(ed), place->line, place->column);
                 /* Give the focus back, unless the user has moved on to something else */
-                if (ctx->had_focus && place->had_focus && vite_tab_is_active(ctx->tab) &&
+                if (ctx->had_focus && place->had_focus && tab_is_active(ctx->tab) &&
                     win && !focus_is_in_use(win, page)) {
                     gtk_widget_grab_focus(ed);
                 }
@@ -6519,7 +6334,7 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
             const char *loaded_path = document_get_file_path(doc);
             if (loaded_path && *loaded_path) {
                 char *basename = g_path_get_basename(loaded_path);
-                vite_tab_set_title(ctx->tab, basename);
+                tab_set_title(ctx->tab, basename);
                 g_free(basename);
             }
 
@@ -6529,7 +6344,7 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
             update_window_title_for_tab(ctx->tab);
 
             /* Refresh status bar (Encoding/Line Endings known now) */
-            if (vite_tab_is_active(ctx->tab)) {
+            if (tab_is_active(ctx->tab)) {
                 on_tab_clicked(ctx->tab, NULL);
             }
              
@@ -6542,7 +6357,7 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
             if (g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED)) {
                 if (!ctx->is_reload) {
                     /* Revert title on cancellation */
-                    vite_tab_restore_original_title(ctx->tab);
+                    tab_restore_original_title(ctx->tab);
                     update_window_title_for_tab(ctx->tab);
 
                     /* Revert Encoding/Newline to defaults (since load failed/cancelled) */
@@ -6552,7 +6367,7 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
                     }
                 }
 
-                if (vite_tab_is_active(ctx->tab)) {
+                if (tab_is_active(ctx->tab)) {
                     on_tab_clicked(ctx->tab, NULL);
                 }
             } else if (!ctx->is_reload && (g_error_matches(err, G_FILE_ERROR, G_FILE_ERROR_NOENT) || g_error_matches(err, G_IO_ERROR, G_IO_ERROR_NOT_FOUND))) {
@@ -6560,7 +6375,7 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
                 if (ctx->tab) {
                     if (ctx->filename) {
                         char *basename = g_path_get_basename(ctx->filename);
-                        vite_tab_set_title(ctx->tab, basename);
+                        tab_set_title(ctx->tab, basename);
                         g_free(basename);
                         g_object_set_data_full(G_OBJECT(ctx->tab), "file_path", g_strdup(ctx->filename), g_free);
                     }
@@ -6570,7 +6385,7 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
                         document_set_encoding(ctx->doc, ENCODING_UTF8);
                         document_set_newline_type(ctx->doc, NEWLINE_LF);
                     }
-                    if (vite_tab_is_active(ctx->tab)) {
+                    if (tab_is_active(ctx->tab)) {
                         on_tab_clicked(ctx->tab, NULL);
                     }
                 }
@@ -6578,7 +6393,7 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
                 page_show_external_change(page);
             } else {
                 /* Show error dialog */
-                GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(ctx->tab));
+                GtkRoot *root = gtk_widget_get_root(adw_tab_page_get_child(ctx->tab));
                 if (root) {
                     const char *title = ctx->is_reload ? _("Failed to reload file") : _("Failed to open file");
                     AdwAlertDialog *dialog = ADW_ALERT_DIALOG(adw_alert_dialog_new(title, err->message));
@@ -6588,10 +6403,10 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
             }
         }
         
-        vite_tab_set_operation_type(ctx->tab, VITE_OP_NONE);
+        tab_set_operation_type(ctx->tab, TAB_OP_NONE);
         
-        if (vite_tab_get_close_when_done(ctx->tab)) {
-            g_signal_emit_by_name(ctx->tab, "close-clicked");
+        if (tab_get_close_when_done(ctx->tab)) {
+            on_tab_close_clicked(ctx->tab, NULL);
         }
     }
     
@@ -6609,9 +6424,9 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
          ctx->header_spinner = NULL;
     }
     
-    /* Decrement loading count: check tab_bar's root window or fallback to ctx->window */
-    if (!win && ctx->tab_bar) {
-        GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(ctx->tab_bar));
+    /* Decrement loading count: check the tab view's root window or fallback to ctx->window */
+    if (!win && ctx->tab_view) {
+        GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(ctx->tab_view));
         if (root && GTK_IS_WIDGET(root)) {
             win = g_object_get_data(G_OBJECT(root), "vite-window");
         }
@@ -6634,9 +6449,9 @@ on_load_complete(GObject *source, GAsyncResult *res, gpointer user_data)
         ctx->doc = NULL;
     }
     
-    if (ctx->tab_bar) {
-        g_object_remove_weak_pointer(G_OBJECT(ctx->tab_bar), (gpointer *)&ctx->tab_bar);
-        ctx->tab_bar = NULL;
+    if (ctx->tab_view) {
+        g_object_remove_weak_pointer(G_OBJECT(ctx->tab_view), (gpointer *)&ctx->tab_view);
+        ctx->tab_view = NULL;
     }
     
     if (ctx->gtkw_ref) {
@@ -6668,12 +6483,12 @@ open_file(GtkApplication *app, ViteWindow *target_window, GFile *file, gboolean 
     for (GList *w_iter = all_windows; w_iter != NULL; w_iter = w_iter->next) {
         GtkWidget *w_widget = GTK_WIDGET(w_iter->data);
         ViteWindow *check_win = g_object_get_data(G_OBJECT(w_widget), "vite-window");
-        if (!check_win || !check_win->tab_bar) continue;
+        if (!check_win || !check_win->tab_view) continue;
 
-        GList *tabs = vite_tab_bar_get_tabs(check_win->tab_bar);
+        GList *tabs = tabs_list(check_win->tab_view);
         for (GList *l = tabs; l != NULL; l = l->next) {
-            ViteTab *tab = VITE_TAB(l->data);
-            GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+            AdwTabPage *tab = ADW_TAB_PAGE(l->data);
+            GtkWidget *page = adw_tab_page_get_child(tab);
             GtkWidget *editor = get_editor_from_page(page);
             
             if (EDITOR_IS_WIDGET(editor)) {
@@ -6726,19 +6541,19 @@ open_file(GtkApplication *app, ViteWindow *target_window, GFile *file, gboolean 
         
     /* Check if we can reuse the active tab in TARGET window (Untitled & Unmodified) */
     gboolean reused = FALSE;
-    ViteTab *reused_tab = NULL;
+    AdwTabPage *reused_tab = NULL;
     
     if (allow_reuse) {
-             ViteTab *tab = vite_tab_bar_get_active_tab(target_window->tab_bar);
+             AdwTabPage *tab = adw_tab_view_get_selected_page(target_window->tab_view);
              if (tab) {
-                 GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+                 GtkWidget *page = adw_tab_page_get_child(tab);
                  GtkWidget *editor = get_editor_from_page(page);
                  if (EDITOR_IS_WIDGET(editor)) {
                            Document *current_doc = editor_widget_get_document(EDITOR_WIDGET(editor));
                            /* Check if strictly untitled (no path), unmodified, and NOT loading */
                            if (!document_get_file_path(current_doc) && 
                                !document_is_modified(current_doc) && 
-                               !vite_tab_is_loading(tab)) {
+                               !tab_is_loading(tab)) {
                                /* Reuse this tab */
                                reused = TRUE;
                                reused_tab = tab;
@@ -6748,11 +6563,11 @@ open_file(GtkApplication *app, ViteWindow *target_window, GFile *file, gboolean 
     }
 
     Document *doc = NULL;
-    ViteTab *tab_to_use = NULL;
+    AdwTabPage *tab_to_use = NULL;
     char *basename = g_file_get_basename(file); // Allocate basename here
 
     if (reused && reused_tab) {
-        GtkWidget *page = g_object_get_data(G_OBJECT(reused_tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(reused_tab);
         doc = document_new_empty();
         
         page_set_document(page, doc);
@@ -6762,18 +6577,18 @@ open_file(GtkApplication *app, ViteWindow *target_window, GFile *file, gboolean 
     } else {
         doc = document_new_empty();
         create_new_tab(target_window, "Untitled", doc);
-        tab_to_use = vite_tab_bar_get_active_tab(target_window->tab_bar);
+        tab_to_use = adw_tab_view_get_selected_page(target_window->tab_view);
     }
     
     /* Capture original title (Untitled X) before renaming */
     if (tab_to_use) {
-        vite_tab_set_operation_type(tab_to_use, VITE_OP_LOADING);
-        vite_tab_set_loading(tab_to_use, TRUE);
-        vite_tab_set_title(tab_to_use, basename);
+        tab_set_operation_type(tab_to_use, TAB_OP_LOADING);
+        tab_set_loading(tab_to_use, TRUE);
+        tab_set_title(tab_to_use, basename);
     }
     
     /* Set language based on extension immediately */
-    GtkWidget *page = g_object_get_data(G_OBJECT(tab_to_use), "page");
+    GtkWidget *page = adw_tab_page_get_child(tab_to_use);
     GPtrArray *editors = find_all_editors_recursive(page);
     const char *selected_lang_id = language_for_path(path);
     gboolean lang_set = selected_lang_id != NULL;
@@ -6831,7 +6646,7 @@ open_file(GtkApplication *app, ViteWindow *target_window, GFile *file, gboolean 
         }
     }
     
-    if (lang_set && vite_tab_is_active(tab_to_use)) {
+    if (lang_set && tab_is_active(tab_to_use)) {
         on_tab_clicked(tab_to_use, NULL);
     }
 
@@ -6846,8 +6661,8 @@ open_file(GtkApplication *app, ViteWindow *target_window, GFile *file, gboolean 
     update_header_spinner(target_window);
     
     gboolean show_in_header = TRUE;
-    if (target_window->tab_bar) {
-        GList *tabs = vite_tab_bar_get_tabs(target_window->tab_bar);
+    if (target_window->tab_view) {
+        GList *tabs = tabs_list(target_window->tab_view);
         guint n_tabs = g_list_length(tabs);
         g_list_free(tabs);
         show_in_header = (n_tabs <= 1);
@@ -6862,7 +6677,7 @@ open_file(GtkApplication *app, ViteWindow *target_window, GFile *file, gboolean 
     
     LoadContext *ctx = g_new0(LoadContext, 1);
     ctx->tab = tab_to_use;
-    ctx->tab_bar = target_window->tab_bar;
+    ctx->tab_view = target_window->tab_view;
     ctx->header_progress = target_window->header_progress;
     ctx->header_spinner = target_window->header_spinner; /* Still keep weak ref for safety in callback? */
     ctx->filename = g_strdup(path);
@@ -6873,8 +6688,8 @@ open_file(GtkApplication *app, ViteWindow *target_window, GFile *file, gboolean 
     
     /* Weak references for safety */
     g_object_add_weak_pointer(G_OBJECT(tab_to_use), (gpointer *)&ctx->tab);
-    if (ctx->tab_bar) {
-        g_object_add_weak_pointer(G_OBJECT(ctx->tab_bar), (gpointer *)&ctx->tab_bar);
+    if (ctx->tab_view) {
+        g_object_add_weak_pointer(G_OBJECT(ctx->tab_view), (gpointer *)&ctx->tab_view);
     }
     if (ctx->header_progress) {
         g_object_add_weak_pointer(G_OBJECT(ctx->header_progress), (gpointer *)&ctx->header_progress);
@@ -6889,7 +6704,7 @@ open_file(GtkApplication *app, ViteWindow *target_window, GFile *file, gboolean 
     document_set_progress_callback(doc, on_load_progress, ctx);
     
     GCancellable *cancellable = g_cancellable_new();
-    vite_tab_set_cancellable(tab_to_use, cancellable);
+    tab_set_cancellable(tab_to_use, cancellable);
     
     document_load_file_async(doc, path, cancellable, on_load_complete, ctx);
     g_object_unref(cancellable);
@@ -7047,15 +6862,15 @@ get_active_overlay(ViteWindow *win) {
     }
     
     /* Fallback to active tab */
-    ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+    AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
     if (tab) {
-         GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+         GtkWidget *page = adw_tab_page_get_child(tab);
          if (page) {
              /* Check if page itself is the view (unlikely if wrapped in TabRoot) */
              if (gtk_widget_has_css_class(page, "view-split")) return page;
              
              /* Check last focused child in tab */
-             GtkWidget *last = vite_tab_get_last_focused_child(tab);
+             GtkWidget *last = tab_get_last_focused_child(tab);
              if (last) {
                  GtkWidget *vc = last;
                  while (vc && !gtk_widget_has_css_class(vc, "view-split") && vc != page) {
@@ -7139,7 +6954,7 @@ static void on_replace_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *par
 typedef struct {
     DocumentSaveTask *task;
     char *original_path;
-    GWeakRef tab_ref; /* Weak ref to ViteTab to prevent crashes if tab is closed */
+    GWeakRef tab_ref; /* Weak ref to AdwTabPage to prevent crashes if tab is closed */
     GWeakRef window_ref; /* Weak ref to GtkWindow to prevent crashes if window is closed */
     /* Progress Reporting */
     GMainContext *context;
@@ -7161,9 +6976,9 @@ on_save_progress_idle(gpointer user_data)
     SaveWorkerData *data = p->data;
     
     /* Update UI safely */
-    ViteTab *tab = g_weak_ref_get(&data->tab_ref);
+    AdwTabPage *tab = g_weak_ref_get(&data->tab_ref);
     if (tab) {
-         vite_tab_set_progress(tab, p->progress);
+         tab_set_progress(tab, p->progress);
          g_object_unref(tab);
     }
     
@@ -7172,8 +6987,8 @@ on_save_progress_idle(gpointer user_data)
         ViteWindow *win = g_object_get_data(G_OBJECT(window), "vite-window");
         gboolean show_in_header = TRUE;
         
-        if (win && win->tab_bar) {
-             if (vite_tab_bar_get_n_tabs(win->tab_bar) > 1) {
+        if (win && win->tab_view) {
+             if (adw_tab_view_get_n_pages(win->tab_view) > 1) {
                  show_in_header = FALSE;
              }
         }
@@ -7254,20 +7069,20 @@ on_save_complete(GObject *source G_GNUC_UNUSED, GAsyncResult *res, gpointer user
     g_task_propagate_boolean(G_TASK(res), &error);
     
     /* UI Cleanup */
-    ViteTab *tab = g_weak_ref_get(&data->tab_ref);
+    AdwTabPage *tab = g_weak_ref_get(&data->tab_ref);
     gboolean saved_tab_is_active = FALSE;
     if (tab) {
         /* The tab may have moved to another window */
-        GtkRoot *tab_root = gtk_widget_get_root(GTK_WIDGET(tab));
+        GtkRoot *tab_root = gtk_widget_get_root(adw_tab_page_get_child(tab));
         if (tab_root) g_weak_ref_set(&data->window_ref, tab_root);
 
-        vite_tab_set_loading(tab, FALSE);
-        vite_tab_set_operation_type(tab, VITE_OP_NONE);
-        vite_tab_close_active_dialog(tab);
+        tab_set_loading(tab, FALSE);
+        tab_set_operation_type(tab, TAB_OP_NONE);
+        tab_close_active_dialog(tab);
         
-        vite_tab_set_progress(tab, 0.0);
+        tab_set_progress(tab, 0.0);
         
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        GtkWidget *page = adw_tab_page_get_child(tab);
         GPtrArray *editors = find_all_editors_recursive(page);
         GtkWidget *first_editor = NULL;
         Document *doc = NULL;
@@ -7289,7 +7104,7 @@ on_save_complete(GObject *source G_GNUC_UNUSED, GAsyncResult *res, gpointer user
              const char *new_path = document_get_file_path(doc);
              if (new_path) {
                  char *basename = g_path_get_basename(new_path);
-                 vite_tab_set_title(tab, basename);
+                 tab_set_title(tab, basename);
                  g_free(basename);
                  g_object_set_data_full(G_OBJECT(tab), "original_title",
                                        g_path_get_basename(new_path), g_free);
@@ -7304,21 +7119,21 @@ on_save_complete(GObject *source G_GNUC_UNUSED, GAsyncResult *res, gpointer user
          }
 
         {
-            GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(tab));
+            GtkRoot *root = gtk_widget_get_root(adw_tab_page_get_child(tab));
             ViteWindow *win_for_tab = root ? g_object_get_data(G_OBJECT(root), "vite-window") : NULL;
-            if (win_for_tab && win_for_tab->tab_bar) {
-                saved_tab_is_active = (vite_tab_bar_get_active_tab(win_for_tab->tab_bar) == tab);
+            if (win_for_tab && win_for_tab->tab_view) {
+                saved_tab_is_active = (adw_tab_view_get_selected_page(win_for_tab->tab_view) == tab);
                 if (saved_tab_is_active) {
                     update_reload_action_enabled(win_for_tab, first_editor);
                 }
             }
         }
          
-         if (vite_tab_get_close_when_done(tab)) {
+         if (tab_get_close_when_done(tab)) {
              if (!error) {
-                 g_signal_emit_by_name(tab, "close-clicked", NULL);
+                 on_tab_close_clicked(tab, NULL);
              } else {
-                 vite_tab_set_close_when_done(tab, FALSE);
+                 tab_set_close_when_done(tab, FALSE);
              }
          }
          
@@ -7341,13 +7156,13 @@ on_save_complete(GObject *source G_GNUC_UNUSED, GAsyncResult *res, gpointer user
              }
              
              /* Restore focus if the current tab is the one we saved */
-             ViteTab *current_tab = vite_tab_bar_get_active_tab(win->tab_bar);
-             ViteTab *saved_tab = g_weak_ref_get(&data->tab_ref);
+             AdwTabPage *current_tab = adw_tab_view_get_selected_page(win->tab_view);
+             AdwTabPage *saved_tab = g_weak_ref_get(&data->tab_ref);
              
                  if (saved_tab) {
                      if (current_tab == saved_tab) {
                          if (!saved_tab_is_active) {
-                             GtkWidget *saved_page = g_object_get_data(G_OBJECT(saved_tab), "page");
+                             GtkWidget *saved_page = adw_tab_page_get_child(saved_tab);
                              GtkWidget *saved_editor = saved_page ? get_editor_from_page(saved_page) : NULL;
                              update_reload_action_enabled(win, saved_editor);
                          }
@@ -7373,9 +7188,9 @@ on_save_complete(GObject *source G_GNUC_UNUSED, GAsyncResult *res, gpointer user
                  if (root) {
                      const char *encoding_name = _("the target encoding");
                      /* Try to get encoding display name from the saved document */
-                     ViteTab *saved_tab_for_enc = g_weak_ref_get(&data->tab_ref);
+                     AdwTabPage *saved_tab_for_enc = g_weak_ref_get(&data->tab_ref);
                      if (saved_tab_for_enc) {
-                         GtkWidget *page_for_enc = g_object_get_data(G_OBJECT(saved_tab_for_enc), "page");
+                         GtkWidget *page_for_enc = adw_tab_page_get_child(saved_tab_for_enc);
                          GtkWidget *ed_for_enc = find_first_editor_recursive(page_for_enc);
                          if (ed_for_enc && EDITOR_IS_WIDGET(ed_for_enc)) {
                              Document *d_for_enc = editor_widget_get_document(EDITOR_WIDGET(ed_for_enc));
@@ -7426,10 +7241,10 @@ show_message(ViteWindow *win, const char *heading, const char *body)
 /* Internal: immediately start the async save (encoding already decided).
  * Returns FALSE, after telling the user, if it did not start. */
 static gboolean
-do_save_with_progress(ViteWindow *win, ViteTab *tab, Document *doc, const char *path)
+do_save_with_progress(ViteWindow *win, AdwTabPage *tab, Document *doc, const char *path)
 {
     /* Already loading or saving: the editor is locked and its progress is shown */
-    if (tab && vite_tab_get_operation_type(tab) != VITE_OP_NONE) return FALSE;
+    if (tab && tab_get_operation_type(tab) != TAB_OP_NONE) return FALSE;
 
     if (document_is_busy(doc)) {
         show_message(win, _("Save Failed"),
@@ -7448,9 +7263,9 @@ do_save_with_progress(ViteWindow *win, ViteTab *tab, Document *doc, const char *
     
     /* Setup progress UI */
     if (tab) {
-        vite_tab_set_loading(tab, TRUE);
-        vite_tab_set_operation_type(tab, VITE_OP_SAVING);
-        GtkWidget *page = g_object_get_data(G_OBJECT(tab), "page");
+        tab_set_loading(tab, TRUE);
+        tab_set_operation_type(tab, TAB_OP_SAVING);
+        GtkWidget *page = adw_tab_page_get_child(tab);
         GtkWidget *editor = get_editor_from_page(page);
         GPtrArray *editors = find_all_editors_recursive(page);
         for (guint i = 0; i < editors->len; i++) {
@@ -7474,7 +7289,7 @@ do_save_with_progress(ViteWindow *win, ViteTab *tab, Document *doc, const char *
     
     GCancellable *cancellable = NULL;
     if (tab) {
-        cancellable = vite_tab_get_cancellable(tab);
+        cancellable = tab_get_cancellable(tab);
         g_cancellable_reset(cancellable);
     }
     
@@ -7500,7 +7315,7 @@ typedef struct {
 } PreSaveCtx;
 
 static PreSaveCtx *
-presave_ctx_new(ViteWindow *win, ViteTab *tab, Document *doc, const char *path)
+presave_ctx_new(ViteWindow *win, AdwTabPage *tab, Document *doc, const char *path)
 {
     PreSaveCtx *ctx = g_new0(PreSaveCtx, 1);
     g_weak_ref_init(&ctx->window, win->window);
@@ -7529,7 +7344,7 @@ on_presave_lossy_response(GObject    *source,
     const char *response = adw_alert_dialog_choose_finish(ADW_ALERT_DIALOG(source), res);
     GtkWindow *window = g_weak_ref_get(&ctx->window);
     ViteWindow *win = window ? g_object_get_data(G_OBJECT(window), "vite-window") : NULL;
-    ViteTab *tab = g_weak_ref_get(&ctx->tab);
+    AdwTabPage *tab = g_weak_ref_get(&ctx->tab);
     
     if (win) {
         gboolean started = FALSE;
@@ -7556,10 +7371,10 @@ on_presave_lossy_response(GObject    *source,
 /* Check for encoding loss first, then save (or prompt).
  * Returns FALSE if the save did not start. */
 static gboolean
-save_checking_encoding(ViteWindow *win, ViteTab *tab, Document *doc, const char *path)
+save_checking_encoding(ViteWindow *win, AdwTabPage *tab, Document *doc, const char *path)
 {
     if (!doc || !path) return FALSE;
-    if (tab && vite_tab_get_operation_type(tab) != VITE_OP_NONE) return FALSE;
+    if (tab && tab_get_operation_type(tab) != TAB_OP_NONE) return FALSE;
     
     /* Quick pre-save probe: will any characters be lost? */
     if (document_check_encoding_lossy(doc)) {
@@ -7606,7 +7421,7 @@ on_save_conflict_response(GObject *source, GAsyncResult *res, gpointer user_data
     const char *response = adw_alert_dialog_choose_finish(ADW_ALERT_DIALOG(source), res);
     GtkWindow *window = g_weak_ref_get(&ctx->window);
     ViteWindow *win = window ? g_object_get_data(G_OBJECT(window), "vite-window") : NULL;
-    ViteTab *tab = g_weak_ref_get(&ctx->tab);
+    AdwTabPage *tab = g_weak_ref_get(&ctx->tab);
 
     if (tab) g_object_set_data(G_OBJECT(tab), "save-question", NULL);
     if (win) {
@@ -7627,10 +7442,10 @@ on_save_conflict_response(GObject *source, GAsyncResult *res, gpointer user_data
 /* Public entry point - ask before the save destroys something outside the document.
  * Returns FALSE if the save did not start. */
 static gboolean
-save_async_with_progress(ViteWindow *win, ViteTab *tab, Document *doc, const char *path)
+save_async_with_progress(ViteWindow *win, AdwTabPage *tab, Document *doc, const char *path)
 {
     if (!doc || !path) return FALSE;
-    if (tab && vite_tab_get_operation_type(tab) != VITE_OP_NONE) return FALSE;
+    if (tab && tab_get_operation_type(tab) != TAB_OP_NONE) return FALSE;
     if (tab && g_object_get_data(G_OBJECT(tab), "save-question")) return FALSE; /* being asked */
 
     DocumentSaveConflict conflict = document_check_save_conflict(doc, path);
@@ -7692,7 +7507,7 @@ on_save_as_dialog_response(GtkFileDialog *dialog, GAsyncResult *result, gpointer
     Document *doc = ctx->doc;
     GtkWindow *window = g_weak_ref_get(&ctx->window);
     ViteWindow *win = window ? g_object_get_data(G_OBJECT(window), "vite-window") : NULL;
-    ViteTab *tab = g_weak_ref_get(&ctx->tab);
+    AdwTabPage *tab = g_weak_ref_get(&ctx->tab);
     
 #if GTK_CHECK_VERSION(4, 18, 0)
     const char *encoding = NULL;
@@ -7708,7 +7523,7 @@ on_save_as_dialog_response(GtkFileDialog *dialog, GAsyncResult *result, gpointer
                 show_message(win, _("Save Failed"),
                              _("The document is still being changed. Save it again when that has finished."));
             } else if (get_tab_document(tab) == doc) {
-                gboolean active = vite_tab_is_active(tab);
+                gboolean active = tab_is_active(tab);
 #if GTK_CHECK_VERSION(4, 18, 0)
                 g_debug("SAVE DIALOG RET: encoding='%s', line_ending='%s'",
                         encoding ? encoding : "NULL",
@@ -7781,12 +7596,12 @@ on_save_as_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNU
         }
         g_object_unref(file);
     } else {
-        ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+        AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
         if (tab) {
             /* Untitled tabs are titled after their first line of text. That text is not
                a file name: a '/' in it (e.g. pasted "/tmp/vite-xxx") made the dialog
                save into that directory. Keep only a safe base name. */
-            const char *current_title = vite_tab_get_title(tab);
+            const char *current_title = tab_get_title(tab);
             char *safe = g_strdup(current_title ? current_title : "");
             for (char *c = safe; *c; c++) {
                 if (*c == '/' || *c == '\\' || (unsigned char)*c < 0x20) *c = '_';
@@ -7799,7 +7614,7 @@ on_save_as_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNU
     
     SaveAsCtx *ctx = g_new0(SaveAsCtx, 1);
     g_weak_ref_init(&ctx->window, win->window);
-    g_weak_ref_init(&ctx->tab, vite_tab_bar_get_active_tab(win->tab_bar));
+    g_weak_ref_init(&ctx->tab, adw_tab_view_get_selected_page(win->tab_view));
     ctx->doc = document_ref(doc);
     
 #if GTK_CHECK_VERSION(4, 18, 0)
@@ -7826,7 +7641,7 @@ on_save_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNUC_U
     const char *current_path = document_get_file_path(doc);
     
     if (current_path && strlen(current_path) > 0) {
-        ViteTab *tab = vite_tab_bar_get_active_tab(win->tab_bar);
+        AdwTabPage *tab = adw_tab_view_get_selected_page(win->tab_view);
         save_async_with_progress(win, tab, doc, current_path);
     } else {
          /* Redirect to Save As */
