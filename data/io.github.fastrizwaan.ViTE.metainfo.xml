@@ -82,6 +82,14 @@
   </supports>
 
   <releases>
+    <release version="0.4.2" date="2026-12-27">
+      <url type="details">https://github.com/fastrizwaan/ViTE/releases/tag/v0.4.2</url>
+      <description>
+        <ul>
+          <li>Tabs now use the standard GNOME tab bar, also when you drag them into order or to another window</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.1" date="2026-12-25">
       <url type="details">https://github.com/fastrizwaan/ViTE/releases/tag/v0.4.1</url>
       <description>
